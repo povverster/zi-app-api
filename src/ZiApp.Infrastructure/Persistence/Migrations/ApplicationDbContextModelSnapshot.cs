@@ -609,9 +609,14 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("broker_transaction_id");
 
-                    b.Property<Guid>("ExchangeRateId")
+                    b.Property<Guid?>("ExchangeRateId")
                         .HasColumnType("uuid")
                         .HasColumnName("exchange_rate_id");
+
+                    b.Property<string>("ExecutedAtOriginal")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("executed_at_original");
 
                     b.Property<DateTimeOffset>("ExecutedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -622,9 +627,17 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(28,12)")
                         .HasColumnName("fee_usd");
 
+                    b.Property<Guid>("FifoOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fifo_order_id");
+
                     b.Property<Guid>("InstrumentId")
                         .HasColumnType("uuid")
                         .HasColumnName("instrument_id");
+
+                    b.Property<bool>("IsSuperseded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_superseded");
 
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uuid")
@@ -658,7 +671,7 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("PortfolioId", "BrokerTransactionId")
                         .IsUnique()
                         .HasDatabaseName("ux_investment_transactions_portfolio_broker_id")
-                        .HasFilter("broker_transaction_id IS NOT NULL");
+                        .HasFilter("broker_transaction_id IS NOT NULL AND NOT is_superseded");
 
                     b.HasIndex("PortfolioId", "ExecutedAtUtc", "Id")
                         .HasDatabaseName("ix_investment_transactions_fifo_order");
@@ -672,6 +685,56 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_investment_transactions_side", "side IN ('Buy', 'Sell')");
 
                             t.HasCheckConstraint("ck_investment_transactions_unit_price_usd", "unit_price_usd > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.Transactions.TradeCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_account_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("OriginalTradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("original_trade_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReplacementTradeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replacement_trade_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_trade_corrections");
+
+                    b.HasIndex("ActorAccountId")
+                        .HasDatabaseName("ix_trade_corrections_actor");
+
+                    b.HasIndex("OriginalTradeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trade_corrections_original");
+
+                    b.HasIndex("ReplacementTradeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_trade_corrections_replacement");
+
+                    b.ToTable("trade_corrections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_trade_corrections_distinct_trades", "original_trade_id <> replacement_trade_id");
+
+                            t.HasCheckConstraint("ck_trade_corrections_reason", "length(trim(reason)) > 0");
                         });
                 });
 
@@ -893,7 +956,6 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ExchangeRateId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_investment_transactions_exchange_rates_exchange_rate_id");
 
                     b.HasOne("ZiApp.Domain.Instruments.Instrument", "Instrument")
@@ -915,6 +977,30 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.Navigation("Instrument");
 
                     b.Navigation("Portfolio");
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.Transactions.TradeCorrection", b =>
+                {
+                    b.HasOne("ZiApp.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ActorAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_corrections_actor");
+
+                    b.HasOne("ZiApp.Domain.Transactions.InvestmentTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("OriginalTradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_corrections_original");
+
+                    b.HasOne("ZiApp.Domain.Transactions.InvestmentTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacementTradeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trade_corrections_replacement");
                 });
 
             modelBuilder.Entity("ZiApp.Infrastructure.Identity.ApplicationUser", b =>
