@@ -269,6 +269,10 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("CalculationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("calculation_date");
+
                     b.Property<string>("CurrencyCode")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -285,6 +289,15 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(20,10)")
                         .HasColumnName("rate_to_uah");
 
+                    b.Property<string>("RawResponseJson")
+                        .HasColumnType("text")
+                        .HasColumnName("raw_response_json");
+
+                    b.Property<string>("ResponseSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("response_sha256");
+
                     b.Property<DateTimeOffset>("RetrievedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("retrieved_at_utc");
@@ -295,6 +308,11 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("source");
 
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("source_url");
+
                     b.HasKey("Id")
                         .HasName("pk_exchange_rates");
 
@@ -304,6 +322,8 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
 
                     b.ToTable("exchange_rates", null, t =>
                         {
+                            t.HasCheckConstraint("ck_exchange_rates_nbu_provenance", "source <> 'NBU-ExchangeSite-v1' OR (calculation_date IS NOT NULL AND source_url IS NOT NULL AND response_sha256 IS NOT NULL AND length(response_sha256) = 64 AND raw_response_json IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_exchange_rates_rate_to_uah", "rate_to_uah > 0");
                         });
                 });
@@ -613,6 +633,23 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("exchange_rate_id");
 
+                    b.Property<string>("ExchangeRatePolicy")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("exchange_rate_policy");
+
+                    b.Property<DateTimeOffset?>("ExchangeRateResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("exchange_rate_resolved_at_utc");
+
+                    b.Property<Guid?>("ExchangeRateResolvedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exchange_rate_resolved_by_account_id");
+
+                    b.Property<DateOnly?>("ExchangeRateSelectedDate")
+                        .HasColumnType("date")
+                        .HasColumnName("exchange_rate_selected_date");
+
                     b.Property<string>("ExecutedAtOriginal")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -665,6 +702,9 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.HasIndex("ExchangeRateId")
                         .HasDatabaseName("ix_investment_transactions_exchange_rate_id");
 
+                    b.HasIndex("ExchangeRateResolvedByAccountId")
+                        .HasDatabaseName("ix_investment_transactions_rate_resolved_by");
+
                     b.HasIndex("InstrumentId")
                         .HasDatabaseName("ix_investment_transactions_instrument_id");
 
@@ -681,6 +721,8 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_investment_transactions_fee_usd", "fee_usd >= 0");
 
                             t.HasCheckConstraint("ck_investment_transactions_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_investment_transactions_rate_resolution", "(exchange_rate_policy IS NULL AND exchange_rate_selected_date IS NULL AND exchange_rate_resolved_at_utc IS NULL AND exchange_rate_resolved_by_account_id IS NULL) OR (exchange_rate_id IS NOT NULL AND exchange_rate_policy IS NOT NULL AND exchange_rate_selected_date IS NOT NULL AND exchange_rate_resolved_at_utc IS NOT NULL AND exchange_rate_resolved_by_account_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_investment_transactions_side", "side IN ('Buy', 'Sell')");
 
@@ -957,6 +999,12 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ExchangeRateId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_investment_transactions_exchange_rates_exchange_rate_id");
+
+                    b.HasOne("ZiApp.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ExchangeRateResolvedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_investment_transactions_rate_resolved_by");
 
                     b.HasOne("ZiApp.Domain.Instruments.Instrument", "Instrument")
                         .WithMany()
