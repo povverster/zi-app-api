@@ -395,26 +395,73 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CorrectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("correction_reason");
+
                     b.Property<decimal>("Denominator")
                         .HasPrecision(28, 12)
                         .HasColumnType("numeric(28,12)")
                         .HasColumnName("denominator");
 
+                    b.Property<string>("EffectiveAtOriginal")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("effective_at_original");
+
                     b.Property<DateTimeOffset>("EffectiveAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("effective_at_utc");
 
+                    b.Property<Guid>("FifoOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fifo_order_id");
+
                     b.Property<Guid>("InstrumentId")
                         .HasColumnType("uuid")
                         .HasColumnName("instrument_id");
+
+                    b.Property<bool>("IsSuperseded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_superseded");
 
                     b.Property<decimal>("Numerator")
                         .HasPrecision(28, 12)
                         .HasColumnType("numeric(28,12)")
                         .HasColumnName("numerator");
 
+                    b.Property<Guid?>("PreviousSplitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_split_id");
+
+                    b.Property<DateTimeOffset?>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at_utc");
+
+                    b.Property<Guid?>("RecordedByAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_account_id");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("source_reference");
+
                     b.HasKey("Id")
                         .HasName("pk_stock_splits");
+
+                    b.HasIndex("PreviousSplitId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stock_splits_previous");
+
+                    b.HasIndex("RecordedByAccountId")
+                        .HasDatabaseName("ix_stock_splits_recorded_by");
+
+                    b.HasIndex("InstrumentId", "FifoOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stock_splits_active_order")
+                        .HasFilter("NOT is_superseded");
 
                     b.HasIndex("InstrumentId", "EffectiveAtUtc", "Id")
                         .HasDatabaseName("ix_stock_splits_instrument_effective_order");
@@ -423,9 +470,13 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_stock_splits_changes_units", "numerator <> denominator");
 
+                            t.HasCheckConstraint("ck_stock_splits_correction", "(previous_split_id IS NULL AND correction_reason IS NULL) OR (previous_split_id IS NOT NULL AND previous_split_id <> id AND correction_reason IS NOT NULL AND recorded_by_account_id IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_stock_splits_denominator", "denominator > 0");
 
                             t.HasCheckConstraint("ck_stock_splits_numerator", "numerator > 0");
+
+                            t.HasCheckConstraint("ck_stock_splits_provenance", "(recorded_by_account_id IS NULL AND recorded_at_utc IS NULL AND effective_at_original IS NULL AND source_reference IS NULL) OR (recorded_by_account_id IS NOT NULL AND recorded_at_utc IS NOT NULL AND effective_at_original IS NOT NULL AND source_reference IS NOT NULL)");
                         });
                 });
 
@@ -934,6 +985,18 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_splits_instruments_instrument_id");
+
+                    b.HasOne("ZiApp.Domain.Instruments.StockSplit", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousSplitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_splits_previous");
+
+                    b.HasOne("ZiApp.Domain.Accounts.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_splits_recorded_by");
 
                     b.Navigation("Instrument");
                 });
