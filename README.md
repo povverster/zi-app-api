@@ -140,15 +140,23 @@ preserves existing data and widens calculated match precision. Stop/drain old AP
 writers and back up the confirmed target before applying it. No reset is required.
 CSV financial columns should be imported as text to prevent spreadsheet precision loss.
 
-## Filing-readiness research and next stage
+## Annual preparation drafts and filing-readiness limits
 
 The [2025 review](docs/reports/ua-2025-filing-readiness.md) records official-source
 findings and open legal, FX, fee, loss, rounding and form-version questions.
-The user approved a separate annual preparation summary covering relevant
-portfolios, external investments and prior-loss claims; its API is **not implemented**.
-Existing one-portfolio reports remain unchanged and non-filing-ready.
+The separate [annual preparation API](docs/reports/annual-preparation-drafts.md)
+is implemented for 2025. POST `/api/annual-summaries` with explicit owned report
+IDs, reviewed coverage/overlap confirmations, external inputs and prior-loss
+claims. GET history, `/{id}`, `/{id}/export` (JSON) and `/{id}/current-status`.
+Existing one-portfolio reports remain unchanged. Both workflows are drafts:
+no official tax payable, accepted loss deduction or filing form is implemented.
 
-The [worked FIFO example](docs/domain/spreadsheet-sample-audit.md) uses invented data. No migration or runtime change is needed.
+Apply `20261003152645_AddAnnualPreparationDrafts` after `AddDraftTaxReports`
+before using these endpoints. It adds a separate snapshot table without changing
+existing data; downgrade protects saved drafts. Your local database is not
+automatically migrated by application startup or the automated test suite.
+
+The [worked FIFO example](docs/domain/spreadsheet-sample-audit.md) shows how to verify both currencies with invented trades. The three-portfolio regression covers both reporting workflows.
 
 ## Tests
 
