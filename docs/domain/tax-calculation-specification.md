@@ -2,7 +2,7 @@
 
 - Original match calculation: `fifo-uah-v1`
 - Current holdings and saved draft reports: `fifo-uah-v2-remaining-cost`
-- Tests use synthetic transactions.
+- Test data comes from [synthetic examples](spreadsheet-sample-audit.md).
 
 ## Purpose and scope
 
@@ -178,6 +178,13 @@ Policy `full-decimal-no-filing-rounding-v1` deliberately does not specify final
 filing rounding, tax rates/payable or legal loss treatment. Reports remain drafts.
 
 ## Decisions still required before filing-ready reports
+
+The [2025 filing-readiness review](../reports/ua-2025-filing-readiness.md) is the
+current record of official-source findings and unresolved review gates.
+The user confirmed 2025, Ukrainian tax-resident personal foreign-broker stock/ETF
+sales and a separate annual summary. These choices do not legally validate the
+current draft calculation, fee deductions or FIFO scope. One-portfolio snapshots
+stay unchanged; external inputs and prior-loss claims belong in the separate workflow.
 
 - broker import formats, source offset interpretation for absolute ordering, and
   deterministic same-timestamp import IDs (without shifting broker rate dates);

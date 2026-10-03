@@ -140,6 +140,16 @@ preserves existing data and widens calculated match precision. Stop/drain old AP
 writers and back up the confirmed target before applying it. No reset is required.
 CSV financial columns should be imported as text to prevent spreadsheet precision loss.
 
+## Filing-readiness research and next stage
+
+The [2025 review](docs/reports/ua-2025-filing-readiness.md) records official-source
+findings and open legal, FX, fee, loss, rounding and form-version questions.
+The user approved a separate annual preparation summary covering relevant
+portfolios, external investments and prior-loss claims; its API is **not implemented**.
+Existing one-portfolio reports remain unchanged and non-filing-ready.
+
+The [worked FIFO example](docs/domain/spreadsheet-sample-audit.md) uses invented data. No migration or runtime change is needed.
+
 ## Tests
 
 ```powershell
