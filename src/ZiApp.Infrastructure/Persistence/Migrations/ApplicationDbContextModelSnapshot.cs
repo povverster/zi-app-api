@@ -537,9 +537,28 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<string>("InputSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("input_sha256");
+
                     b.Property<Guid>("PortfolioId")
                         .HasColumnType("uuid")
                         .HasColumnName("portfolio_id");
+
+                    b.Property<string>("ReportSchemaVersion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("report_schema_version");
+
+                    b.Property<string>("SnapshotJson")
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<string>("SnapshotSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("snapshot_sha256");
 
                     b.Property<int>("TaxYear")
                         .HasColumnType("integer")
@@ -553,6 +572,8 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
 
                     b.ToTable("tax_calculation_runs", null, t =>
                         {
+                            t.HasCheckConstraint("ck_tax_calculation_runs_snapshot", "(report_schema_version IS NULL AND input_sha256 IS NULL AND snapshot_sha256 IS NULL AND snapshot_json IS NULL) OR (report_schema_version IS NOT NULL AND input_sha256 IS NOT NULL AND snapshot_sha256 IS NOT NULL AND snapshot_json IS NOT NULL AND input_sha256 ~ '^[0-9A-F]{64}$' AND snapshot_sha256 ~ '^[0-9A-F]{64}$')");
+
                             t.HasCheckConstraint("ck_tax_calculation_runs_tax_year", "tax_year BETWEEN 2000 AND 9999");
                         });
                 });
@@ -564,58 +585,47 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<decimal>("ExpensesUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("expenses_uah");
 
                     b.Property<decimal>("ExpensesUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("expenses_usd");
 
                     b.Property<decimal>("GrossDifferenceUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("gross_difference_uah");
 
                     b.Property<decimal>("GrossDifferenceUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("gross_difference_usd");
 
                     b.Property<decimal>("MatchedQuantity")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("matched_quantity");
 
                     b.Property<decimal>("ProfitUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("profit_uah");
 
                     b.Property<decimal>("ProfitUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("profit_usd");
 
                     b.Property<decimal>("PurchaseCostUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("purchase_cost_uah");
 
                     b.Property<decimal>("PurchaseCostUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("purchase_cost_usd");
 
                     b.Property<decimal>("PurchaseFeeUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("purchase_fee_uah");
 
                     b.Property<decimal>("PurchaseFeeUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("purchase_fee_usd");
 
                     b.Property<Guid>("PurchaseTransactionId")
@@ -623,23 +633,19 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasColumnName("purchase_transaction_id");
 
                     b.Property<decimal>("SaleFeeUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("sale_fee_uah");
 
                     b.Property<decimal>("SaleFeeUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("sale_fee_usd");
 
                     b.Property<decimal>("SaleProceedsUah")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("sale_proceeds_uah");
 
                     b.Property<decimal>("SaleProceedsUsd")
-                        .HasPrecision(28, 12)
-                        .HasColumnType("numeric(28,12)")
+                        .HasColumnType("numeric")
                         .HasColumnName("sale_proceeds_usd");
 
                     b.Property<Guid>("SaleTransactionId")
