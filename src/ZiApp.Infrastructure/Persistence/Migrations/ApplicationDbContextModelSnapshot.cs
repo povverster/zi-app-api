@@ -568,6 +568,59 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ZiApp.Domain.TaxReports.ConfiguredTaxReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("SchemaVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("schema_version");
+
+                    b.Property<Guid>("SettingsId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("settings_id");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<string>("SnapshotSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("snapshot_sha256");
+
+                    b.Property<Guid>("SourceReportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_report_id");
+
+                    b.Property<int>("TaxYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_year");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SettingsId");
+
+                    b.HasIndex("SourceReportId", "CreatedAtUtc");
+
+                    b.ToTable("configured_tax_reports", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_configured_tax_hash", "snapshot_sha256 ~ '^[0-9A-F]{64}$'");
+
+                            t.HasCheckConstraint("ck_configured_tax_year", "tax_year BETWEEN 2000 AND 9998");
+                        });
+                });
+
             modelBuilder.Entity("ZiApp.Domain.TaxReports.TaxCalculationRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -719,6 +772,51 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.ToTable("tax_lot_match_snapshots", null, t =>
                         {
                             t.HasCheckConstraint("ck_tax_lot_match_snapshots_quantity", "matched_quantity > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.TaxReports.TaxSettingsRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<decimal>("DividendIncomePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("dividend_income_percent");
+
+                    b.Property<decimal>("InvestmentIncomePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("investment_income_percent");
+
+                    b.Property<decimal>("MilitaryPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)")
+                        .HasColumnName("military_percent");
+
+                    b.Property<Guid>("OwnerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_account_id");
+
+                    b.Property<int>("TaxYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("tax_year");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerAccountId", "TaxYear", "CreatedAtUtc", "Id");
+
+                    b.ToTable("tax_settings_revisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tax_settings_rates", "investment_income_percent BETWEEN 0 AND 100 AND military_percent BETWEEN 0 AND 100 AND dividend_income_percent BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_tax_settings_year", "tax_year BETWEEN 2000 AND 9998");
                         });
                 });
 
@@ -1077,6 +1175,25 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.Navigation("OwnerAccount");
                 });
 
+            modelBuilder.Entity("ZiApp.Domain.TaxReports.ConfiguredTaxReport", b =>
+                {
+                    b.HasOne("ZiApp.Domain.TaxReports.TaxSettingsRevision", "Settings")
+                        .WithMany()
+                        .HasForeignKey("SettingsId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ZiApp.Domain.TaxReports.TaxCalculationRun", "SourceReport")
+                        .WithMany()
+                        .HasForeignKey("SourceReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Settings");
+
+                    b.Navigation("SourceReport");
+                });
+
             modelBuilder.Entity("ZiApp.Domain.TaxReports.TaxCalculationRun", b =>
                 {
                     b.HasOne("ZiApp.Domain.Portfolios.Portfolio", "Portfolio")
@@ -1117,6 +1234,17 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.Navigation("SaleTransaction");
 
                     b.Navigation("TaxCalculationRun");
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.TaxReports.TaxSettingsRevision", b =>
+                {
+                    b.HasOne("ZiApp.Domain.Accounts.UserAccount", "OwnerAccount")
+                        .WithMany()
+                        .HasForeignKey("OwnerAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OwnerAccount");
                 });
 
             modelBuilder.Entity("ZiApp.Domain.Transactions.InvestmentTransaction", b =>
