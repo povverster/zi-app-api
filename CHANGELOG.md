@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the web trading client and disposable browser acceptance for the existing catalog, trade, correction and exchange-rate contracts.
+
 - Documented the web client's use of the portfolio endpoints and real-browser
   verification of persisted changes and account isolation. The existing schema
   and endpoints support this workflow.
