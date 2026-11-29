@@ -173,8 +173,8 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-10-16: sibling web authentication/account access is
-implemented; the next shared stage is portfolio UI. The configured-report stage started from
+Status updated on 2026-11-29: the web app supports account access and portfolio
+management. Instruments and manual trades are next. The configured-report stage started from
 API `626233c`, web `05a4810` and infra `4ed9c45`; preserve that completed work.
 Prior-stage backend checks below are historical. The frontend stage changed only
 backend documentation, not API code or the user's database.
@@ -276,7 +276,12 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-Latest shared stage (2026-10-16): frontend authentication in `zi-app-web`,
+Latest shared stage (2026-11-29): the sibling [portfolio UI](../zi-app-web/docs/portfolio-ui.md)
+consumes the existing portfolio contract, including CSRF-protected PUT rename.
+The real browser suite verifies persistence and super-admin isolation on a disposable DB.
+Next: use the existing instrument, trade and exchange-rate endpoints for web step 4.
+
+Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
 logout, protected routes, super-admin account creation and safe error states.
 See the [web handoff](../zi-app-web/docs/authentication-ui.md) for decisions,
@@ -330,11 +335,12 @@ one stage with relevant tests and a documented acceptance check before moving on
 8. [ ] Product screens in `zi-app-web`, in bounded stages:
    - [x] Authentication: localized login/restoration/logout, protected navigation,
      super-admin provisioning and real cookie/CSRF acceptance on a disposable DB.
-   - [ ] **Next shared stage: portfolio UI (web step 3).** Owner-scoped
+   - [x] Portfolio UI (web step 3). Owner-scoped
      list/create/detail/rename, pagination and reversible archive/restore,
      with empty/error/conflict states, persisted reload and two-account isolation.
      Follow the web handoff and portfolio contract; there is no hard delete.
-   - [ ] Trades, holdings and report/settings screens in the web guide's order.
+   - [ ] **Next shared stage: instruments and manual trades (web step 4).**
+     Holdings and report/settings screens follow in the web guide's order.
    Do not skip to statistics or redo foundation/authentication/tax research.
    Change API code only if a verified contract gap requires it.
 9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
@@ -351,10 +357,9 @@ one stage with relevant tests and a documented acceptance check before moving on
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
 
-Continue portfolio screens with the web repository using existing portfolio
-endpoints and its shared session/CSRF helpers. The web's `npm run test:auth:real`
-now verifies actual Identity/CSRF through the development proxy. This is not
-production TLS/proxy acceptance, and does not migrate the user's database.
+Continue from the web portfolio details screen with the existing manual trade
+contract. The web's `npm run test:api:real` covers actual Identity, CSRF and
+portfolio ownership through the development proxy using a disposable database.
 
 ## Verification and migrations
 

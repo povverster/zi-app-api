@@ -189,8 +189,8 @@ There is currently no frontend settings/report screen; use Swagger/API until
 the web implementation reaches this workflow. The [web app](../zi-app-web/README.md)
 now runs on localhost:5173 and proxies API/health requests to port 5050.
 It has three-language login, session restoration/logout, super-admin account
-creation, overview and explicit connection checks. Portfolio UI is next;
-investment-data screens are not implemented yet. The
+creation, overview, connection checks and [private portfolio management](../zi-app-web/docs/portfolio-ui.md).
+Instrument selection and manual trade entry are next. The
 [authentication handoff](../zi-app-web/docs/authentication-ui.md) documents the
 real cookie/CSRF browser checks using a disposable database. No API code or
 migration change was required for that frontend stage.

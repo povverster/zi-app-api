@@ -11,6 +11,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the web client's use of the portfolio endpoints and real-browser
+  verification of persisted changes and account isolation. The existing schema
+  and endpoints support this workflow.
+
 - Updated cross-repository authentication handoff after localized login, session
   handling and super-admin provisioning were implemented in the web app. Documented
   five passing real-API browser acceptance cases with a disposable database and
