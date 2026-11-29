@@ -11,6 +11,11 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Updated cross-repository authentication handoff after localized login, session
+  handling and super-admin provisioning were implemented in the web app. Documented
+  five passing real-API browser acceptance cases with a disposable database and
+  portfolio UI as the next stage. No API runtime, schema or user-database changes.
+
 - Cross-repository handoff for the completed web foundation and the next
   authentication UI stage. API contracts, code and migrations are unchanged by
   this frontend-stage documentation update; real browser login/CSRF tests follow.

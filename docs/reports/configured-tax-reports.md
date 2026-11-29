@@ -209,10 +209,10 @@ they do not claim a new complete SCHD split/broker-history reconstruction.
 2. This product clarification supersedes the earlier blocking specialist-review
    step and review-package request. Do not reopen that blocker for user-configured
    reports. Keep the old research as optional official-filing background.
-3. As of 2026-10-05, the sibling web foundation is implemented (React/TypeScript/
-   Vite, locales, routing, API proxy, tests and CI). The next shared stage is
-   authentication UI, not another foundation or tax-policy research loop.
-   Follow the [web handoff](../../../zi-app-web/docs/frontend-foundation.md);
+3. As of 2026-10-16, the sibling web foundation and authentication/account UI
+   are implemented, with real cookie/CSRF acceptance in a disposable DB.
+   The next shared stage is portfolio UI, not scaffolding/authentication or tax research.
+   Follow the [web handoff](../../../zi-app-web/docs/authentication-ui.md);
    report/settings screens follow in its ordered bounded stages. The configured
    reporting stage itself added no UI and this contract's calculations are unchanged.
 4. Dividends are still deferred by explicit user choice. The saved 9% example

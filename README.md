@@ -186,10 +186,14 @@ rewrite old reports. Official filing forms are not part of this workflow.
 Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
 No existing data reset is needed. This task did not migrate your local database.
 There is currently no frontend settings/report screen; use Swagger/API until
-the web implementation reaches this workflow. The [web foundation](../zi-app-web/README.md)
+the web implementation reaches this workflow. The [web app](../zi-app-web/README.md)
 now runs on localhost:5173 and proxies API/health requests to port 5050.
-It has an overview, three languages and explicit connection checks, not login
-or investment-data screens. Authentication UI with real cookie/CSRF testing is next.
+It has three-language login, session restoration/logout, super-admin account
+creation, overview and explicit connection checks. Portfolio UI is next;
+investment-data screens are not implemented yet. The
+[authentication handoff](../zi-app-web/docs/authentication-ui.md) documents the
+real cookie/CSRF browser checks using a disposable database. No API code or
+migration change was required for that frontend stage.
 
 ## Tests
 

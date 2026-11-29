@@ -173,8 +173,8 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-10-05: the sibling web foundation is implemented and the
-next shared stage is authentication UI. The configured-report stage started from
+Status updated on 2026-10-16: sibling web authentication/account access is
+implemented; the next shared stage is portfolio UI. The configured-report stage started from
 API `626233c`, web `05a4810` and infra `4ed9c45`; preserve that completed work.
 Prior-stage backend checks below are historical. The frontend stage changed only
 backend documentation, not API code or the user's database.
@@ -276,12 +276,16 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-Latest shared stage (2026-10-05): frontend foundation in `zi-app-web`. It provides
-a responsive en/uk/ru overview and read-only connection page, routing, npm toolchain,
-same-origin development proxy, local UI primitives and unit/browser/CI checks.
-See the [web handoff](../zi-app-web/docs/frontend-foundation.md) for verification
-and limits. It does not implement authentication UI or investment screens.
-The backend 348-test result above was not rerun for this documentation-only update.
+Latest shared stage (2026-10-16): frontend authentication in `zi-app-web`,
+following its completed foundation. It provides en/uk/ru login, session restoration,
+logout, protected routes, super-admin account creation and safe error states.
+See the [web handoff](../zi-app-web/docs/authentication-ui.md) for decisions,
+verification and the exact next portfolio-stage brief. No investment screens yet.
+66 web unit/component tests, 20 browser cases against both dev/preview, and 5 real
+API browser cases passed. The latter build this API and use only a newly created,
+migrated disposable PostgreSQL DB; the user's database was not touched.
+API locked restore/Release build passed with zero warnings/errors. The full
+348-test backend suite was not rerun; API changes in this stage are docs only.
 
 Continue with the first unchecked step when asked to run the next step. Complete
 one stage with relevant tests and a documented acceptance check before moving on.
@@ -323,13 +327,16 @@ one stage with relevant tests and a documented acceptance check before moving on
 7. [x] Frontend foundation in `zi-app-web`: React/TypeScript/Vite, pinned npm,
    routing, Radix/Tailwind primitive, en/uk/ru, API proxy at port 5050, environment
    example, typecheck/lint/build/UI/browser tests and CI. No production deployment.
-8. [ ] **Next shared stage: authentication UI in `zi-app-web`.** Follow its
-   step 2: login, session restoration, logout, protected navigation and super-admin
-   provisioning, with localized loading/error/expired/forbidden states. Test real
-   API cookies/CSRF through the proxy using explicitly designated test data.
-   Subsequent bounded web stages are portfolios, trades, holdings and report/settings
-   screens in the web guide's order. Do not skip directly to statistics or redo
-   foundation/tax research. Change API code only if a verified contract gap requires it.
+8. [ ] Product screens in `zi-app-web`, in bounded stages:
+   - [x] Authentication: localized login/restoration/logout, protected navigation,
+     super-admin provisioning and real cookie/CSRF acceptance on a disposable DB.
+   - [ ] **Next shared stage: portfolio UI (web step 3).** Owner-scoped
+     list/create/detail/rename, pagination and reversible archive/restore,
+     with empty/error/conflict states, persisted reload and two-account isolation.
+     Follow the web handoff and portfolio contract; there is no hard delete.
+   - [ ] Trades, holdings and report/settings screens in the web guide's order.
+   Do not skip to statistics or redo foundation/authentication/tax research.
+   Change API code only if a verified contract gap requires it.
 9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
    dividend treatment, price data source/licensing, valuation dates, currency,
    and price-return versus total-return benchmark methodology before implementing.
@@ -344,9 +351,10 @@ one stage with relevant tests and a documented acceptance check before moving on
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
 
-Continue login/account access with the web repository using the existing auth
-endpoints. The foundation's test cookie/header proxy checks are not proof of
-real Identity/CSRF behavior; that acceptance gate remains in the next UI stage.
+Continue portfolio screens with the web repository using existing portfolio
+endpoints and its shared session/CSRF helpers. The web's `npm run test:auth:real`
+now verifies actual Identity/CSRF through the development proxy. This is not
+production TLS/proxy acceptance, and does not migrate the user's database.
 
 ## Verification and migrations
 
