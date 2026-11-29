@@ -45,9 +45,9 @@ bootstrap environment values.
 
 ## Browser authentication flow
 
-The React application will use the API through the same site behind the reverse
-proxy. Authentication therefore uses an HTTP-only cookie instead of exposing a
-token to browser JavaScript.
+The React application now uses this flow through its same-origin development
+proxy. Production still needs a same-origin TLS reverse proxy. Authentication
+uses an HTTP-only cookie instead of exposing a session token to JavaScript.
 
 1. Call `GET /api/auth/csrf` and read `token` from the JSON response.
 2. Send the token in the `X-CSRF-TOKEN` header when calling
@@ -81,6 +81,24 @@ Example account-creation body:
 
 Supported role values are `User` and `SuperAdmin`. Supported language values are
 `English`, `Ukrainian`, and `Russian`.
+
+### Implemented browser client, 2026-10-16
+
+The [web authentication handoff](../../../zi-app-web/docs/authentication-ui.md)
+records localized login/restoration/logout, route guards and super-admin creation.
+The client fetches fresh CSRF tokens for each write, never automatically retries
+mutations, and preserves a session display if logout cannot be confirmed.
+Protected 401 responses expire private UI; 403 remains a permission error.
+The API still enforces authorization independently.
+
+From the web repository, `npm run test:auth:real` builds this API and starts it
+on temporary port 5511 with a generated, labelled disposable PostgreSQL database.
+It migrates/seeds only that fixture and removes it after tests. Five real browser
+cases passed for cookie/CSRF behavior, login failures, role enforcement, provisioning,
+reload, language mapping and logout/expiry, including multiple tabs.
+No personal DB, API runtime code or migration changed in this UI stage.
+Account listing/editing, password recovery/change and email invitations remain
+unimplemented; do not infer those capabilities from the creation screen.
 
 ## Cookie and CSRF defaults
 
