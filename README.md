@@ -190,7 +190,7 @@ the web implementation reaches this workflow. The [web app](../zi-app-web/README
 now runs on localhost:5173 and proxies API/health requests to port 5050.
 It has three-language login, session restoration/logout, super-admin account
 creation, overview, connection checks and [private portfolio management](../zi-app-web/docs/portfolio-ui.md).
-Instrument selection and manual trade entry are next. The
+The [manual trading screens](../zi-app-web/docs/trading-ui.md) use the catalog, trade, correction and exchange-rate APIs. Holdings and splits are next. The
 [authentication handoff](../zi-app-web/docs/authentication-ui.md) documents the
 real cookie/CSRF browser checks using a disposable database. No API code or
 migration change was required for that frontend stage.
