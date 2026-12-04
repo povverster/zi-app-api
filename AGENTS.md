@@ -173,8 +173,7 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-11-30: the web app supports account access, portfolio
-management and manual trading. Holdings and splits are next. The configured-report stage started from
+Status updated on 2026-12-04. The web app supports account access, portfolio management, manual trading, holdings, splits and saved annual portfolio reports. Year-specific tax settings and configured reports are the next web stage. The configured-report backend stage started from
 API `626233c`, web `05a4810` and infra `4ed9c45`; preserve that completed work.
 Prior-stage backend checks below are historical. The frontend stage changed only
 backend documentation, not API code or the user's database.
@@ -276,10 +275,7 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-Latest shared stage (2026-11-30): the [trading UI](../zi-app-web/docs/trading-ui.md)
-consumes the instrument catalog, trade history, corrections and exchange-rate APIs.
-The disposable browser suite covers trade persistence, conflicts, archive and ownership.
-Next: implement the holdings and split screens from the [existing contract](docs/holdings/splits-and-holdings.md).
+The [saved annual report UI](../zi-app-web/docs/annual-report-ui.md) uses the existing [draft report API](docs/reports/draft-tax-reports.md). The browser fixture checks signed losses, saved exports across a correction, new draft gains, archived portfolios and owner access. The [holdings UI](../zi-app-web/docs/holdings-ui.md) covers current and historical positions. The next frontend stage uses the [configured report contract](docs/reports/configured-tax-reports.md).
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
@@ -340,8 +336,9 @@ one stage with relevant tests and a documented acceptance check before moving on
      with empty/error/conflict states, persisted reload and two-account isolation.
      Follow the web handoff and portfolio contract; there is no hard delete.
    - [x] Instruments and manual trades (web step 4), including rate resolution and audited replacement.
-   - [ ] **Next shared stage: holdings and splits (web step 5).**
-     Report/settings screens follow in the web guide's order.
+   - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
+   - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
+   - [ ] Next, implement year-specific settings and configured tax reports, then the separate annual summary.
    Do not skip to statistics or redo foundation/authentication/tax research.
    Change API code only if a verified contract gap requires it.
 9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
@@ -358,9 +355,9 @@ one stage with relevant tests and a documented acceptance check before moving on
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
 
-Continue from the web portfolio workspace with the existing holdings and splits
-contract. The web's `npm run test:api:real` covers actual Identity, CSRF, portfolio
-ownership, recorded trades and correction history using a disposable database.
+Continue from the web portfolio workspace with the saved draft report contract.
+The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
+trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
 ## Verification and migrations
 
