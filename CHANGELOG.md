@@ -11,6 +11,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the web workflow for saved annual portfolio drafts and its reconciliation against the existing report, comparison and export endpoints.
+
+- Linked the web holdings and splits screens to the FIFO contract and documented disposable browser coverage for exact results, shared corrections, archived holdings and owner access.
+
 - Documented the web trading client and disposable browser acceptance for the existing catalog, trade, correction and exchange-rate contracts.
 
 - Documented the web client's use of the portfolio endpoints and real-browser
