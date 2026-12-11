@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added the portfolio performance methodology and an executable synthetic comparison covering deposits, withdrawals, fees, dividends and a stock split.
+
 - Documented the 2025 annual preparation web workflow and its browser coverage of signed subtotals, outside investments, prior-loss claims, preserved exports and owner-only access.
 
 - Documented the configured tax web client and end-to-end coverage for yearly rates, signed losses, historical exports and owner isolation.

@@ -162,6 +162,8 @@ The [worked FIFO example](docs/domain/spreadsheet-sample-audit.md) shows how to 
 
 For current development state and the exact next stage, read [AGENTS.md](AGENTS.md).
 
+The [portfolio performance methodology](docs/performance/portfolio-performance.md) explains the USD return calculation, synthetic S&P 500 comparison and market-data requirements. Run `python -B docs/performance/verify_example.py` to reproduce the figures offline.
+
 ## Configurable yearly tax reports
 
 The [configured-report guide](docs/reports/configured-tax-reports.md) documents

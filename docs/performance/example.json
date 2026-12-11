@@ -1,0 +1,73 @@
+{
+  "description": "Synthetic USD security and total-return benchmark for acceptance testing.",
+  "opening": {
+    "date": "2025-02-03",
+    "cash": "200",
+    "shares": "8",
+    "close": "100",
+    "index": "1000"
+  },
+  "sessions": [
+    {
+      "date": "2025-02-04",
+      "deposit": "100",
+      "trade": {
+        "side": "Buy",
+        "shares": "2",
+        "price": "99",
+        "fee": "2"
+      },
+      "close": "111",
+      "index": "1050",
+      "expected": {
+        "shares": "10",
+        "cash": "100",
+        "value": "1210",
+        "dayPercent": "10",
+        "portfolioPercent": "10",
+        "indexPercent": "5",
+        "spreadPp": "5"
+      }
+    },
+    {
+      "date": "2025-02-05",
+      "split": {
+        "new": 2,
+        "old": 1
+      },
+      "close": "55.50",
+      "index": "1050",
+      "expected": {
+        "shares": "20",
+        "cash": "100",
+        "value": "1210",
+        "dayPercent": "0",
+        "portfolioPercent": "10",
+        "indexPercent": "5",
+        "spreadPp": "5"
+      }
+    },
+    {
+      "date": "2025-02-06",
+      "dividendNet": "12.10",
+      "withdrawal": "100",
+      "trade": {
+        "side": "Sell",
+        "shares": "2",
+        "price": "55.50",
+        "fee": "0"
+      },
+      "close": "55.50",
+      "index": "1071",
+      "expected": {
+        "shares": "18",
+        "cash": "123.10",
+        "value": "1122.10",
+        "dayPercent": "1",
+        "portfolioPercent": "11.1",
+        "indexPercent": "7.1",
+        "spreadPp": "4"
+      }
+    }
+  ]
+}
