@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the 2025 annual preparation web workflow and its browser coverage of signed subtotals, outside investments, prior-loss claims, preserved exports and owner-only access.
+
 - Documented the configured tax web client and end-to-end coverage for yearly rates, signed losses, historical exports and owner isolation.
 
 - Documented the web workflow for saved annual portfolio drafts and its reconciliation against the existing report, comparison and export endpoints.

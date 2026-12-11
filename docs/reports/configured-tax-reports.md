@@ -206,7 +206,7 @@ See the [synthetic examples](../domain/spreadsheet-sample-audit.md) for the inde
 2. This product clarification supersedes the earlier blocking specialist-review
    step and review-package request. Do not reopen that blocker for user-configured
    reports. Keep the old research as optional official-filing background.
-3. As of 2026-12-10, the [web tax workflow](../../../zi-app-web/docs/configured-tax-ui.md) uses this contract. The disposable end-to-end test verifies saved gain and loss reports, old revisions, distinct years, ownership and stable CSV/JSON. Next, implement the separate [2025 annual preparation UI](annual-preparation-drafts.md) using annual FIFO draft IDs.
+3. The [configured tax screens](../../../zi-app-web/docs/configured-tax-ui.md) use this contract. The separate [2025 annual preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) selects annual FIFO draft IDs and has its own signed subtotals and review issues.
 4. Dividends are still deferred by explicit user choice. The saved 9% example
    rate is not an implemented dividend ledger or withholding calculation.
 5. Preserve one-portfolio drafts, the separate 2025 annual preparation API,

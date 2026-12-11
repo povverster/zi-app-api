@@ -182,7 +182,7 @@ rewrite old reports. Official filing forms are not part of this workflow.
 
 Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
 No existing data reset is needed. This task did not migrate your local database.
-The [web tax settings and reports](../zi-app-web/docs/configured-tax-ui.md) run through the same-origin proxy to the API on port 5050. Users can select a saved FIFO draft and a rate revision for the same year, compare inputs later and download the saved report. The [2025 annual preparation API](docs/reports/annual-preparation-drafts.md) supplies the next web screen.
+The [portfolio tax screens](../zi-app-web/docs/configured-tax-ui.md) use the same-origin proxy to port 5050. The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the [annual summary API](docs/reports/annual-preparation-drafts.md) to combine saved FIFO results, capture coverage gaps and export the saved JSON.
 
 Use ASP.NET Core 10.0.16 or a later .NET 10 servicing release. The Identity package and EF tools are pinned to 10.0.16. Refresh the base image when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
