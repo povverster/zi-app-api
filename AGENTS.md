@@ -173,7 +173,7 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-12-10. Year-specific settings and configured tax reports are available in the web app. The [web guide](../zi-app-web/docs/configured-tax-ui.md) documents gain/loss examples and the next 2025 annual preparation screen. The three existing reports APIs retain separate purposes.
+Status updated on 2026-12-11. The web app supports annual FIFO drafts, per-portfolio configured taxes and a separate 2025 preparation summary. The [annual summary UI guide](../zi-app-web/docs/annual-preparation-ui.md) documents inputs, tests and the next performance stage.
 
 The API and EF tool now use patched Identity/EF packages at 10.0.16. Use an ASP.NET Core 10.0.16 or later 10.0 runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
 
@@ -274,7 +274,7 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-The [saved annual report UI](../zi-app-web/docs/annual-report-ui.md) exercises the [draft report API](docs/reports/draft-tax-reports.md). The [configured tax UI](../zi-app-web/docs/configured-tax-ui.md) uses [immutable settings and reports](docs/reports/configured-tax-reports.md). The next frontend stage uses [annual preparation drafts](docs/reports/annual-preparation-drafts.md).
+The [saved FIFO drafts](../zi-app-web/docs/annual-report-ui.md), [year-specific tax reports](../zi-app-web/docs/configured-tax-ui.md) and [annual preparation summaries](../zi-app-web/docs/annual-preparation-ui.md) each use their existing API contract. The annual browser fixture exercises a gain and loss, an archived source, an omission, external coverage, prior claims, a correction and cross-account denial.
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
@@ -327,7 +327,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 7. [x] Frontend foundation in `zi-app-web`: React/TypeScript/Vite, pinned npm,
    routing, Radix/Tailwind primitive, en/uk/ru, API proxy at port 5050, environment
    example, typecheck/lint/build/UI/browser tests and CI. No production deployment.
-8. [ ] Product screens in `zi-app-web`, in bounded stages:
+8. [x] Account, portfolio, trading, holdings and reporting screens in `zi-app-web`:
    - [x] Authentication: localized login/restoration/logout, protected navigation,
      super-admin provisioning and real cookie/CSRF acceptance on a disposable DB.
    - [x] Portfolio UI (web step 3). Owner-scoped
@@ -338,9 +338,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
    - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
    - [x] Year-specific settings and configured tax report screens, including loss and gain examples and snapshot comparisons.
-   - [ ] Next, implement the separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON.
-   Do not skip to statistics or redo foundation/authentication/tax research.
-   Change API code only if a verified contract gap requires it.
+   - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md) and [web handoff](../zi-app-web/docs/annual-preparation-ui.md).
 9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
    dividend treatment, price data source/licensing, valuation dates, currency,
    and price-return versus total-return benchmark methodology before implementing.
