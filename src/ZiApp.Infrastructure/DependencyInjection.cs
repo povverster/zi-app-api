@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ZiApp.Application.Accounts;
 using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Ledger;
+using ZiApp.Application.MarketData;
 using ZiApp.Application.Portfolios;
 using ZiApp.Application.Reports;
 using ZiApp.Application.Trading;
@@ -60,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ITaxReportRepository, TaxReportRepository>();
         services.AddScoped<IAnnualSummaryRepository, AnnualSummaryRepository>();
         services.AddScoped<IConfiguredTaxRepository, ConfiguredTaxRepository>();
+        services.AddScoped<IDailyCloseStore, DailyCloseStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<ITradeRateRepository, TradeRateRepository>();

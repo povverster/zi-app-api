@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added a versioned USD close-price store for stock/ETF listings and S&P 500 price and gross total-return series. The `AddDailyCloses` migration creates the observation history. Replaying a source revision is idempotent.
+
 - Added the portfolio performance methodology and an executable synthetic comparison covering deposits, withdrawals, fees, dividends and a stock split.
 
 - Documented the 2025 annual preparation web workflow and its browser coverage of signed subtotals, outside investments, prior-loss claims, preserved exports and owner-only access.
