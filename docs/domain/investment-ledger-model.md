@@ -149,7 +149,7 @@ has no delete or update operation. Source snapshots are never refreshed in place
 - automated broker import and its format/absolute-instant interpretation;
 - audited complete trade cancellation/voiding;
 - audited handling of future NBU revisions and optional batch rate resolution;
-- dividends, withholding taxes, deposits, withdrawals, and transfers;
+- gross dividends, withholding taxes, and transfers. Net dividend credits, deposits and withdrawals for performance are held in [portfolio cash statements](../performance/portfolio-performance.md#portfolio-cash-statements);
 - official filing rules/forms, taxes payable, and filing/display rounding;
 - market prices, benchmarks, performance statistics, and S&P 500 comparison.
 

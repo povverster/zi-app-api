@@ -601,6 +601,97 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.ToTable("portfolios", (string)null);
                 });
 
+            modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashMovement", b =>
+                {
+                    b.Property<Guid>("StatementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("statement_id");
+
+                    b.Property<int>("Line")
+                        .HasColumnType("integer")
+                        .HasColumnName("line");
+
+                    b.Property<decimal>("AmountUsd")
+                        .HasPrecision(28, 12)
+                        .HasColumnType("numeric(28,12)")
+                        .HasColumnName("amount_usd");
+
+                    b.Property<string>("EffectiveAtOriginal")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("effective_at_original");
+
+                    b.Property<DateTimeOffset>("EffectiveAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at_utc");
+
+                    b.Property<Guid?>("InstrumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("instrument_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.HasKey("StatementId", "Line");
+
+                    b.HasIndex("InstrumentId");
+
+                    b.ToTable("portfolio_cash_movements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_portfolio_cash_movement_amount", "line > 0 AND amount_usd > 0 AND amount_usd <> 'NaN'::numeric");
+
+                            t.HasCheckConstraint("ck_portfolio_cash_movement_kind", "kind = 'NetDividend' OR (kind IN ('Deposit','Withdrawal') AND instrument_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashStatement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DividendsConfirmedThroughUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dividends_confirmed_through_utc");
+
+                    b.Property<DateTimeOffset?>("FlowsConfirmedThroughUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("flows_confirmed_through_utc");
+
+                    b.Property<DateTimeOffset>("OpeningAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opening_at_utc");
+
+                    b.Property<decimal>("OpeningUsd")
+                        .HasPrecision(28, 12)
+                        .HasColumnType("numeric(28,12)")
+                        .HasColumnName("opening_usd");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("portfolio_id");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("portfolio_cash_statements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_portfolio_cash_coverage", "flows_confirmed_through_utc >= opening_at_utc AND dividends_confirmed_through_utc >= opening_at_utc");
+
+                            t.HasCheckConstraint("ck_portfolio_cash_opening", "revision > 0 AND opening_usd >= 0 AND opening_usd <> 'NaN'::numeric");
+                        });
+                });
+
             modelBuilder.Entity("ZiApp.Domain.TaxReports.AnnualPreparationDraft", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1252,6 +1343,29 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                     b.Navigation("OwnerAccount");
                 });
 
+            modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashMovement", b =>
+                {
+                    b.HasOne("ZiApp.Domain.Instruments.Instrument", null)
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ZiApp.Domain.Portfolios.PortfolioCashStatement", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("StatementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashStatement", b =>
+                {
+                    b.HasOne("ZiApp.Domain.Portfolios.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ZiApp.Domain.TaxReports.AnnualPreparationDraft", b =>
                 {
                     b.HasOne("ZiApp.Domain.Accounts.UserAccount", "OwnerAccount")
@@ -1404,6 +1518,11 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_auth_users_user_accounts_account_id");
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashStatement", b =>
+                {
+                    b.Navigation("Movements");
                 });
 #pragma warning restore 612, 618
         }

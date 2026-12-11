@@ -342,9 +342,10 @@ one stage with relevant tests and a documented acceptance check before moving on
 9. [ ] Performance/statistics and S&P 500 comparison.
    - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
    - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
-   - [ ] Confirm the return basis, add the necessary cash/flow/income coverage, then implement an owner-scoped valuation endpoint and localized charts.
-10. [ ] Later product workflows: broker imports, dividends/withholding, deposits,
-   withdrawals, transfers preserving original lots, audited trade cancellation,
+   - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
+   - [ ] Next, confirm the return and benchmark basis, then build owner-scoped daily valuations from cash statement revisions, trade cash and fees, holdings and session closes. Exercise missing-coverage cases and the worked 11.1% versus 7.1% comparison before implementing localized charts.
+10. [ ] Later product workflows: broker imports, gross dividends and withholding for tax,
+   transfers preserving original lots, audited trade cancellation,
    and account recovery/lifecycle.
    Refine their priority when needed by reporting or performance work.
 11. [ ] Production readiness with infra/web: persistent Data Protection keys,
@@ -356,7 +357,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 
 Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131 unit tests, 223 disposable PostgreSQL integration tests and the three offline performance fixture checks passed.
 
-Current development stage: Confirm the whole-account return basis, then implement owner-scoped opening USD cash, external deposits and withdrawals, and explicit dividend coverage before daily valuations. Continue using synthetic prices and benchmark levels.
+Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check, 137 unit tests and 226 integration tests passed on disposable databases. Continue from the performance checklist using synthetic prices and benchmark levels.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
@@ -382,7 +383,7 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `AddIdentityAuthentication`, `AddManualTradeEntry`, `AddNbuExchangeRates`, then
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
-`20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`.
+`20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`. Cash statement downgrade refuses to erase any saved revision.
 The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
 The model snapshot is not another migration. These upgrades preserve existing data.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade
