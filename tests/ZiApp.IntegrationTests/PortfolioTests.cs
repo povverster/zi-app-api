@@ -18,7 +18,7 @@ using ZiApp.Infrastructure.Persistence;
 
 namespace ZiApp.IntegrationTests;
 
-public sealed class PortfolioTests(ApiFixture fixture) : IClassFixture<ApiFixture>
+public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Theory]
     [InlineData("GET", "")]

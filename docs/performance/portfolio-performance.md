@@ -2,7 +2,7 @@
 
 ## Scope and decision status
 
-The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. This is a proposed product default. The implementation and data licensing decisions are still open. The existing holdings API can supply split-aware quantities at an instant. Today's ledger alone cannot reconstruct the cash balance or the investor's return.
+The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. This is a proposed product default. The implementation and data licensing decisions are still open. The existing holdings API can supply split-aware quantities at an instant. Owners can now supply the cash inputs through the performance cash API. The trade ledger alone cannot establish opening cash or coverage.
 
 The alternative for an explicitly price-only view is a securities-only measure and the S&P 500 USD **price** index. Its weights, trade flows and exclusions need their own fixture. Substituting price-index levels into the whole-account example would change what the comparison means. A fund tracking the index also has its own price, distributions and expenses. [S&P DJI explanation of return types](https://www.spglobal.com/spdji/en/research-insights/index-literacy/methodology-matters/)
 
@@ -11,8 +11,8 @@ The alternative for an explicitly price-only view is a securities-only measure a
 | Input | Available today | Rule for the first whole-portfolio series |
 | --- | --- | --- |
 | Positions | USD stock/ETF trades, fees, split ratios, corrections and historical holdings | Replay current effective revisions through each session close, including history before the requested start. Use existing event ordering and split arithmetic. |
-| Cash | Trade consideration and fees only | Require an owner-confirmed opening cash balance and complete subsequent cash movements. An explicit zero opening balance is valid. Never infer deposits from buys or assume sale proceeds left the account. |
-| Income | A configured tax rate for dividends | Require actual broker cash credits or confirmed absence for the period. Use the net USD dividend once, on the credit date. Reinvestment is a separate buy. Gross amounts and withholding may be retained for reconciliation. A tax rate cannot establish a cash receipt. |
+| Cash | Trade amounts and fees plus owner-recorded opening cash, flows and flow coverage | Require an owner-confirmed opening cash balance and complete subsequent cash movements. An explicit zero opening balance is valid. Never infer deposits from buys or assume sale proceeds left the account. |
+| Income | Owner-recorded net dividend credits and separate dividend coverage | Require actual broker cash credits or confirmed absence for the period. Use the net USD dividend once, on the credit date. Reinvestment is a separate buy. Gross amounts and withholding may be retained for reconciliation. A tax rate cannot establish a cash receipt. |
 | Market prices | Execution prices and versioned close storage with synthetic test data | Value nonzero positions using the unadjusted, as-traded regular-session USD close. Stored split events already adjust shares. A split-adjusted or dividend-adjusted series requires a separately verified conversion before use. |
 | Benchmark | Versioned index-level storage with synthetic test data | Require identified S&P 500 USD gross total-return closing levels and provenance on the same sessions. Portfolio returns include actual fees and withholding. The gross benchmark assumes reinvestment and can differ in dividend timing. |
 
@@ -67,8 +67,33 @@ Synthetic data is available now for development and CI. The project has no recor
 - `FindLatestAsync` returns the highest supplied revision for exactly the requested session, series, venue, instrument and source, regardless of arrival order. A missing observation returns null. A caller selects its source explicitly.
 - Migration `20261211202733_AddDailyCloses` follows `AddConfiguredTaxReports` and refuses downgrade while the table has observations. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~DailyCloseTests` to exercise the domain rules and disposable PostgreSQL regression. There is no public ingestion endpoint or live data adapter.
 
+## Portfolio cash statements
+
+Use `GET /api/portfolios/{portfolioId}/performance/cash` as the owner. A portfolio with no statement returns revision 0, a null opening balance and empty movements. A saved zero opening returns the string `"0"`. Add `?revision=1` to retrieve an immutable saved revision. Archived portfolios remain readable.
+
+Send the complete statement to the same URL with `PUT`, the authenticated cookie and the usual CSRF header. This example supplies the cash inputs for the worked comparison above.
+
+```json
+{
+  "expectedRevision": 0,
+  "openingAt": "2025-02-03T16:00:00-05:00",
+  "openingUsd": "200",
+  "flowsConfirmedThrough": "2025-02-06T16:00:00-05:00",
+  "dividendsConfirmedThrough": "2025-02-06T16:00:00-05:00",
+  "movements": [
+    { "kind": "Deposit", "amountUsd": "100", "effectiveAt": "2025-02-04T09:30:00-05:00" },
+    { "kind": "NetDividend", "amountUsd": "12.10", "effectiveAt": "2025-02-06T16:00:00-05:00" },
+    { "kind": "Withdrawal", "amountUsd": "100", "effectiveAt": "2025-02-06T16:00:00-05:00" }
+  ]
+}
+```
+
+- Opening USD is the known nonnegative cash balance **at** the opening instant, including activity through that instant. Supply movements strictly after opening. Use positive USD decimal strings (up to 16 integer and 12 fractional digits). Deposits and withdrawals are external flows. A dividend is the net amount credited. Optionally attach a catalog USD `instrumentId` to a dividend. Derive trade proceeds, fees and reinvestment buys from trades. Settlement of an already-counted trade creates no additional performance flow.
+- Both coverage fields are independently nullable. A supplied instant confirms **all** corresponding movements in the interval after opening through that instant, including a period with none. An empty list by itself establishes no coverage. Later known entries may be recorded while coverage ends earlier. The response retains the original movement timestamp including its offset and returns a UTC instant for valuation.
+- A successful PUT returns the new revision. For an edit, read the current revision, supply that number as `expectedRevision` and submit the entire corrected list. Prior revisions remain readable. An identical retry against the same base revision and line order returns the already-saved revision while it is current. On a stale or conflicting edit (409), read the latest before reconciling. Archived portfolios reject edits (409). Other owners receive 404.
+- Performance consumers select **one revision per portfolio**. Use its opening cash once, classify credit/withdrawal/deposit lines separately, and account for effective trade revisions and fees when deriving a balance. Each coverage type must reach the valuation cutoff before treating its history as complete. Per-portfolio sales tax reports still exclude dividends. Gross dividends, withholding and dividend taxation are separate future inputs.
+- Migration `20261211203520_AddPortfolioCashStatements` follows `AddDailyCloses`. Both tables start empty. Downgrade refuses to erase a statement, including confirmed zero balances. The API tests cover the cash fixture, simultaneous edits, access control, validation and migration safety.
+
 ## Next implementation slice
 
-Confirm the whole-account return basis, then implement owner-scoped opening USD cash, external deposits and withdrawals, and explicit dividend coverage before daily valuations.
-
-For whole-account returns, follow with opening cash, external cash movements and dividend coverage. Use an owned portfolio and consistent inputs for the valuation service, return independent completeness states and verify the shared fixture before shipping charts and tables in all three languages. Use the existing portfolio ownership checks for active and archived portfolios. Confirm the operating data rights before enabling a production feed.
+Next, confirm the return and benchmark basis, then build owner-scoped daily valuations from cash statement revisions, trade cash and fees, holdings and session closes. Exercise missing-coverage cases and the worked 11.1% versus 7.1% comparison before implementing localized charts. Use a consistent read across cash, trade and price inputs, with independent coverage reasons. Confirm source rights before enabling a live feed.

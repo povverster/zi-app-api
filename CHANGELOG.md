@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Owners can save and correct a portfolio’s opening USD cash, deposits, withdrawals and net dividend credits through the performance cash API. Separate coverage confirmations and immutable revisions support reconciliation. Apply `AddPortfolioCashStatements` after `AddDailyCloses`.
+
 - Added a versioned USD close-price store for stock/ETF listings and S&P 500 price and gross total-return series. The `AddDailyCloses` migration creates the observation history. Replaying a source revision is idempotent.
 
 - Added the portfolio performance methodology and an executable synthetic comparison covering deposits, withdrawals, fees, dividends and a stock split.
