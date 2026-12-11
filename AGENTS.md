@@ -341,7 +341,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md) and [web handoff](../zi-app-web/docs/annual-preparation-ui.md).
 9. [ ] Performance/statistics and S&P 500 comparison.
    - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
-   - [ ] Next, add provider-neutral versioned daily security closes and benchmark observations with disposable PostgreSQL tests. Use synthetic data until an actual feed is selected.
+   - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
    - [ ] Confirm the return basis, add the necessary cash/flow/income coverage, then implement an owner-scoped valuation endpoint and localized charts.
 10. [ ] Later product workflows: broker imports, dividends/withholding, deposits,
    withdrawals, transfers preserving original lots, audited trade cancellation,
@@ -354,7 +354,9 @@ one stage with relevant tests and a documented acceptance check before moving on
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
 
-Continue from the web portfolio workspace with the saved draft report contract.
+Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131 unit tests, 223 disposable PostgreSQL integration tests and the three offline performance fixture checks passed.
+
+Current development stage: Confirm the whole-account return basis, then implement owner-scoped opening USD cash, external deposits and withdrawals, and explicit dividend coverage before daily valuations. Continue using synthetic prices and benchmark levels.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
@@ -380,7 +382,8 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `AddIdentityAuthentication`, `AddManualTradeEntry`, `AddNbuExchangeRates`, then
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
-`20261004144649_AddConfiguredTaxReports`.
+`20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`.
+The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
 The model snapshot is not another migration. These upgrades preserve existing data.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade
 blocks loss of response provenance/resolution history; split downgrade blocks loss

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <Folder Include="Accounts\" />
+    <Folder Include="MarketData\" />
     <Folder Include="ExchangeRates\" />
     <Folder Include="Instruments\" />
     <Folder Include="Portfolios\" />

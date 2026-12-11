@@ -165,7 +165,7 @@ BND/BNDX/BXMT regressions without modifying or importing the workbooks.
 
 For current development state and the exact next stage, read [AGENTS.md](AGENTS.md).
 
-The [portfolio performance methodology](docs/performance/portfolio-performance.md) explains the USD return calculation, synthetic S&P 500 comparison and market-data requirements. Run `python -B docs/performance/verify_example.py` to reproduce the figures offline.
+The [portfolio performance methodology](docs/performance/portfolio-performance.md) explains the USD return calculation, synthetic S&P 500 comparison and market-data requirements. Run `python -B docs/performance/verify_example.py` to reproduce the figures offline. The [daily-close store](docs/performance/portfolio-performance.md#daily-close-store) supplies versioned exact-session observations for backend development. Its additive migration is `20261211202733_AddDailyCloses`.
 
 ## Configurable yearly tax reports
 

@@ -17,7 +17,7 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -477,6 +477,86 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_stock_splits_numerator", "numerator > 0");
 
                             t.HasCheckConstraint("ck_stock_splits_provenance", "(recorded_by_account_id IS NULL AND recorded_at_utc IS NULL AND effective_at_original IS NULL AND source_reference IS NULL) OR (recorded_by_account_id IS NOT NULL AND recorded_at_utc IS NOT NULL AND effective_at_original IS NOT NULL AND source_reference IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.MarketData.DailyClose", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at_utc");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid?>("InstrumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("instrument_id");
+
+                    b.Property<decimal>("Level")
+                        .HasPrecision(28, 12)
+                        .HasColumnType("numeric(28,12)")
+                        .HasColumnName("level");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("series");
+
+                    b.Property<DateOnly>("SessionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("session_date");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("SourceSymbol")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("source_symbol");
+
+                    b.Property<string>("Venue")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("venue");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstrumentId");
+
+                    b.HasIndex("Source", "SourceSymbol", "Venue", "SessionDate")
+                        .HasDatabaseName("ix_daily_closes_alias");
+
+                    b.HasIndex("Series", "InstrumentId", "Venue", "Source", "SessionDate", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ux_daily_closes_revision");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("Series", "InstrumentId", "Venue", "Source", "SessionDate", "Revision"), false);
+
+                    b.ToTable("daily_closes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_closes_series", "(series = 'RawSecurity' AND instrument_id IS NOT NULL) OR (series IN ('Sp500GrossTotalReturn', 'Sp500Price') AND instrument_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_daily_closes_session", "(closed_at_utc AT TIME ZONE 'UTC')::date = session_date");
+
+                            t.HasCheckConstraint("ck_daily_closes_value", "currency = 'USD' AND revision > 0 AND level <> 'NaN'::numeric AND (level > 0 OR (series = 'RawSecurity' AND level = 0))");
                         });
                 });
 
@@ -1150,6 +1230,14 @@ namespace ZiApp.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_stock_splits_recorded_by");
 
                     b.Navigation("Instrument");
+                });
+
+            modelBuilder.Entity("ZiApp.Domain.MarketData.DailyClose", b =>
+                {
+                    b.HasOne("ZiApp.Domain.Instruments.Instrument", null)
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ZiApp.Domain.Portfolios.Portfolio", b =>
