@@ -9,7 +9,13 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ## [Unreleased]
 
+### Security
+
+- Updated ASP.NET Core Identity and the related EF Core dependencies and tools to 10.0.16. Use the patched ASP.NET Core runtime for framework-dependent deployments. [Microsoft advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
+
 ### Added
+
+- Documented the configured tax web client and end-to-end coverage for yearly rates, signed losses, historical exports and owner isolation.
 
 - Documented the web workflow for saved annual portfolio drafts and its reconciliation against the existing report, comparison and export endpoints.
 

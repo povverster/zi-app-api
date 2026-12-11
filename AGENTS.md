@@ -172,10 +172,9 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-12-04. The web app supports account access, portfolio management, manual trading, holdings, splits and saved annual portfolio reports. Year-specific tax settings and configured reports are the next web stage. The configured-report backend stage started from
-API `626233c`, web `05a4810` and infra `4ed9c45`; preserve that completed work.
-Prior-stage backend checks below are historical. The frontend stage changed only
-backend documentation, not API code or the user's database.
+Status updated on 2026-12-10. Year-specific settings and configured tax reports are available in the web app. The [web guide](../zi-app-web/docs/configured-tax-ui.md) documents gain/loss examples and the next 2025 annual preparation screen. The three existing reports APIs retain separate purposes.
+
+The API and EF tool now use patched Identity/EF packages at 10.0.16. Use an ASP.NET Core 10.0.16 or later 10.0 runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
 
 - [x] Backend foundation: .NET 10 solution and layer references, Swagger/OpenAPI,
   health endpoints, PostgreSQL/EF Core, local migration tooling, Dockerfile,
@@ -272,7 +271,7 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-The [saved annual report UI](../zi-app-web/docs/annual-report-ui.md) uses the existing [draft report API](docs/reports/draft-tax-reports.md). The browser fixture checks signed losses, saved exports across a correction, new draft gains, archived portfolios and owner access. The [holdings UI](../zi-app-web/docs/holdings-ui.md) covers current and historical positions. The next frontend stage uses the [configured report contract](docs/reports/configured-tax-reports.md).
+The [saved annual report UI](../zi-app-web/docs/annual-report-ui.md) exercises the [draft report API](docs/reports/draft-tax-reports.md). The [configured tax UI](../zi-app-web/docs/configured-tax-ui.md) uses [immutable settings and reports](docs/reports/configured-tax-reports.md). The next frontend stage uses [annual preparation drafts](docs/reports/annual-preparation-drafts.md).
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
@@ -335,7 +334,8 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Instruments and manual trades (web step 4), including rate resolution and audited replacement.
    - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
    - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
-   - [ ] Next, implement year-specific settings and configured tax reports, then the separate annual summary.
+   - [x] Year-specific settings and configured tax report screens, including loss and gain examples and snapshot comparisons.
+   - [ ] Next, implement the separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON.
    Do not skip to statistics or redo foundation/authentication/tax research.
    Change API code only if a verified contract gap requires it.
 9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
