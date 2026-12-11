@@ -185,15 +185,9 @@ rewrite old reports. Official filing forms are not part of this workflow.
 
 Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
 No existing data reset is needed. This task did not migrate your local database.
-There is currently no frontend settings/report screen; use Swagger/API until
-the web implementation reaches this workflow. The [web app](../zi-app-web/README.md)
-now runs on localhost:5173 and proxies API/health requests to port 5050.
-It has three-language login, session restoration/logout, super-admin account
-creation, overview, connection checks and [private portfolio management](../zi-app-web/docs/portfolio-ui.md).
-The [manual trading](../zi-app-web/docs/trading-ui.md), [holdings and splits](../zi-app-web/docs/holdings-ui.md) and [saved annual report](../zi-app-web/docs/annual-report-ui.md) screens use the existing owner and shared-catalog contracts. The next web stage adds year-specific settings and configured reports. The
-[authentication handoff](../zi-app-web/docs/authentication-ui.md) documents the
-real cookie/CSRF browser checks using a disposable database. No API code or
-migration change was required for that frontend stage.
+The [web tax settings and reports](../zi-app-web/docs/configured-tax-ui.md) run through the same-origin proxy to the API on port 5050. Users can select a saved FIFO draft and a rate revision for the same year, compare inputs later and download the saved report. The [2025 annual preparation API](docs/reports/annual-preparation-drafts.md) supplies the next web screen.
+
+Use ASP.NET Core 10.0.16 or a later .NET 10 servicing release. The Identity package and EF tools are pinned to 10.0.16. Refresh the base image when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
 ## Tests
 

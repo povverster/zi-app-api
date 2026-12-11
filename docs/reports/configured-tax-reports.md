@@ -209,12 +209,7 @@ they do not claim a new complete SCHD split/broker-history reconstruction.
 2. This product clarification supersedes the earlier blocking specialist-review
    step and review-package request. Do not reopen that blocker for user-configured
    reports. Keep the old research as optional official-filing background.
-3. As of 2026-11-29, the sibling web app includes authentication and portfolio
-   management, verified with the existing API and a disposable database.
-   Instrument selection and manual trades are next.
-   Follow the [web handoff](../../../zi-app-web/docs/portfolio-ui.md);
-   report/settings screens follow in its ordered bounded stages. The configured
-   reporting stage itself added no UI and this contract's calculations are unchanged.
+3. As of 2026-12-10, the [web tax workflow](../../../zi-app-web/docs/configured-tax-ui.md) uses this contract. The disposable end-to-end test verifies saved gain and loss reports, old revisions, distinct years, ownership and stable CSV/JSON. Next, implement the separate [2025 annual preparation UI](annual-preparation-drafts.md) using annual FIFO draft IDs.
 4. Dividends are still deferred by explicit user choice. The saved 9% example
    rate is not an implemented dividend ledger or withholding calculation.
 5. Preserve one-portfolio drafts, the separate 2025 annual preparation API,
