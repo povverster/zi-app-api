@@ -173,7 +173,7 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-Status updated on 2026-12-11. The web app supports annual FIFO drafts, per-portfolio configured taxes and a separate 2025 preparation summary. The [annual summary UI guide](../zi-app-web/docs/annual-preparation-ui.md) documents inputs, tests and the next performance stage.
+The web app supports annual FIFO drafts, per-portfolio configured taxes and the 2025 annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. Whole-account return with a gross total-return benchmark is the worked default, pending product confirmation.
 
 The API and EF tool now use patched Identity/EF packages at 10.0.16. Use an ASP.NET Core 10.0.16 or later 10.0 runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
 
@@ -339,9 +339,10 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
    - [x] Year-specific settings and configured tax report screens, including loss and gain examples and snapshot comparisons.
    - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md) and [web handoff](../zi-app-web/docs/annual-preparation-ui.md).
-9. [ ] Performance/statistics and S&P 500 comparison: define cash-flow and
-   dividend treatment, price data source/licensing, valuation dates, currency,
-   and price-return versus total-return benchmark methodology before implementing.
+9. [ ] Performance/statistics and S&P 500 comparison.
+   - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
+   - [ ] Next, add provider-neutral versioned daily security closes and benchmark observations with disposable PostgreSQL tests. Use synthetic data until an actual feed is selected.
+   - [ ] Confirm the return basis, add the necessary cash/flow/income coverage, then implement an owner-scoped valuation endpoint and localized charts.
 10. [ ] Later product workflows: broker imports, dividends/withholding, deposits,
    withdrawals, transfers preserving original lots, audited trade cancellation,
    and account recovery/lifecycle.

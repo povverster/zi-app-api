@@ -1,0 +1,64 @@
+# Portfolio performance and S&P 500 comparison
+
+## Scope and decision status
+
+The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. This is a proposed product default. The implementation and data licensing decisions are still open. The existing holdings API can supply split-aware quantities at an instant. Today's ledger alone cannot reconstruct the cash balance or the investor's return.
+
+The alternative for an explicitly price-only view is a securities-only measure and the S&P 500 USD **price** index. Its weights, trade flows and exclusions need their own fixture. Substituting price-index levels into the whole-account example would change what the comparison means. A fund tracking the index also has its own price, distributions and expenses. [S&P DJI explanation of return types](https://www.spglobal.com/spdji/en/research-insights/index-literacy/methodology-matters/)
+
+## Inputs and observations
+
+| Input | Available today | Rule for the first whole-portfolio series |
+| --- | --- | --- |
+| Positions | USD stock/ETF trades, fees, split ratios, corrections and historical holdings | Replay current effective revisions through each session close, including history before the requested start. Use existing event ordering and split arithmetic. |
+| Cash | Trade consideration and fees only | Require an owner-confirmed opening cash balance and complete subsequent cash movements. An explicit zero opening balance is valid. Never infer deposits from buys or assume sale proceeds left the account. |
+| Income | A configured tax rate for dividends | Require actual broker cash credits or confirmed absence for the period. Use the net USD dividend once, on the credit date. Reinvestment is a separate buy. Gross amounts and withholding may be retained for reconciliation. A tax rate cannot establish a cash receipt. |
+| Market prices | Execution prices only | Value nonzero positions using the unadjusted, as-traded regular-session USD close. Stored split events already adjust shares. A split-adjusted or dividend-adjusted series requires a separately verified conversion before use. |
+| Benchmark | No stored index levels | Require identified S&P 500 USD gross total-return closing levels and provenance on the same sessions. Portfolio returns include actual fees and withholding. The gross benchmark assumes reinvestment and can differ in dividend timing. |
+
+Use the regular US equity session calendar for this first scope, including holidays, early closes and daylight-saving changes. Compare event instants to the exchange close in America/New_York. Include events at the close. Events after it first appear at the next valuation. This valuation cutoff leaves the original broker timestamp and broker calendar date intact for FIFO tax reporting. Initially support USD instruments with compatible regular-session closes. Other trading calendars require an explicit alignment policy. [Existing historical replay rules](../holdings/splits-and-holdings.md)
+
+Record each observation's series or instrument identity, trading venue, quote currency, session date, close timestamp, exact level, price adjustment or index return type, source and revision. Keep provider symbol mappings effective-dated. Corrections to marks or ledger inputs can change a historical performance view. Preserve provenance so a user can identify the inputs behind each point.
+
+## Cash, return and comparison
+
+1. Start from a known closing valuation. Roll cash forward on a trade-date basis. A buy consumes quantity × execution price plus fee. A sale adds proceeds less fee. Treat settlement movements as clearing the same obligation. Add net dividend receipts. A split changes quantity only. Use an opening balance consistent with this trade-date treatment.
+2. For each close, compute `V = cash + Σ(quantity × raw close)`. For an external USD deposit or withdrawal, use its portfolio-effective instant. Assign it to the interval after the preceding close through the current close. For this daily approximation, treat deposits as beginning-of-period capital and withdrawals as end-of-period removals. Internal trades, fees and dividends are already in the valuation. Keep deposits and withdrawals as separate positive magnitudes even when both occur on the same day.
+3. The daily growth factor is `(V_end + withdrawals) / (V_previous + deposits)`. Chain the factors over the requested range. Portfolio return in percent is `100 × (product − 1)`. This convention approximates intraday flow timing. An exact intraday time-weighted return would require valuations at the flows. [GIPS explanation of subperiod linking](https://www.gipsstandards.org/wp-content/uploads/2021/03/gips_standards_handbook_for_asset_owners.pdf)
+4. Rebase both series to 100 at the same opening close. The benchmark factor at any later close is its level divided by its opening level. Show the difference between the two cumulative percentages in **percentage points**. This measures relative performance over the same interval. A simulation investing the user's deposits in index units would be a separate feature.
+5. Keep financial inputs and outputs as decimal strings. Link using sufficient precision without rounding intermediate daily percentages to the UI display precision. Round only for presentation. The fixture supplies exact rational expectations for porting the calculation to .NET. Use checked arithmetic and report an unrepresentable result explicitly.
+
+A prior close anchors the first measured interval. A closing valuation without an opening valuation is useful on its own. A zero denominator leaves that interval's return undefined. A fully invested loss to zero with a positive denominator is a valid −100%. A withdrawal of the entire unchanged balance gives a zero return. Start a separately labeled series after an unfunded gap or recapitalization following a total loss. An in-kind transfer with no supported position/flow valuation, incomplete cash history, negative cash or short exposure outside the supported cash-account scope makes the affected return unavailable.
+
+Show missing amounts as unavailable. Do not fill missing marks with zero, a trade price or a future observation. Cash-only dates need no security mark. A missing close on an expected trading session creates a gap. Resume a new comparable segment at a complete common anchor and identify its actual date range. A missing benchmark by itself allows the verified portfolio figures to remain visible. On non-session days omit the point. Show independent coverage reasons for opening cash, flows/income, positions, security prices and benchmark. A source-data gap must never silently improve the chart by shortening its labeled period.
+
+## Reproducible example
+
+The example uses one invented instrument and an invented benchmark. From an opening value of $1,000, the portfolio receives $100, buys two shares at $99 and pays a $2 fee. A two-for-one split doubles its quantity the next day. On the final day the portfolio receives a $12.10 net dividend, sells two shares at $55.50 and withdraws $100.
+
+| Close | Shares | Cash USD | Raw close USD | Account value USD | Daily return | Portfolio since start | Synthetic index level |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Feb 3, 2025 | 8 | 200 | 100 | 1,000 | — | 0% | 1,000 |
+| Feb 4 | 10 | 100 | 111 | 1,210 | 10% | 10% | 1,050 |
+| Feb 5 | 20 | 100 | 55.50 | 1,210 | 0% | 10% | 1,050 |
+| Feb 6 | 18 | 123.10 | 55.50 | 1,122.10 | 1% | 11.1% | 1,071 |
+
+The final portfolio growth factor is 1.10 × 1 × 1.01 = 1.111. The benchmark gains 7.1%, giving a spread of +4.0 percentage points. The account's ending cash and securities reconcile to its ending value.
+
+From the API repository run `python -B docs/performance/verify_example.py`. It checks every row plus flow-only changes, full withdrawal, total loss, a missing close, a missing benchmark and zero capital. Python 3 is needed only to run this offline example. The web/API builds and Docker setup have no new dependency. [Machine-readable fixture](example.json) · [Reference calculation](verify_example.py)
+
+## Data source assessment
+
+| Source | Fit and next decision |
+| --- | --- |
+| S&P Dow Jones Indices or an authorized distributor | Candidate for the official USD total-return series. Verify the specific series, history, storage, derived-return and multi-user display rights before enabling a live adapter. [Index data services](https://www.spglobal.com/spdji/en/landing/topic/api-data-solutions/) · [Index licensing](https://www.spglobal.com/spdji/en/about-us/data-index-licensing/) |
+| FRED SP500 | Documents ten years of price-index history and a prior-permission requirement for reproduction. It supplies a different return type from the worked baseline. [Series notes](https://fred.stlouisfed.org/series/sp500) |
+| Twelve Data end-of-day equities/ETFs | Candidate for security prices. Confirm access to as-traded historical closes, delisted instruments, retention and external display under the intended plan. Its support material describes split adjustment of daily data and separate external distribution terms. [Price adjustments](https://support.twelvedata.com/en/articles/5179064-are-the-prices-adjusted) · [EOD usage](https://support.twelvedata.com/en/articles/12682324-end-of-day-eod-pricing-market-data) |
+
+Synthetic data is available now for development and CI. The project has no recorded grant covering real market data for other app users. Keep provider secrets server-side and document the selected series, permitted audience, caching, attribution, exports and expiry when actual terms are available. User workbooks remain private FIFO references.
+
+## Next implementation slice
+
+Build and test a provider-neutral backend close-price and index-level store with synthetic observations. Represent raw USD security closes and benchmark return type explicitly, preserve revisions, reject conflicting instrument/date/adjustment identities, and make a retried write idempotent. Test missing days, split-adjustment mismatches and historical corrections using a disposable database. Record any migration and update all three handoffs.
+
+For whole-account returns, follow with opening cash, external cash movements and dividend coverage. Use an owned portfolio and consistent inputs for the valuation service, return independent completeness states and verify the shared fixture before shipping charts and tables in all three languages. Use the existing portfolio ownership checks for active and archived portfolios. Confirm the operating data rights before enabling a production feed.
