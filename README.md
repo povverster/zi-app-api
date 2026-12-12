@@ -1,5 +1,9 @@
 # ZiApp API
 
+**Making a change?** Follow the [API CI and staging guide](docs/ci-cd.md). Use a new branch and a pull request into `main`. After review and merge, a successful build publishes the tested image. Automatic delivery to the Ubuntu test site stays off until [staging setup](https://github.com/povverster/zi-app-infra/blob/main/docs/02-ubuntu-staging.md) is complete. Production is separate.
+
+The `image` check runs in Docker on the CI runner and needs no staging VM. See [local image checks](docs/ci-cd.md#before-requesting-review) to reproduce a failure.
+
 ASP.NET Core backend for the Zorjd Investments application.
 
 ## Foundation

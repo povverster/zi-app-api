@@ -1,6 +1,10 @@
+using System.Net;
 using System.Text.Json.Serialization;
 
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 
 using ZiApp.Api.Accounts;
@@ -13,8 +17,17 @@ using ZiApp.Application.Security;
 using ZiApp.Application.Trading;
 using ZiApp.Domain.Accounts;
 using ZiApp.Infrastructure;
+using ZiApp.Infrastructure.Persistence;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateOnly = args is ["--migrate"];
+var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
+
+if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } directory)
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("ZiApp")
+        .PersistKeysToFileSystem(new DirectoryInfo(directory));
+}
 
 builder.Services.AddInfrastructure();
 builder.Services.AddHttpContextAccessor();
@@ -87,6 +100,15 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Explicit, one-shot deployment command. No listener or admin provisioning.
+if (migrateOnly)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await database.Database.MigrateAsync();
+    return;
+}
+
 if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
 {
     app.UseSwagger();
@@ -95,6 +117,19 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "ZiApp API v1");
         options.RoutePrefix = "swagger";
     });
+}
+
+if (app.Configuration["ReverseProxy:Address"] is { Length: > 0 } proxyAddress)
+{
+    var options = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1,
+    };
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Parse(proxyAddress));
+    app.UseForwardedHeaders(options);
 }
 
 app.UseAuthentication();
