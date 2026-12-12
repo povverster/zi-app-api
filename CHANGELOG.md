@@ -194,6 +194,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Fixed
 
+- Fixed intermittent Docker image check failures when a connection resets or returns an empty response while the API starts.
+
 - Reverse-split quantity adjustment multiplies before division, avoiding a rounded
   split factor that could make three units in a 1-for-3 split insufficient to sell
   one unit. Positive quantities below decimal precision and overflow fail safely.
