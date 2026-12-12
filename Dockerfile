@@ -24,7 +24,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
 WORKDIR /app
 
 # The NBU future-date guard needs the Europe/Kyiv calendar, not the container's UTC date.
-RUN apk add --no-cache tzdata
+RUN apk add --no-cache tzdata krb5-libs \
+    && mkdir /keys && chown "$APP_UID" /keys && chmod 700 /keys
 
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080

@@ -15,6 +15,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added a pull request template for review steps, test results and related changes across repositories.
+
+- Added container startup checks, reviewed-merge image publication and an opt-in [staging workflow](docs/ci-cd.md). The API supports an explicit one-shot `--migrate` command, persistent cookie keys and HTTPS scheme forwarding from one configured proxy. Ordinary startup and the database schema are unchanged.
+
 - Documented the real browser checks from account provisioning through FIFO drafts, configured tax and annual preparation exports. The checks use the existing API and disposable PostgreSQL.
 
 - Documented the localized cash and performance screens and the end-to-end worked example. The API contract and database schema are unchanged.
@@ -186,6 +190,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - Standardized text files on LF line endings through Git and editor settings.
 
 ### Fixed
+
+- Fixed intermittent Docker image check failures when a connection resets or returns an empty response while the API starts.
 
 - Reverse-split quantity adjustment multiplies before division, avoiding a rounded
   split factor that could make three units in a 1-for-3 split insufficient to sell
