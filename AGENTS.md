@@ -2,15 +2,17 @@
 
 ## Current handoff for staging, 2026-12-12
 
+- The four checkouts are siblings. [zi-app-db](../zi-app-db/README.md) runs local PostgreSQL. Keep schema and EF migrations in zi-app-api. [zi-app-deploy](../zi-app-deploy/README.md) owns staging and the [backup and recovery guide](../zi-app-deploy/docs/06-backup-and-restore.md). A database-only merge never dispatches staging. Verify the deployment workflow on main before enabling either app's staging switch.
+
 - Start new tasks on a separate short-lived branch from an up-to-date `main`. Keep one PR per affected repo. Commit, push, open a PR or change remote settings only when requested. Never push to `main` directly.
-- See [API CI and staging](docs/ci-cd.md) and the [infra operator guide](../zi-app-infra/docs/02-ubuntu-staging.md). `build-and-test` and `image` run on PRs. App CI publishes tested GHCR digests after a verified PR merge. The separate request workflow requires the repository variable `AUTO_STAGING_ENABLED=true`. Infra owns deployment and the server credentials. Keep secrets out of the repo.
+- See [API CI and staging](docs/ci-cd.md) and the [CI/CD installation tutorial](../zi-app-deploy/docs/02-ci-cd-setup-step-by-step.md). `build-and-test` and `image` run on PRs. App CI publishes tested GHCR digests after a verified PR merge. The separate request workflow requires the repository variable `AUTO_STAGING_ENABLED=true`. The deployment repo owns deployment and the server credentials. Keep secrets out of the repo.
 - Verified locally with 141 unit tests, 229 disposable PostgreSQL integration tests, Release build and non-root API image checks. All 14 built-preview browser cases also passed against the real API and isolated PostgreSQL. The disposable three-repo rehearsal tested HTTPS, login, repeated migrations, backup restore and cookie continuity across API replacement. These tests used synthetic data.
 - Image checks retry failed startup requests for 15 seconds. Local checks passed with normal and delayed starts, plus a simulated curl exit 56. An offline service, incorrect response body and incorrect 404 result all failed as expected. Both image checks passed on GitHub after merge.
 - Publication update on 2026-12-12. Both image jobs use `scripts/build-ci-image.sh` to export and smoke-test a Linux amd64 OCI archive. Preserve the provenance, merged-PR gate and release JSON contract. [Hosted CI](https://github.com/povverster/zi-app-api/actions/runs/48971839672) passed on `c3f0398`, verified the published digest and uploaded `staging-release-1`. Staging was skipped as intended.
 - Stable updates on 2026-12-12. Use SDK 11.0.101 from `global.json`, ASP.NET Core and EF 11.0.1, Npgsql EF 11.0.0 and PostgreSQL 19.0. CI reads `global.json`. If the host SDK is too old, SDK lookup also checks an optional ignored `.dotnet` directory. See [local development](README.md#local-development) for direct runtime launches. The EF query API changes preserve parameter binding. No migration or snapshot edits were needed. Locked restore, Release build, 141 unit and 229 integration tests, EF pending-model check, NuGet audit, image smoke test and the disposable staging rehearsal passed.
-- Review weekly Dependabot proposals with the [maintenance checklist](../zi-app-infra/docs/05-dependency-updates.md). Keep the test image aligned with web and infra. Before starting a local PostgreSQL 19 server over an existing setup, read the [upgrade guide](../zi-app-infra/docs/04-postgresql-upgrade.md). Never recreate a personal database for a dependency update.
+- Review weekly Dependabot proposals with the [maintenance checklist](../zi-app-deploy/docs/05-dependency-updates.md). Keep the test image aligned with web, db and deploy. Before starting a local PostgreSQL 19 server over an existing setup, read the [upgrade guide](../zi-app-db/docs/04-postgresql-upgrade.md). Never recreate a personal database for a dependency update.
 - GitHub Actions now use Node.js 24 internally. Keep release comments and pinned action commits in sync. Keep the SDK selection aligned with global.json. Verify the next hosted run has no Node.js 20 warnings.
-- **Next release step** — confirm branch protection using the infra setup guide, then commission the dedicated Ubuntu VM when available. Verify the real Actions runs, public HTTPS and an account-to-report journey on staging. Public staging and production remain unverified.
+- **Next release step** — confirm branch protection using the deployment setup guide, then commission the dedicated Ubuntu VM when available. Verify the real Actions runs, public HTTPS and an account-to-report journey on staging. Public staging and production remain unverified.
 
 ## Purpose and repository boundaries
 
@@ -22,7 +24,7 @@ English, Ukrainian, and Russian.
 This repository owns the ASP.NET Core API, application use cases, domain rules,
 EF Core migrations, integrations, backend tests, and API Dockerfile.
 The sibling [web guide](../zi-app-web/AGENTS.md) covers the React client;
-the [infrastructure guide](../zi-app-infra/AGENTS.md) covers environments and deployment.
+the [deployment guide](../zi-app-deploy/AGENTS.md) covers environments and deployment.
 Keep all three as separate Git repositories.
 
 ## Working agreement
@@ -362,7 +364,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    transfers preserving original lots, audited trade cancellation,
    and account recovery/lifecycle.
    Refine their priority when needed by reporting or performance work.
-11. [ ] Production readiness with infra/web: persistent Data Protection keys,
+11. [ ] Production readiness with deploy/web: persistent Data Protection keys,
    operational logging, authentication abuse controls, migration/deployment
    procedure, backups/restore, and an end-to-end acceptance test.
     The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, configured taxes, the 2025 preparation summary and downloads through the browser. Run them with disposable PostgreSQL. Local packaged HTTPS and login passed. Repeat authentication and report acceptance through the actual staging hostname after provisioning the VM.
