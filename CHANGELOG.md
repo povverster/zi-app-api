@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the real browser checks from account provisioning through FIFO drafts, configured tax and annual preparation exports. The checks use the existing API and disposable PostgreSQL.
+
 - Documented the localized cash and performance screens and the end-to-end worked example. The API contract and database schema are unchanged.
 
 - Added daily portfolio valuations and an S&P 500 gross total-return comparison using synthetic closes. The owner-only performance endpoint reports independent data gaps, actual comparison dates, and cash-flow-adjusted USD returns.

@@ -344,7 +344,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
    - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
    - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
-   - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Next, the web checkout leads release-readiness checks. Live prices require source selection and rights.
+   - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
 10. [ ] Later product workflows: broker imports, gross dividends and withholding for tax,
    transfers preserving original lots, audited trade cancellation,
    and account recovery/lifecycle.
@@ -352,6 +352,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 11. [ ] Production readiness with infra/web: persistent Data Protection keys,
    operational logging, authentication abuse controls, migration/deployment
    procedure, backups/restore, and an end-to-end acceptance test.
+    The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, configured taxes, the 2025 preparation summary and downloads through the browser. Run them with disposable PostgreSQL. Next, coordinate the web image with infrastructure. Repeat authentication and report acceptance through the intended same-origin proxy before deployment.
 12. [ ] Optional official filing support, only when requested: close the documented
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
