@@ -15,6 +15,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Added a pull request template for review steps, test results and related changes across repositories.
+
+- Added container startup checks, reviewed-merge image publication and an opt-in [staging workflow](docs/ci-cd.md). The API supports an explicit one-shot `--migrate` command, persistent cookie keys and HTTPS scheme forwarding from one configured proxy. Ordinary startup and the database schema are unchanged.
+
 - Documented the real browser checks from account provisioning through FIFO drafts, configured tax and annual preparation exports. The checks use the existing API and disposable PostgreSQL.
 
 - Documented the localized cash and performance screens and the end-to-end worked example. The API contract and database schema are unchanged.

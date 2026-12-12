@@ -1,5 +1,12 @@
 # ZiApp API: agent guide
 
+## Current handoff for staging, 2026-12-12
+
+- Start new tasks on a separate short-lived branch from an up-to-date `main`. Keep one PR per affected repo. Commit, push, open a PR or change remote settings only when requested. Never push to `main` directly.
+- See [API CI and staging](docs/ci-cd.md) and the [infra operator guide](../zi-app-infra/docs/02-ubuntu-staging.md). `build-and-test` and `image` run on PRs. App CI publishes tested GHCR digests after a verified PR merge. The separate request workflow requires the repository variable `AUTO_STAGING_ENABLED=true`. Infra owns deployment and the server credentials. Keep secrets out of the repo.
+- Verified locally with 141 unit tests, 229 disposable PostgreSQL integration tests, Release build and non-root API image checks. All 14 built-preview browser cases also passed against the real API and isolated PostgreSQL. The disposable three-repo rehearsal tested HTTPS, login, repeated migrations, backup restore and cookie continuity across API replacement. These tests used synthetic data.
+- **Next release step** — follow the infra setup guide for protected branches and first merged builds, then commission the dedicated Ubuntu VM when available. Verify the real Actions runs, public HTTPS and an account-to-report journey on staging. No hosted setup, deployment or production readiness is implied by local checks.
+
 ## Purpose and repository boundaries
 
 ZiApp is a multi-user investment tracker for USD stocks and ETFs, with multiple
@@ -349,7 +356,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 11. [ ] Production readiness with infra/web: persistent Data Protection keys,
    operational logging, authentication abuse controls, migration/deployment
    procedure, backups/restore, and an end-to-end acceptance test.
-    The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, configured taxes, the 2025 preparation summary and downloads through the browser. Run them with disposable PostgreSQL. Next, coordinate the web image with infrastructure. Repeat authentication and report acceptance through the intended same-origin proxy before deployment.
+    The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, configured taxes, the 2025 preparation summary and downloads through the browser. Run them with disposable PostgreSQL. Local packaged HTTPS and login passed. Repeat authentication and report acceptance through the actual staging hostname after provisioning the VM.
 12. [ ] Optional official filing support, only when requested: close the documented
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
