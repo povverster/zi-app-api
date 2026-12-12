@@ -166,6 +166,8 @@ The [portfolio performance methodology](docs/performance/portfolio-performance.m
 
 The [daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing tables at `GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06`. Synthetic observations drive the worked comparison. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` with Docker to reproduce the example. The [web performance guide](../zi-app-web/docs/performance-ui.md) covers the cash editor, interactive charts, comparison tables and disposable browser example.
 
+The [browser release checks](../zi-app-web/docs/release-checks.md) start this API and exercise the account-to-report journey against a new temporary PostgreSQL database. Run `npm run test:api:real` from the web repository. The tests include gains, signed losses with zero payable tax, and saved exports using synthetic rates. No API configuration or schema change is required.
+
 ## Configurable yearly tax reports
 
 The [configured-report guide](docs/reports/configured-tax-reports.md) documents
