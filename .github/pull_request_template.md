@@ -18,4 +18,4 @@
 - [ ] I updated the relevant guides, AGENTS.md and Unreleased notes where needed.
 - [ ] Required checks passed and review comments are resolved.
 
-[How to follow the deployment](https://github.com/povverster/zi-app-infra/blob/main/docs/01-team-workflow.md)
+[How to follow the deployment](https://github.com/povverster/zi-app-deploy/blob/main/docs/01-team-workflow.md)

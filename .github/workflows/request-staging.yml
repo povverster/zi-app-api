@@ -19,13 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # No checkout. Only the infra repository holds server credentials.
+      # No checkout. Only the deployment repository holds server credentials.
       - name: Request staging and wait for the exact run
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
         run: |
           set -euo pipefail
-          repo=povverster/zi-app-infra
+          repo=povverster/zi-app-deploy
           id=$(gh api -X POST "repos/$repo/actions/workflows/staging.yml/dispatches" \
             -H 'X-GitHub-Api-Version: 2026-03-10' -f ref=main --jq .workflow_run_id)
           [[ "$id" =~ ^[0-9]+$ ]]
