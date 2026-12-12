@@ -15,7 +15,7 @@ dotnet test ZiApp.sln --configuration Release --no-build
 
 CI runs the unit tests and PostgreSQL integration tests with disposable database containers. For schema changes also follow the migration instructions in the [API README](../README.md). Review the generated migration and its rollback implications, and include required data handling or downtime in your PR. Preserve compatibility with the currently deployed web client.
 
-To check the image, start Docker and run the following in Bash from this repository's root. Docker, Bash and curl must be available in that terminal. The test starts the image on a temporary loopback port and removes its own test container.
+To check the image, start Docker and run the following in Bash from this repository's root. Docker, Bash and curl must be available in that terminal. The test starts the image on a temporary loopback port and removes its own test container. It retries failed requests to `/health/live` once per second during a 15-second startup window. Each request has a three-second timeout. The first successful response must contain the expected health result, and `/swagger/index.html` must return 404.
 
 ```bash
 docker build -t zi-api:check .
