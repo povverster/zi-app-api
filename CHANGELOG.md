@@ -15,6 +15,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Documented the localized cash and performance screens and the end-to-end worked example. The API contract and database schema are unchanged.
+
 - Added daily portfolio valuations and an S&P 500 gross total-return comparison using synthetic closes. The owner-only performance endpoint reports independent data gaps, actual comparison dates, and cash-flow-adjusted USD returns.
 
 - Owners can save and correct a portfolio’s opening USD cash, deposits, withdrawals and net dividend credits through the performance cash API. Separate coverage confirmations and immutable revisions support reconciliation. Apply `AddPortfolioCashStatements` after `AddDailyCloses`.
