@@ -1,5 +1,6 @@
 .git
 .github
+.dotnet
 .idea
 .vs
 .vscode

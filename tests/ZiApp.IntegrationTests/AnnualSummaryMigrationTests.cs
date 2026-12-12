@@ -18,7 +18,7 @@ public sealed class AnnualSummaryMigrationTests
     [Fact]
     public async Task UpgradePreservesExistingReportsAndDowngradeProtectsSavedAnnualDrafts()
     {
-        await using var database = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
         await database.StartAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
         await using var db = new ApplicationDbContext(options);

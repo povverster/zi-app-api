@@ -23,7 +23,7 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
     public async Task<CashResult> SaveAsync(Guid owner, Guid portfolioId, CashStatementInput input, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var portfolios = await db.Portfolios.FromSqlInterpolated(
+        var portfolios = await db.Portfolios.FromSql(
             $"SELECT * FROM portfolios WHERE id = {portfolioId} AND owner_account_id = {owner} FOR UPDATE")
             .AsNoTracking().ToListAsync(cancellationToken);
         if (portfolios.Count == 0) { return new(null, CashError.NotFound); }
