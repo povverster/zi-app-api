@@ -18,7 +18,7 @@ public sealed class SplitMigrationTests
     [InlineData(true)]
     public async Task UpgradePreservesLegacySplitsAndDowngradeProtectsAuditHistory(bool correctLegacy)
     {
-        await using var database = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
         await database.StartAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
         await using var db = new ApplicationDbContext(options);
@@ -28,7 +28,7 @@ public sealed class SplitMigrationTests
         Guid owner = Guid.CreateVersion7(), instrument = Guid.CreateVersion7();
         Guid first = Guid.CreateVersion7(), second = Guid.CreateVersion7();
         DateTimeOffset time = new(2025, 1, 5, 12, 0, 0, TimeSpan.Zero);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO user_accounts (id, email, normalized_email, display_name, role, preferred_language, created_at_utc, is_active)
             VALUES ({owner}, 'split-upgrade@example.test', 'SPLIT-UPGRADE@EXAMPLE.TEST', 'Upgrade', 'SuperAdmin', 'English', {time}, true);
             INSERT INTO instruments (id, symbol, exchange_code, name, type, currency_code)

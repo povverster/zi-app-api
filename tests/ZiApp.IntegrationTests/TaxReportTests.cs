@@ -282,7 +282,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tax_calculation_runs SET snapshot_json = '{{}}' WHERE id = {report.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE tax_calculation_runs SET snapshot_json = '{{}}' WHERE id = {report.Id}");
         }
         using var read = await owner.Client.GetAsync(Path(seed) + $"/{report.Id}");
         await ErrorAsync(read, "InvalidSnapshot");
@@ -375,7 +375,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 UPDATE investment_transactions SET executed_at_original = NULL, exchange_rate_policy = {TradeRatePolicy.LegacyVersion}
                 WHERE portfolio_id = {seed.PortfolioId}
                 """);

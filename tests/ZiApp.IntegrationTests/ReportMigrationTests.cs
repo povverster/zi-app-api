@@ -19,7 +19,7 @@ public sealed class ReportMigrationTests
     [InlineData("range")]
     public async Task UpgradePreservesLegacyRunsAndDowngradeCannotEraseSnapshotsOrPrecision(string mode)
     {
-        await using var database = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
         await database.StartAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
         await using var db = new ApplicationDbContext(options);
@@ -29,7 +29,7 @@ public sealed class ReportMigrationTests
         Guid owner = Guid.CreateVersion7(), portfolio = Guid.CreateVersion7(), instrument = Guid.CreateVersion7();
         Guid buy = Guid.CreateVersion7(), sell = Guid.CreateVersion7(), run = Guid.CreateVersion7(), match = Guid.CreateVersion7();
         DateTimeOffset time = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO user_accounts (id, email, normalized_email, display_name, role, preferred_language, created_at_utc, is_active)
             VALUES ({owner}, 'report-upgrade@example.test', 'REPORT-UPGRADE@EXAMPLE.TEST', 'Upgrade', 'User', 'English', {time}, true);
             INSERT INTO portfolios (id, owner_account_id, name, base_currency_code, created_at_utc, is_archived)
@@ -62,7 +62,7 @@ public sealed class ReportMigrationTests
         else
         {
             decimal value = mode == "precision" ? 0.3333333333333333333333333333m : 10000000000000000m;
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tax_lot_match_snapshots SET profit_usd = {value} WHERE id = {match}");
+            await db.Database.ExecuteSqlAsync($"UPDATE tax_lot_match_snapshots SET profit_usd = {value} WHERE id = {match}");
             Assert.Equal(value, (await db.TaxLotMatchSnapshots.AsNoTracking().SingleAsync(m => m.Id == match)).ProfitUsd);
         }
         var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));

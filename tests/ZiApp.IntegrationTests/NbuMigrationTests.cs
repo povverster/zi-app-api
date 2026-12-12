@@ -19,7 +19,7 @@ public sealed class NbuMigrationTests
     [InlineData(true)]
     public async Task UpgradePreservesLegacyInputsAndDowngradeProtectsNewProvenance(bool resolve)
     {
-        await using var database = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
         await database.StartAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
         await using var db = new ApplicationDbContext(options);
@@ -34,7 +34,7 @@ public sealed class NbuMigrationTests
         Guid oldRate = Guid.CreateVersion7();
         DateOnly day = new(2025, 1, 5);
         DateTimeOffset time = new(2025, 1, 5, 23, 30, 0, TimeSpan.Zero);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO user_accounts (id, email, normalized_email, display_name, role, preferred_language, created_at_utc, is_active)
             VALUES ({owner}, 'nbu-upgrade@example.test', 'NBU-UPGRADE@EXAMPLE.TEST', 'Upgrade', 'User', 'English', {time}, true);
             INSERT INTO portfolios (id, owner_account_id, name, base_currency_code, created_at_utc, is_archived)

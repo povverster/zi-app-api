@@ -21,7 +21,7 @@ public sealed class DailyCloseStore(ApplicationDbContext db) : IDailyCloseStore
         {
             // A provider symbol can be reused over time. Serialize assignments for this alias
             // so two concurrent imports cannot map it to different listings on the same day.
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT pg_advisory_xact_lock(hashtext({observation.Source}), hashtext({observation.SourceSymbol}))
                 """, cancellationToken);
             if (await db.Set<DailyClose>().AnyAsync(x => x.Series == CloseSeries.RawSecurity &&
@@ -34,7 +34,7 @@ public sealed class DailyCloseStore(ApplicationDbContext db) : IDailyCloseStore
         }
 
         // The unique index arbitrates concurrent deliveries, including null benchmark instrument IDs.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO daily_closes
                 (id, series, instrument_id, venue, currency, source, source_symbol, session_date, closed_at_utc, revision, level)
             VALUES ({observation.Id}, {observation.Series.ToString()}, {observation.InstrumentId}, {observation.Venue},

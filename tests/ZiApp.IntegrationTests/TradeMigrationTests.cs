@@ -16,7 +16,7 @@ public sealed class TradeMigrationTests
     [Fact]
     public async Task UpgradePreservesExistingTradesAndRatesAndUnsafeDowngradeIsRefused()
     {
-        await using var database = new PostgreSqlBuilder("postgres:18.6-alpine").Build();
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
         await database.StartAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
         await using var db = new ApplicationDbContext(options);
@@ -29,7 +29,7 @@ public sealed class TradeMigrationTests
         Guid rate = Guid.CreateVersion7();
         Guid trade = Guid.CreateVersion7();
         DateTimeOffset time = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO user_accounts (id, email, normalized_email, display_name, role, preferred_language, created_at_utc, is_active)
             VALUES ({owner}, 'upgrade@example.test', 'UPGRADE@EXAMPLE.TEST', 'Upgrade', 'User', 'English', {time}, true);
             INSERT INTO portfolios (id, owner_account_id, name, base_currency_code, created_at_utc, is_archived)
