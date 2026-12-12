@@ -39,6 +39,14 @@ To verify HTTPS, a real login, backup restore and API replacement across all thr
 3. **After staging is enabled** — [Request staging](../.github/workflows/request-staging.yml) asks infra to deploy and prints the exact run link for [Deploy staging](https://github.com/povverster/zi-app-infra/actions/workflows/staging.yml) in its log. Infra independently checks the latest reviewed, passing builds of all three repos. It can refuse the deployment if another build is unfinished. Open the newest run before retrying.
 4. **Once the deployment passes** — open the staging URL and try the change with fictional data. There is no production release in this workflow.
 
+## Verify image publication
+
+The PR and merged builds both run [the image build script](../scripts/build-ci-image.sh). It creates a Linux amd64 archive with the runnable image and build provenance, then loads and tests it. Only the merged build uploads its tested archive. Skopeo copies every manifest, including provenance, before assigning the tag. CI reads the tag back and compares its digest with the tested archive. A mismatch stops the release.
+
+To verify a merge, open **Actions → API CI** for the merged commit. Check that **publish** is green and the run has a `staging-release-<attempt>` artifact. Under **Packages → zi-app-api**, look for the matching `sha-<commit>-<run>-<attempt>` tag. A successful login, uploaded layers or an untagged version alone cannot confirm publication.
+
+If GitHub denies an upload, check **Package settings → Manage Actions access** for this repository and confirm the job shows `Packages: write`. Record the failed step and run link. Keep staging disabled until both application repositories have verified releases. No VM or personal access token is needed for this job.
+
 ## Maintainer setup
 
 Until the VM is ready, leave the repository Actions variable `AUTO_STAGING_ENABLED` unset or `false`. Images can still publish after merges. For activation, use the [one-time setup guide](https://github.com/povverster/zi-app-infra/blob/main/docs/02-ubuntu-staging.md). This repo needs only `DEPLOY_DISPATCH_TOKEN` in its `staging` environment for the deployment request. Keep SSH credentials in infra and database passwords on the VM. For a skipped request, expired artifact or unsuccessful deployment, see [troubleshooting](https://github.com/povverster/zi-app-infra/blob/main/docs/03-operations.md).
