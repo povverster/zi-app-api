@@ -26,6 +26,7 @@ builder.Services.AddScoped<ExchangeRateService>();
 builder.Services.AddScoped<TradeRateService>();
 builder.Services.AddScoped<SplitService>();
 builder.Services.AddScoped<HoldingsService>();
+builder.Services.AddScoped<PerformanceService>();
 builder.Services.AddScoped<TaxReportService>();
 builder.Services.AddScoped<AnnualSummaryService>();
 builder.Services.AddScoped<ConfiguredTaxService>();

@@ -2,7 +2,7 @@
 
 ## Scope and decision status
 
-The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. This is a proposed product default. The implementation and data licensing decisions are still open. The existing holdings API can supply split-aware quantities at an instant. Owners can now supply the cash inputs through the performance cash API. The trade ledger alone cannot establish opening cash or coverage.
+The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. The daily API implements this basis with synthetic observations. Live market data licensing remains open. The existing holdings API can supply split-aware quantities at an instant. Owners can now supply the cash inputs through the performance cash API. The trade ledger alone cannot establish opening cash or coverage.
 
 The alternative for an explicitly price-only view is a securities-only measure and the S&P 500 USD **price** index. Its weights, trade flows and exclusions need their own fixture. Substituting price-index levels into the whole-account example would change what the comparison means. A fund tracking the index also has its own price, distributions and expenses. [S&P DJI explanation of return types](https://www.spglobal.com/spdji/en/research-insights/index-literacy/methodology-matters/)
 
@@ -94,6 +94,49 @@ Send the complete statement to the same URL with `PUT`, the authenticated cookie
 - Performance consumers select **one revision per portfolio**. Use its opening cash once, classify credit/withdrawal/deposit lines separately, and account for effective trade revisions and fees when deriving a balance. Each coverage type must reach the valuation cutoff before treating its history as complete. Per-portfolio sales tax reports still exclude dividends. Gross dividends, withholding and dividend taxation are separate future inputs.
 - Migration `20261211203520_AddPortfolioCashStatements` follows `AddDailyCloses`. Both tables start empty. Downgrade refuses to erase a statement, including confirmed zero balances. The API tests cover the cash fixture, simultaneous edits, access control, validation and migration safety.
 
+## Daily valuation API
+
+```http
+GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06
+```
+
+Use the signed-in owner's cookie. This read-only route supports active and archived portfolios. The two inclusive dates identify the requested window. An empty list means the range contained no completed sessions. Other accounts receive 404. An unauthenticated request returns 401. The route rejects reversed ranges and dates outside the supported calendar with 400. An invalid ledger or decimal overflow returns 409.
+
+The first version, `daily-usd-twr-v1`, uses the whole-account daily time-weighted approximation above. Only the synthetic `fixture` source is enabled. The benchmark key is `Sp500GrossTotalReturn` at venue `US`. Security prices must be raw closes for the instrument's exact venue. A fresh database has no prices or index levels. The integration tests provide synthetic inputs in an isolated database. [Worked API tests](../../tests/ZiApp.IntegrationTests/PortfolioPerformanceTests.cs)
+
+### Reading a response
+
+- The root gives the requested `from` and `to`, portfolio ID, method, source, benchmark, current cash revision and ordered `sessions`. All financial numbers are invariant decimal strings. The service reads current trades, splits, cash and observations in one repeatable-read transaction. Corrections can change historical points on the next request.
+- Each session has a date and UTC cutoff, positions with quantities and observation references, `cashUsd`, `securitiesUsd`, `valueUsd` and `benchmarkClose`. An observation includes its ID, revision, venue, symbol and level. The latest revision must match the session close instant. An older valid price never fills a newer mismatched close.
+- The first known balance includes all movements and trade cash after the statement opening through that cutoff. The first cash point has null interval totals. Subsequent points expose deposits, withdrawals and net dividends since the preceding close. Trade cash uses execution time, deducts both buy and sell fees and requires no FX link. FIFO quantities include pre-window trades and effective splits.
+- `dailyPercent` is the single-interval return. `portfolioPercent` accumulates from `portfolioSince`. For side-by-side display use the nested `comparison` fields together. Its `since` date can be later when benchmark data is incomplete. The final comparison in the example is shown below.
+
+```json
+{
+  "since": "2025-02-03",
+  "portfolioPercent": "11.1",
+  "benchmarkPercent": "7.1",
+  "spreadPercentagePoints": "4"
+}
+```
+
+### Gaps and restarts
+
+Display the requested window and actual segment dates. Keep nulls visible as gaps. A new funded anchor has a cumulative return of zero. There is no return for an interval lacking a prior valuation. After closing at zero, the next funded close starts a new cumulative segment. A complete withdrawal can thus end the old segment at 0% daily return, while a loss of the entire investment ends it at −100%.
+
+| Session gap | Interpretation |
+| --- | --- |
+| `MissingOpeningCash` | No statement, or the opening instant is later than the close. |
+| `MissingFlowCoverage`, `MissingDividendCoverage` | Explicit coverage ends too early. The opening balance itself is known at its exact instant. |
+| `NegativeCash` | The signed cash amount is visible. This account is outside the supported cash-only funding model for that close. |
+| `MissingSecurityClose` | At least one nonzero holding lacks an exact raw close. The affected position has a null price. |
+| `MissingBenchmarkClose` | The independent portfolio series continues. The comparison resumes from a new common anchor. |
+| `NoInvestedCapital` | The daily denominator is zero. |
+
+### Calendar and maintenance
+
+[UsEquityCalendar](../../src/ZiApp.Application/Ledger/UsEquityCalendar.cs) covers 2022–2028. It uses New York local time, with regular closes at 16:00 and early closes at 13:00. It omits weekends, full holidays and the exceptional January 9, 2025 closure. Check for extraordinary closures and extend the calendar before supporting a new year. [2022–24 calendar](https://ir.theice.com/press/news-details/2021/NYSE-Group-Announces-2022-2023-and-2024-Holiday-and-Early-Closings-Calendar/default.aspx) · [2024–26 calendar](https://ir.theice.com/press/news-details/2023/NYSE-Group-Announces-2024-2025-and-2026-Holiday-and-Early-Closings-Calendar/default.aspx) · [January 9 closure](https://ir.theice.com/press/news-details/2024/The-New-York-Stock-Exchange-Will-Close-Markets-on-January-9-to-Honor-the-Passing-of-Former-President-Jimmy-Carter-on-National-Day-of-Mourning/default.aspx) · [NYSE hours and 2026–28 calendar](https://www.nyse.com/trade/hours-calendars)
+
 ## Next implementation slice
 
-Next, confirm the return and benchmark basis, then build owner-scoped daily valuations from cash statement revisions, trade cash and fees, holdings and session closes. Exercise missing-coverage cases and the worked 11.1% versus 7.1% comparison before implementing localized charts. Use a consistent read across cash, trade and price inputs, with independent coverage reasons. Confirm source rights before enabling a live feed.
+Build the owner cash editor and portfolio comparison screens in English, Ukrainian and Russian. Plot the two common-period percentages together, label actual segment dates, show the USD value and daily inputs in an accessible table, and test with the worked example and gaps. Keep synthetic data clearly labeled. Confirm storage and display rights before enabling a live feed.

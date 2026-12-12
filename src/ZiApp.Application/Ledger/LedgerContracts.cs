@@ -8,7 +8,7 @@ using ZiApp.Domain.Tax;
 
 namespace ZiApp.Application.Ledger;
 
-public enum LedgerError { AccountUnavailable, NotFound, InvalidInput, UnsupportedCurrency, Duplicate, AlreadyCorrected, InvalidLedger }
+public enum LedgerError { AccountUnavailable, NotFound, InvalidInput, UnsupportedCurrency, Duplicate, AlreadyCorrected, InvalidLedger, ArithmeticNotRepresentable }
 public sealed record LedgerResult<T>(T? Value, LedgerError? Error = null) where T : class;
 public static class LedgerDecimal
 {

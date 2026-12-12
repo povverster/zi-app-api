@@ -173,7 +173,7 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-The web app supports annual FIFO drafts, per-portfolio configured taxes and the 2025 annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. Whole-account return with a gross total-return benchmark is the worked default, pending product confirmation.
+The web app supports annual FIFO drafts, per-portfolio configured taxes and the 2025 annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
 
 The API and EF tool now use patched Identity/EF packages at 10.0.16. Use an ASP.NET Core 10.0.16 or later 10.0 runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
 
@@ -343,7 +343,8 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
    - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
    - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
-   - [ ] Next, confirm the return and benchmark basis, then build owner-scoped daily valuations from cash statement revisions, trade cash and fees, holdings and session closes. Exercise missing-coverage cases and the worked 11.1% versus 7.1% comparison before implementing localized charts.
+   - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
+   - [ ] Next, implement the web cash statement editor and localized performance charts/table. Verify the 11.1% versus 7.1% case, archived and foreign portfolios, gaps and revision conflicts. A licensed feed remains a separate decision.
 10. [ ] Later product workflows: broker imports, gross dividends and withholding for tax,
    transfers preserving original lots, audited trade cancellation,
    and account recovery/lifecycle.
@@ -357,7 +358,9 @@ one stage with relevant tests and a documented acceptance check before moving on
 
 Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131 unit tests, 223 disposable PostgreSQL integration tests and the three offline performance fixture checks passed.
 
-Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check, 137 unit tests and 226 integration tests passed on disposable databases. Continue from the performance checklist using synthetic prices and benchmark levels.
+Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check, 137 unit tests and 226 integration tests passed on disposable databases.
+
+Daily valuations verified on 2026-12-12 with locked restore, Release build, EF model check, 141 unit tests, 229 integration tests and three offline example checks. No new migration. The next stage is in the web checkout.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

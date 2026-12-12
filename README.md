@@ -167,6 +167,8 @@ For current development state and the exact next stage, read [AGENTS.md](AGENTS.
 
 The [portfolio performance methodology](docs/performance/portfolio-performance.md) explains the USD return calculation, synthetic S&P 500 comparison and market-data requirements. Run `python -B docs/performance/verify_example.py` to reproduce the figures offline. The [daily-close store](docs/performance/portfolio-performance.md#daily-close-store) supplies versioned exact-session observations for backend development. Its additive migration is `20261211202733_AddDailyCloses`. The [portfolio cash API and example request](docs/performance/portfolio-performance.md#portfolio-cash-statements) require the following migration, `20261211203520_AddPortfolioCashStatements`.
 
+The [daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing tables at `GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06`. Synthetic observations drive the worked comparison. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` with Docker to reproduce the example.
+
 ## Configurable yearly tax reports
 
 The [configured-report guide](docs/reports/configured-tax-reports.md) documents
