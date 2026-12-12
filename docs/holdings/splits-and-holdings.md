@@ -217,6 +217,6 @@ Saved versioned draft reports are now available in the
 [report guide](../reports/draft-tax-reports.md): one portfolio/year, captured inputs,
 CSV/JSON exports and full calculated precision. Neither holdings nor those drafts
 are filing-ready; official rules and final rounding require a separate validation
-stage. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. Prices, unrealized gains and performance benchmarks remain pending.
+stage. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. The [daily valuation API](../performance/portfolio-performance.md#daily-valuation-api) shares the FIFO quantity replay for synthetic USD prices and benchmark comparisons. Unrealized gains remain pending.
 
 The [performance methodology](../performance/portfolio-performance.md) specifies the additional cash and daily close data needed to turn historical positions into a comparable return series.

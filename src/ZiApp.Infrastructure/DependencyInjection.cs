@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<ITradingRepository, TradingRepository>();
         services.AddScoped<ISplitRepository, SplitRepository>();
         services.AddScoped<IHoldingsRepository, HoldingsRepository>();
+        services.AddScoped<IPerformanceRepository, PerformanceRepository>();
         services.AddScoped<ITaxReportRepository, TaxReportRepository>();
         services.AddScoped<IAnnualSummaryRepository, AnnualSummaryRepository>();
         services.AddScoped<IConfiguredTaxRepository, ConfiguredTaxRepository>();
