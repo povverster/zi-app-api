@@ -14,11 +14,13 @@ namespace ZiApp.IntegrationTests;
 
 public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    internal const string PostgresImage = "postgres:19.0-alpine";
+
     public const string AdminEmail = "admin@ziapp.test";
 
     public const string AdminPassword = "Testing!Password123";
 
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18.6-alpine")
+    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder(PostgresImage)
         .WithDatabase("zi_app_tests")
         .WithUsername("zi_app")
         .WithPassword("zi_app_tests")

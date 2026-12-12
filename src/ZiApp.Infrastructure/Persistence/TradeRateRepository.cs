@@ -16,7 +16,7 @@ public sealed class TradeRateRepository(ApplicationDbContext db) : ITradeRateRep
         Guid rateId, DateOnly effectiveDate, DateTimeOffset resolvedAtUtc, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var portfolios = await db.Portfolios.FromSqlInterpolated(
+        var portfolios = await db.Portfolios.FromSql(
             $"SELECT * FROM portfolios WHERE id = {portfolioId} AND owner_account_id = {ownerId} FOR UPDATE")
             .ToListAsync(cancellationToken);
         if (portfolios.Count == 0) { return new(null, RateError.NotFound); }

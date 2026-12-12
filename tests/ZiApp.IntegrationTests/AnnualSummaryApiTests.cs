@@ -166,7 +166,7 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             if (mode == "bad-hash")
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {report.Id}");
+                await db.Database.ExecuteSqlAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {report.Id}");
             }
             else
             {
@@ -234,7 +234,7 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {report.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {report.Id}");
         }
         using var status = await owner.Client.GetAsync($"{Path}/{annual.Id}/current-status");
         var current = await ReadAsync<AnnualSummaryCurrentStatus>(status);
@@ -253,7 +253,7 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE annual_preparation_drafts SET snapshot_json = snapshot_json || ' ' WHERE id = {saved.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE annual_preparation_drafts SET snapshot_json = snapshot_json || ' ' WHERE id = {saved.Id}");
         }
         foreach (string suffix in new[] { "", "/export", "/current-status" })
         {

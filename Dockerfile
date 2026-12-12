@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 WORKDIR /source
 
 COPY Directory.Build.props NuGet.config global.json .editorconfig ./
@@ -20,7 +20,7 @@ RUN dotnet publish src/ZiApp.Api/ZiApp.Api.csproj \
     --output /app/publish \
     /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS final
 WORKDIR /app
 
 # The NBU future-date guard needs the Europe/Kyiv calendar, not the container's UTC date.
