@@ -167,6 +167,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Updated local PostgreSQL instructions for `zi-app-db`. Staging requests now target `povverster/zi-app-deploy`. The local database repository has no deployment role.
+
 - Upgraded to .NET 11, ASP.NET Core and EF Core 11.0.1, Npgsql EF 11.0.0 and PostgreSQL 19.0 test containers. Updated Swagger and test tooling. CI reads `global.json`, which also supports an optional project-local SDK in `.dotnet`. The schema is unchanged.
 - Replaced obsolete EF method names with `FromSql` and `ExecuteSqlAsync` for parameterized statements.
 - Added weekly Dependabot proposals for NuGet, Docker and GitHub Actions.
