@@ -232,7 +232,7 @@ public sealed class ConfiguredTaxApiTests(ApiFixture fixture) : IClassFixture<Ap
             }
             else
             {
-                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {sourceId}");
+                await db.Database.ExecuteSqlAsync($"UPDATE tax_calculation_runs SET snapshot_json = snapshot_json || ' ' WHERE id = {sourceId}");
             }
         }
         using var create = await actor.PostAsync(Path(source.PortfolioId), new CreateConfiguredTaxReportInput(sourceId, settings.Id));
@@ -250,7 +250,7 @@ public sealed class ConfiguredTaxApiTests(ApiFixture fixture) : IClassFixture<Ap
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE configured_tax_reports SET snapshot_json = snapshot_json || ' ' WHERE id = {saved.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE configured_tax_reports SET snapshot_json = snapshot_json || ' ' WHERE id = {saved.Id}");
         }
         foreach (string suffix in new[] { "", "/export", "/current-status" })
         {

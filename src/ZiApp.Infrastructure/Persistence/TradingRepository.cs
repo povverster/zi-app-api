@@ -101,7 +101,7 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await LedgerWriteLock.SharedAsync(db, cancellationToken);
         // Parameterized row lock serializes the entire ledger decision with other writes and archive updates.
-        var portfolios = await db.Portfolios.FromSqlInterpolated(
+        var portfolios = await db.Portfolios.FromSql(
             $"SELECT * FROM portfolios WHERE id = {portfolioId} AND owner_account_id = {ownerId} FOR UPDATE")
             .ToListAsync(cancellationToken);
         if (portfolios.Count == 0)

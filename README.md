@@ -8,8 +8,8 @@ ASP.NET Core backend for the Zorjd Investments application.
 
 ## Foundation
 
-- .NET 10 and ASP.NET Core controllers
-- PostgreSQL 18 through Entity Framework Core and Npgsql
+- .NET 11 and ASP.NET Core controllers
+- PostgreSQL 19 through Entity Framework Core 11 and Npgsql 11
 - Swagger/OpenAPI in Development and Testing
 - Repository-local EF Core migration tooling
 - Unit tests plus PostgreSQL integration tests
@@ -36,14 +36,31 @@ of ASP.NET Core, PostgreSQL, and other infrastructure details.
 
 Prerequisites:
 
-- a .NET SDK compatible with `global.json`
+- [the .NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) selected by `global.json` (11.0.101 or a compatible 11.0 feature band)
 - Docker Desktop
 - the sibling `zi-app-infra` repository
 
-Start PostgreSQL from the infrastructure repository:
+Run `dotnet --version` from this repository to check your SDK.
+If the installed SDK is too old, install 11.0.101 or a later 11.0 patch.
+For a project-only installation, extract the official SDK archive for your
+platform into `zi-app-api/.dotnet`. With a .NET 11 host, [SDK lookup](https://learn.microsoft.com/dotnet/core/tools/global-json#paths)
+checks your installed SDKs first and then this folder. Git and Docker ignore it.
+For direct DLL launches, use the matching runtime. In PowerShell, you can
+select the local tools for the current terminal before running browser tests.
 
 ```powershell
-Copy-Item .env.example .env
+$env:DOTNET_ROOT = (Resolve-Path .dotnet).Path
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+dotnet --version
+```
+
+**Already using PostgreSQL 18?** Follow the [database upgrade guide](https://github.com/povverster/zi-app-infra/blob/main/docs/04-postgresql-upgrade.md)
+before starting the new server. Keep your original volume and backup.
+
+For a new database, run these commands from `zi-app-infra`.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose -f compose.dev.yml up -d postgres
 ```
 
@@ -197,7 +214,7 @@ Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts
 No existing data reset is needed. This task did not migrate your local database.
 The [portfolio tax screens](../zi-app-web/docs/configured-tax-ui.md) use the same-origin proxy to port 5050. The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the [annual summary API](docs/reports/annual-preparation-drafts.md) to combine saved FIFO results, capture coverage gaps and export the saved JSON.
 
-Use ASP.NET Core 10.0.16 or a later .NET 10 servicing release. The Identity package and EF tools are pinned to 10.0.16. Refresh the base image when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
+Use ASP.NET Core 11.0.1 or a newer 11.0 patch. Identity, EF Core and the repository EF tool are pinned to 11.0.1. Refresh the base images when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
 ## Tests
 

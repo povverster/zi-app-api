@@ -45,7 +45,7 @@ public sealed class SplitRepository(ApplicationDbContext db, TimeProvider clock)
 
         // Global corporate actions affect every account, including archived portfolios.
         // The advisory lock also blocks new first trades while these affected rows are found.
-        await db.Portfolios.FromSqlInterpolated($"""
+        await db.Portfolios.FromSql($"""
             SELECT p.* FROM portfolios p
             WHERE EXISTS (SELECT 1 FROM investment_transactions t WHERE t.portfolio_id = p.id AND t.instrument_id = {instrumentId})
             ORDER BY p.id FOR UPDATE
