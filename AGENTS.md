@@ -22,6 +22,7 @@ Keep all three as separate Git repositories.
 
 ## Working agreement
 
+- When creating a branch, use `<type>/pvr-YYYYMMDD-<short-description>` with the local date of branch creation and a lowercase, hyphenated description. For example, `feat/pvr-20261212-staging-ci-cd`.
 - Read this guide, the relevant design documents, and current code before changes.
   Inspect Git status and preserve unrelated work.
 - Develop one testable stage at a time. The roadmap records direction; it does
