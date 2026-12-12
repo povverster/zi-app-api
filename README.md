@@ -1,6 +1,6 @@
 # ZiApp API
 
-**Making a change?** Follow the [API CI and staging guide](docs/ci-cd.md). Use a new branch and a pull request into `main`. After review and merge, a successful build publishes the tested image. Automatic delivery to the Ubuntu test site stays off until [staging setup](https://github.com/povverster/zi-app-infra/blob/main/docs/02-ubuntu-staging.md) is complete. Production is separate.
+**Making a change?** Follow the [API CI and staging guide](docs/ci-cd.md). Use a new branch and a pull request into `main`. After review and merge, a successful build publishes the tested image. Follow the [CI/CD tutorial](https://github.com/povverster/zi-app-deploy/blob/main/docs/02-ci-cd-setup-step-by-step.md) to configure automatic delivery to the Ubuntu test site. Production is separate.
 
 The `image` check runs in Docker on the CI runner and needs no staging VM. See [local image checks](docs/ci-cd.md#before-requesting-review) to reproduce a failure.
 
@@ -38,7 +38,7 @@ Prerequisites:
 
 - [the .NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) selected by `global.json` (11.0.101 or a compatible 11.0 feature band)
 - Docker Desktop
-- the sibling `zi-app-infra` repository
+- the sibling [`zi-app-db`](https://github.com/povverster/zi-app-db) repository
 
 Run `dotnet --version` from this repository to check your SDK.
 If the installed SDK is too old, install 11.0.101 or a later 11.0 patch.
@@ -54,14 +54,14 @@ $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
 dotnet --version
 ```
 
-**Already using PostgreSQL 18?** Follow the [database upgrade guide](https://github.com/povverster/zi-app-infra/blob/main/docs/04-postgresql-upgrade.md)
+**Already using PostgreSQL 18?** Follow the [database upgrade guide](https://github.com/povverster/zi-app-db/blob/main/docs/04-postgresql-upgrade.md)
 before starting the new server. Keep your original volume and backup.
 
-For a new database, run these commands from `zi-app-infra`.
+For a new database, run these commands from `zi-app-db`.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-docker compose -f compose.dev.yml up -d postgres
+docker compose up -d --wait postgres
 ```
 
 Then, from this repository:
