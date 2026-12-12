@@ -31,3 +31,57 @@ jobs:
 
       - name: Test
         run: dotnet test ZiApp.sln --configuration Release --no-build
+
+  image:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t zi-ci:check .
+      - run: bash scripts/smoke-image.sh zi-ci:check
+
+  publish:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'povverster/zi-app-api'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      packages: write
+    steps:
+      - name: Require a merged pull request for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" \
+              'any(.[]; .merged_at != null and .base.ref == "main" and .base.repo.full_name == $repo and .merge_commit_sha == $sha)'
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke test the exact image before publication
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY:sha-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" .
+          bash scripts/smoke-image.sh "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish to GHCR and record the immutable digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker image inspect "$IMAGE" --format '{{json .RepoDigests}}' |
+            jq -er --arg prefix "ghcr.io/$GITHUB_REPOSITORY@" 'map(select(startswith($prefix))) | select(length==1) | .[0]')
+          jq -n --arg image "$digest" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" '{image:$image, sha:$sha, run:$run, attempt:$attempt}' > release.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-release-${{ github.run_attempt }}
+          path: release.json
+          if-no-files-found: error
