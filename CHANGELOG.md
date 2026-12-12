@@ -167,6 +167,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Pinned the checkout, .NET setup and artifact upload actions to releases that run on Node.js 24. The API still builds with .NET 10.
+
 - Calculated report match columns now use unconstrained PostgreSQL `numeric` to
   retain .NET decimal results without extra database rounding; source input precision
   is unchanged. Reports remain drafts, without tax payable, official forms or filing
