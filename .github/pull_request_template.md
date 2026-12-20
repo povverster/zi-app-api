@@ -14,6 +14,7 @@
 
 - [ ] The PR targets `main` from a separate branch.
 - [ ] I reviewed the changed files for secrets and private data.
+- [ ] I checked examples, screenshots and logs for real transactions, account details and local paths.
 - [ ] I checked compatibility with the current web client and considered accounts, ownership and existing records.
 - [ ] I updated the relevant guides, AGENTS.md and Unreleased notes where needed.
 - [ ] Required checks passed and review comments are resolved.

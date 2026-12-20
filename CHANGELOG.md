@@ -11,6 +11,9 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Security
 
+- FIFO and report tests now use invented trades and rates. The [worked examples](docs/domain/synthetic-examples.md) cover signed losses, fee allocation and independent FX. The API contract and EF migrations are unchanged.
+- Added ignore rules and a CI check for common private files. Contributor guidance covers safe examples and fresh clones after the public history cleanup.
+
 - Updated ASP.NET Core Identity and the related EF Core dependencies and tools to 10.0.16. Use the patched ASP.NET Core runtime for framework-dependent deployments. [Microsoft advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
 ### Added
