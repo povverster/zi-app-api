@@ -198,7 +198,7 @@ none skipped). EF reported no pending model changes. All 35 changed files use
 LF; 104 local documentation link targets and all three Git diff checks passed.
 The test suite includes mixed gains/losses within one year and an empty year.
 No user database was migrated and no commit/push was made.
-See the [synthetic examples](../domain/spreadsheet-sample-audit.md) for the independent FX and fee calculations.
+See the [synthetic examples](../domain/synthetic-examples.md) for the independent FX and fee calculations.
 
 ## Handoff to the next AI
 

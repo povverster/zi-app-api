@@ -483,3 +483,40 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Keep personal data, credentials and recovery archives local.
+.env.*
+*.env
+!.env.example
+!staging.env.example
+*.xlsx
+*.xls
+*.xlsm
+*.xlsb
+*.ods
+*.csv
+*.tsv
+*.ofx
+*.qfx
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.pgpass
+pgpass.conf
+*.pem
+*.key
+*.p12
+id_rsa
+id_ed25519
+*.zip
+*.tar
+*.7z
+backups/
+private/
+exports/
+pgdata/
+*.sql
+.pgpass

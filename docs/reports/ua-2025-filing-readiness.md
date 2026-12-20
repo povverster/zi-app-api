@@ -171,7 +171,7 @@ intent; it is not evidence that the legal review gates above have been closed.
   into a misleading total. Decimal serialization/storage introduces no extra rounding.
 - Synthetic gain/loss arithmetic, negative totals, empty years, export integrity
   and source provenance are tested against disposable PostgreSQL.
-- Use [synthetic examples](../domain/spreadsheet-sample-audit.md) to check arithmetic.
+- Use [synthetic examples](../domain/synthetic-examples.md) to check arithmetic.
   Verify split dates and batch boundaries independently for any filing review.
 
 ## Verification of this documentation stage

@@ -2,7 +2,7 @@
 
 - Original match calculation: `fifo-uah-v1`
 - Current holdings and saved draft reports: `fifo-uah-v2-remaining-cost`
-- Test data comes from [synthetic examples](spreadsheet-sample-audit.md).
+- Test data comes from [synthetic examples](synthetic-examples.md).
 
 ## Purpose and scope
 

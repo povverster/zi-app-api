@@ -1,6 +1,15 @@
 # ZiApp API: agent guide
 
-## Current handoff for staging, 2026-12-12
+## Public repository handoff, 2026-12-20
+
+- FIFO and report tests now use invented trades and rates. The [worked examples](docs/domain/synthetic-examples.md) cover signed losses, fee allocation and independent FX. The API contract and EF migrations are unchanged.
+- Release build and all 141 unit and 229 disposable PostgreSQL tests passed.
+- Use fictional examples throughout. Keep private data, derived figures, machine paths and file hashes out of Git, PRs, logs and screenshots. Never add private records to a blocklist.
+- Check the staged diff and run `python -B scripts/check_public_files.py` before pushing. The check covers common file paths only. Review JSON, text and images manually.
+- Use GitHub noreply attribution. The shared history was rewritten for privacy. Keep older clones offline and start from the current main branch. [Contributor instructions](https://github.com/povverster/zi-app-deploy/blob/main/docs/08-public-repositories.md).
+- Staging remains off pending VM setup and release verification. Preserve public visibility and protected main rules.
+
+## Staging handoff
 
 - The four checkouts are siblings. [zi-app-db](../zi-app-db/README.md) runs local PostgreSQL. Keep schema and EF migrations in zi-app-api. [zi-app-deploy](../zi-app-deploy/README.md) owns staging and the [backup and recovery guide](../zi-app-deploy/docs/06-backup-and-restore.md). A database-only merge never dispatches staging. Verify the deployment workflow on main before enabling either app's staging switch.
 
@@ -25,7 +34,7 @@ This repository owns the ASP.NET Core API, application use cases, domain rules,
 EF Core migrations, integrations, backend tests, and API Dockerfile.
 The sibling [web guide](../zi-app-web/AGENTS.md) covers the React client;
 the [deployment guide](../zi-app-deploy/AGENTS.md) covers environments and deployment.
-Keep all three as separate Git repositories.
+Keep all four checkouts separate.
 
 ## Working agreement
 
@@ -176,7 +185,7 @@ Keep all three as separate Git repositories.
 - [Annual preparation drafts, coverage, exact sums and migration](docs/reports/annual-preparation-drafts.md)
 - [User-configured yearly tax settings, signed losses, reports and continuation](docs/reports/configured-tax-reports.md)
 - [2025 filing research and open review gates](docs/reports/ua-2025-filing-readiness.md)
-- [Synthetic FIFO examples](docs/domain/spreadsheet-sample-audit.md)
+- [Synthetic FIFO examples](docs/domain/synthetic-examples.md)
 - [Local setup](README.md) and [CI commands](.github/workflows/ci.yml)
 
 Authentication, portfolios, manual trades, NBU resolution, splits, holdings, and saved

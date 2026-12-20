@@ -1,5 +1,21 @@
 # ZiApp API
 
+[![CI](https://github.com/povverster/zi-app-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/povverster/zi-app-api/actions/workflows/ci.yml)
+
+Track USD portfolios and reconstruct each realized gain from its FIFO lots, fees and transaction-date exchange rates. The ASP.NET Core API stores versioned trades and reports in PostgreSQL. [Walk through a synthetic example](docs/domain/synthetic-examples.md) or [see the web app](https://github.com/povverster/zi-app-web).
+
+```mermaid
+flowchart LR
+  Web[React web app] --> API[ASP.NET Core]
+  API --> Ledger[Trades and splits]
+  NBU[NBU rates] --> Ledger
+  Ledger --> FIFO[FIFO matching]
+  FIFO --> Reports[Draft reports]
+  Reports --> DB[(PostgreSQL)]
+```
+
+**Public repository.** Use synthetic data for examples, tests and screenshots. See [how to keep your data private](https://github.com/povverster/zi-app-deploy/blob/main/docs/08-public-repositories.md) before pushing changes.
+
 **Making a change?** Follow the [API CI and staging guide](docs/ci-cd.md). Use a new branch and a pull request into `main`. After review and merge, a successful build publishes the tested image. Follow the [CI/CD tutorial](https://github.com/povverster/zi-app-deploy/blob/main/docs/02-ci-cd-setup-step-by-step.md) to configure automatic delivery to the Ubuntu test site. Production is separate.
 
 The `image` check runs in Docker on the CI runner and needs no staging VM. See [local image checks](docs/ci-cd.md#before-requesting-review) to reproduce a failure.
@@ -177,7 +193,7 @@ before using these endpoints. It adds a separate snapshot table without changing
 existing data; downgrade protects saved drafts. Your local database is not
 automatically migrated by application startup or the automated test suite.
 
-The [worked FIFO example](docs/domain/spreadsheet-sample-audit.md) shows how to verify both currencies with invented trades. The three-portfolio regression covers both reporting workflows.
+The [worked FIFO example](docs/domain/synthetic-examples.md) shows how to verify both currencies with invented trades. The three-portfolio regression covers both reporting workflows.
 
 ## Development handoff
 
