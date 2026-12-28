@@ -20,7 +20,14 @@ using ZiApp.Infrastructure;
 using ZiApp.Infrastructure.Persistence;
 
 var migrateOnly = args is ["--migrate"];
-var builder = WebApplication.CreateBuilder(migrateOnly ? [] : args);
+var createUser = args is [CreateUserCommand.Name, ..];
+var builder = WebApplication.CreateBuilder(migrateOnly || createUser ? [] : args);
+
+if (createUser)
+{
+    // The command prints its own result. Query logs would bury the password prompt.
+    builder.Logging.ClearProviders();
+}
 
 if (builder.Configuration["DataProtection:KeyDirectory"] is { Length: > 0 } directory)
 {
@@ -100,12 +107,20 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// Explicit, one-shot deployment command. No listener or admin provisioning.
+// Explicit, one-shot deployment command. No listener or account creation.
 if (migrateOnly)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await database.Database.MigrateAsync();
+    return;
+}
+
+// Explicit, one-shot operator command. No listener.
+if (createUser)
+{
+    Environment.ExitCode = await CreateUserCommand.RunAsync(
+        args[1..], app.Services, CreateUserCommand.ReadPassword, Console.Out, Console.Error);
     return;
 }
 

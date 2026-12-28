@@ -102,7 +102,7 @@ See the [database setup instructions](../../README.md).
 ## Manual acceptance check
 
 Start PostgreSQL, apply the existing migrations, and run the API using the
-[README](../../README.md). Bootstrap the first administrator if needed using the
+[README](../../README.md). Create the first administrator if needed using the
 [authentication guide](../security/authentication.md). Use the same browser or
 HTTP client cookie session throughout; send its fresh CSRF header on mutations.
 

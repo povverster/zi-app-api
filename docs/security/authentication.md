@@ -8,6 +8,8 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 
 - There is no public registration endpoint.
 - Only a user in the `SuperAdmin` role can call `POST /api/admin/accounts`.
+- An operator with access to the server can also run the `create-user` command.
+  This is how the first super administrator is created.
 - A super administrator can create either a regular user or another super
   administrator.
 - Email addresses are unique.
@@ -17,31 +19,37 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 - Passwords require at least 12 characters, uppercase and lowercase letters, a
   digit, and a non-alphanumeric character.
 
-## Create the first super administrator
+## Create a user from the command line
 
-Apply database migrations before enabling the bootstrap account:
-
-```powershell
-dotnet ef database update `
-  --project src/ZiApp.Infrastructure `
-  --startup-project src/ZiApp.Api
-```
-
-Set the bootstrap values only in the process environment. Do not put the password
-in `appsettings.json`, `.env.example`, source control, or deployment logs.
+Use this for the first super administrator, or whenever you prefer the terminal to
+the **Create account** page. Check which database the API points to and apply the
+migrations first. From `zi-app-api` run:
 
 ```powershell
-$env:BootstrapAdmin__Enabled = "true"
-$env:BootstrapAdmin__Email = "admin@example.com"
-$env:BootstrapAdmin__DisplayName = "Super Administrator"
-$env:BootstrapAdmin__Password = "replace-with-a-strong-password"
-$env:BootstrapAdmin__PreferredLanguage = "English"
-dotnet run --project src/ZiApp.Api --urls http://localhost:5050
+dotnet run --project src/ZiApp.Api -- create-user admin@example.com "Super Administrator" --admin
 ```
 
-The bootstrap service creates an account only when no super administrator exists.
-After the first account has been created, stop the API and remove or disable the
-bootstrap environment values.
+The command asks for the password twice without showing it. Never put a password in
+the arguments, `appsettings.json`, source control or logs. The API can keep running.
+
+| Part | Meaning |
+| --- | --- |
+| `admin@example.com` | The email address used to sign in |
+| `"Super Administrator"` | The display name, in quotation marks if it has spaces |
+| `--admin` | Creates a super administrator. Without it the account is a regular user |
+| `--language Ukrainian` | `English` (default), `Ukrainian` or `Russian` |
+
+| Message | Meaning |
+| --- | --- |
+| `Created …. They can sign in now.` | The account is ready |
+| `Nothing changed. An account with this email already exists.` | The existing account, role and password stay as they were |
+| `Nothing changed. Passwords must …` | Choose a password that follows the policy above |
+| `The user was not created. …` | The passwords differ or the database is unavailable |
+
+The exit code is `0` on success, `1` if the account was not created and `2` for wrong
+arguments. A script can send the password as one line of standard input.
+
+On the staging VM use the [server script](https://github.com/povverster/zi-app-deploy/blob/main/docs/03-operations.md#create-a-user).
 
 ## Browser authentication flow
 

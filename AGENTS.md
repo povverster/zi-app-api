@@ -50,7 +50,7 @@ Keep all four checkouts separate.
 - Preserve the explicit folder and `Compile Visible` entries used by Visual
   Studio. For new feature folders, follow the existing project convention and
   check file inclusion rather than assuming Solution Explorer is collapsed.
-- Keep real credentials and bootstrap passwords out of tracked files and logs.
+- Keep real credentials out of tracked files, command arguments and logs.
 - Commit or push only when requested; verify and commit each repository separately.
 - At the end of a stage, update this guide's status and relevant detailed docs.
   Record checks actually run and any remaining limitations. A completed code
@@ -81,7 +81,8 @@ Keep all four checkouts separate.
   PostgreSQL `uuid`. Keep existing IDs, deterministic seed IDs, fixed test
   fixtures, and Identity security/concurrency stamps intact. UUIDv7 generation
   alone needs no schema migration and is not an authorization mechanism.
-- Only a super administrator provisions accounts. There is no public signup.
+- Only a super administrator, or an operator running `create-user` on the server,
+  provisions accounts. There is no public signup or first-admin setting.
   Use the existing Identity cookie and CSRF flow; do not replace it casually.
 - Authorize every future portfolio/trade/report operation against the signed-in
   domain account. Never trust a client-supplied owner ID. Add tests proving that
@@ -210,8 +211,10 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   rates, splits, calculation runs, match snapshots, constraints, and persistence tests.
   Portfolio and manual trade HTTP workflows are now available.
 - [x] Authentication: Identity credentials linked to domain accounts, login/logout,
-  current-account and CSRF endpoints, super-admin account creation, first-admin
-  bootstrap, cookie settings, password/lockout policy, and integration tests.
+  current-account and CSRF endpoints, super-admin account creation, the
+  `create-user` operator command, cookie settings, password/lockout policy, and integration tests.
+  On 2026-12-28 the command replaced the startup admin settings. Release build, 141 unit
+  and 238 integration tests, the staging rehearsal and 14 real-API browser tests passed.
 - [x] UUIDv7 for generated entity IDs and Visual Studio folder visibility fixes.
 - [x] Portfolio management: owner-scoped create/list/get/rename/archive/restore,
   CSRF, active-account checks, pagination, duplicate-name handling, and data-preservation

@@ -10,7 +10,7 @@ portfolios. Authentication credentials are intentionally not part of the domain
 model; ASP.NET Core Identity now maps credentials to this stable account ID.
 
 The roles are `SuperAdmin` and `User`. Only the authenticated super-admin
-provisioning endpoint may create accounts, apart from first-admin bootstrap.
+provisioning endpoint and the operator's `create-user` command may create accounts.
 See the [authentication guide](../security/authentication.md).
 
 The [portfolio API](../portfolios/portfolio-management.md) resolves the active

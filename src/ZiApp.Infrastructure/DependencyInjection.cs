@@ -69,9 +69,6 @@ public static class DependencyInjection
         services.AddScoped<ITradeRateRepository, TradeRateRepository>();
         services.AddHttpClient<INbuRateClient, NbuRateClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        services.AddOptions<BootstrapAdminOptions>()
-            .BindConfiguration(BootstrapAdminOptions.SectionName);
-        services.AddHostedService<BootstrapAdminHostedService>();
 
         return services;
     }

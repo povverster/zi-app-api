@@ -16,7 +16,13 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - Updated ASP.NET Core Identity and the related EF Core dependencies and tools to 10.0.16. Use the patched ASP.NET Core runtime for framework-dependent deployments. [Microsoft advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
+### Removed
+
+- Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
+
 ### Added
+
+- Added a [`create-user` command](docs/security/authentication.md#create-a-user-from-the-command-line) for operators. It creates a regular user or super administrator, asks for the password without showing it and exits without starting the web listener. No migration is needed.
 
 - Added a pull request template for review steps, test results and related changes across repositories.
 

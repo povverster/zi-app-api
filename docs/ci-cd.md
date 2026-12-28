@@ -27,7 +27,7 @@ The [Dockerfile](../Dockerfile) runs the API as a non-root user. The check verif
 ### What happens to staging data?
 
 - Ordinary API startup does not migrate the database. The staging workflow stops the old API when its image changes, checks a pre-migration backup, then runs the new API image once with `--migrate`. That command applies pending EF Core migrations and exits without starting a web listener or provisioning users. It targets the configured database. Do not run it against a personal or live database for a smoke test.
-- After successful migration the normal API starts. The first staging admin uses temporary bootstrap settings on the VM. Disable them after first login. Use separate staging credentials.
+- After successful migration the normal API starts. Create the first staging admin with the [server script](https://github.com/povverster/zi-app-deploy/blob/main/docs/03-operations.md#create-a-user). Use separate staging credentials.
 - `DataProtection__KeyDirectory=/keys` points to a private persistent volume for cookie keys. `ReverseProxy__Address` identifies the single trusted Caddy proxy for the forwarded HTTPS scheme. Keep the API private. The local development ports and manual EF workflow stay unchanged.
 
 To verify HTTPS, a real login, backup restore and API replacement in the packaged stack, follow the [local rehearsal](https://github.com/povverster/zi-app-deploy/blob/main/docs/03-operations.md#test-locally-without-a-server).
