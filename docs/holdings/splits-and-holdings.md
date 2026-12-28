@@ -9,7 +9,7 @@ saved tax reports or certify Ukrainian filing readiness.
 All endpoints require an active signed-in account and return no-store responses.
 Follow the [cookie/CSRF flow](../security/authentication.md). Split reads are
 shared catalog data. Only a super administrator may create/correct a split, with
-a valid `X-CSRF-TOKEN`. Holdings are owner-only, even for super administrators.
+a valid `X-CSRF-TOKEN`. Holdings are owner-only; super administrators get 403.
 Archived portfolios remain readable and participate in global split validation.
 
 | Method | Path | Result |

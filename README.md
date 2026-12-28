@@ -97,8 +97,8 @@ Useful endpoints:
 
 ## Authentication
 
-Accounts are created only by a super administrator; there is no public registration
-endpoint. See [the authentication guide](docs/security/authentication.md) for the
+Accounts are created by a super administrator or with the `create-user` command on
+the server; there is no public registration endpoint. See [the authentication guide](docs/security/authentication.md) for the
 first-admin setup, cookie and CSRF flow, and security defaults.
 
 ## Portfolios

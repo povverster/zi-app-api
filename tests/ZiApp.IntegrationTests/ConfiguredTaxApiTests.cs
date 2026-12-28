@@ -111,13 +111,34 @@ public sealed class ConfiguredTaxApiTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Equal("1150.00", (await SaveAsync(actor, report2024, rates2024)).Amounts.TotalTaxUah);
     }
 
-    [Theory]
-    [InlineData(AccountRole.User)]
-    [InlineData(AccountRole.SuperAdmin)]
-    public async Task AccountsCannotReadOrSelectOthersReportsOrSettings(AccountRole role)
+    [Fact]
+    public async Task SuperAdministratorsCannotUseTaxSettingsOrConfiguredReports()
     {
         using var owner = await ActorAsync();
-        using var stranger = await ActorAsync(role);
+        using var admin = await ActorAsync(AccountRole.SuperAdmin);
+        var source = await SourceAsync(owner);
+        var rates = await SettingsAsync(owner);
+        var saved = await SaveAsync(owner, source, rates);
+        foreach (string path in new[]
+        {
+            "/api/tax-settings/2025", "/api/tax-settings/2025/history", Path(source.PortfolioId),
+            $"{Path(source.PortfolioId)}/{saved.Id}", $"{Path(source.PortfolioId)}/{saved.Id}/export",
+        })
+        {
+            using var response = await admin.Client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+        using var settings = await admin.PostAsync("/api/tax-settings/2025", new SaveTaxSettingsInput("18", "5", "9"));
+        Assert.Equal(HttpStatusCode.Forbidden, settings.StatusCode);
+        using var create = await admin.PostAsync(Path(source.PortfolioId), new CreateConfiguredTaxReportInput(source.Id, rates.Id));
+        Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountsCannotReadOrSelectOthersReportsOrSettings()
+    {
+        using var owner = await ActorAsync();
+        using var stranger = await ActorAsync();
         var source = await SourceAsync(owner);
         var ownerRates = await SettingsAsync(owner);
         var strangerSource = await SourceAsync(stranger);

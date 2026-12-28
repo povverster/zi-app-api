@@ -102,18 +102,20 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
     {
         using var owner = await ActorAsync();
         using var stranger = await ActorAsync(role);
+        HttpStatusCode denied = role == AccountRole.SuperAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
         var report = await SeedAsync(owner);
         using var created = await owner.PostAsync(Path, Input(report));
         var saved = await ReadAsync<AnnualSummaryDocument>(created, HttpStatusCode.Created);
         using var foreignSelection = await stranger.PostAsync(Path, Input(report));
-        Assert.Equal(HttpStatusCode.NotFound, foreignSelection.StatusCode);
+        Assert.Equal(denied, foreignSelection.StatusCode);
         foreach (string suffix in new[] { "", "/export", "/current-status" })
         {
             using var response = await stranger.Client.GetAsync($"{Path}/{saved.Id}{suffix}");
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal(denied, response.StatusCode);
         }
         using var list = await stranger.Client.GetAsync(Path);
-        Assert.Empty((await ReadAsync<TradingPage<AnnualSummaryListItem>>(list)).Items);
+        if (role == AccountRole.SuperAdmin) { Assert.Equal(denied, list.StatusCode); }
+        else { Assert.Empty((await ReadAsync<TradingPage<AnnualSummaryListItem>>(list)).Items); }
     }
 
     [Fact]

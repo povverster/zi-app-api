@@ -74,7 +74,7 @@ They have no request body and do not accept a chosen rate, date, or owner for a 
 | POST | `/api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate/resolve` | Select broker date, fetch/cache, and attach once with resolution audit |
 
 Successful calls return 200. Dates in URLs use `yyyy-MM-dd`. Official rates are
-shared public data; trade details remain owner-only even for super administrators.
+shared public data; trade details remain owner-only. Super administrators get 403.
 All responses are no-store. GET never silently downloads a rate.
 
 Rate responses contain `id`, `currencyCode`, `effectiveDate`, `rateToUah`,

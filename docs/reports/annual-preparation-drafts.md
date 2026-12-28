@@ -17,7 +17,7 @@ The [2025 preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md)
 ## HTTP contract
 
 All routes require an active account and return private, no-store responses.
-Super administrators cannot access another owner's drafts. POST requires the
+Super administrators get 403. POST requires the
 existing cookie plus `X-CSRF-TOKEN` flow.
 
 | Method | Route | Result |
@@ -195,8 +195,8 @@ Manual acceptance after migration:
 3. Download JSON, correct a source trade and save a new portfolio report.
    The original annual export stays byte-identical; current-status flags changed
    inputs. A fresh annual POST creates another ID.
-4. Repeat from another user and a non-owner super admin: selection, detail/status/
-   export are unavailable; lists expose only their own drafts.
+4. Repeat from another user: selection, detail/status/export are unavailable; lists
+   expose only their own drafts. As a super admin expect 403.
 
 ## Samples and verification
 

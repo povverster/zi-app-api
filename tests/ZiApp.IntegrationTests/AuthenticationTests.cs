@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using ZiApp.Api.Accounts;
 using ZiApp.Application.Accounts;
 using ZiApp.Domain.Accounts;
 using ZiApp.Infrastructure.Identity;
@@ -166,6 +167,64 @@ public sealed class AuthenticationTests(ApiFixture fixture) : IClassFixture<ApiF
             JsonOptions);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false, AccountRole.User)]
+    [InlineData(true, AccountRole.SuperAdmin)]
+    public async Task CreateUserCommandCreatesAccountThatCanSignIn(bool admin, AccountRole expectedRole)
+    {
+        string email = $"operator-{Guid.CreateVersion7():N}@example.test";
+        const string password = "Operator!Password123";
+        string[] args = [email, "Operator Created", "--language", "ukrainian", .. admin ? ["--admin"] : Array.Empty<string>()];
+
+        (int exitCode, string output, string error) = await RunCreateUserAsync(password, args);
+
+        Assert.Equal((0, string.Empty), (exitCode, error));
+        Assert.Contains(email, output, StringComparison.Ordinal);
+        Assert.DoesNotContain(password, output, StringComparison.Ordinal);
+
+        using HttpClient client = CreateClient();
+        await LoginAsync(client, email, password);
+        AccountPayload? account = await client.GetFromJsonAsync<AccountPayload>("/api/auth/me", JsonOptions);
+        Assert.NotNull(account);
+        Assert.Equal("Operator Created", account.DisplayName);
+        Assert.Equal(expectedRole, account.Role);
+        Assert.Equal(SupportedLanguage.Ukrainian, account.PreferredLanguage);
+    }
+
+    [Theory]
+    [InlineData(1, "Operator!Password123", ApiFixture.AdminEmail, "Existing")]
+    [InlineData(1, "weak", "weak-password@example.test", "Weak Password")]
+    [InlineData(1, null, "no-password@example.test", "No Password")]
+    [InlineData(2, "Operator!Password123", "not-an-email", "Wrong Email")]
+    [InlineData(2, "Operator!Password123", "no-name@example.test")]
+    [InlineData(2, "Operator!Password123", "language@example.test", "Wrong Language", "--language", "2")]
+    [InlineData(2, "Operator!Password123", "option@example.test", "Wrong Option", "--owner")]
+    public async Task CreateUserCommandRejectsInvalidInputWithoutChanges(int expectedExitCode, string? password, params string[] args)
+    {
+        int before = await CountAccountsAsync();
+
+        (int exitCode, string output, string error) = await RunCreateUserAsync(password, args);
+
+        Assert.Equal((expectedExitCode, string.Empty), (exitCode, output));
+        Assert.NotEmpty(error);
+        Assert.Equal(before, await CountAccountsAsync());
+    }
+
+    private async Task<(int ExitCode, string Output, string Error)> RunCreateUserAsync(string? password, string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exitCode = await CreateUserCommand.RunAsync(args, fixture.Services, () => password, output, error);
+        return (exitCode, output.ToString(), error.ToString());
+    }
+
+    private async Task<int> CountAccountsAsync()
+    {
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await dbContext.UserAccounts.CountAsync();
     }
 
     private HttpClient CreateClient()

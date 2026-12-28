@@ -126,20 +126,22 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         using Actor owner = await ActorAsync();
         using Actor stranger = await ActorAsync(role);
+        HttpStatusCode denied = role == AccountRole.SuperAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
         Guid portfolioId = await PortfolioAsync(owner);
         Guid instrumentId = await InstrumentAsync();
         TradeDetails trade = await BuyAsync(owner, portfolioId, instrumentId);
         foreach (string path in new[] { Path(portfolioId), Path(portfolioId) + $"/{trade.Id}", Path(portfolioId) + "/corrections" })
         {
             using var response = await stranger.Client.GetAsync(path);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal(denied, response.StatusCode);
         }
 
         using var create = await stranger.SendAsync(Path(portfolioId), Input(instrumentId));
-        Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);
+        Assert.Equal(denied, create.StatusCode);
         using var correct = await stranger.SendAsync(Path(portfolioId) + $"/{trade.Id}/corrections",
             new CorrectTradeInput(Input(instrumentId), "Not mine"));
-        Assert.Equal(HttpStatusCode.NotFound, correct.StatusCode);
+        Assert.Equal(denied, correct.StatusCode);
+        if (role == AccountRole.SuperAdmin) { return; }
         Guid strangerPortfolio = await PortfolioAsync(stranger);
         using var crossPortfolio = await stranger.SendAsync(Path(strangerPortfolio) + $"/{trade.Id}/corrections",
             new CorrectTradeInput(Input(instrumentId), "Wrong portfolio"));
@@ -237,28 +239,30 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     public async Task AllMutationsRequireValidCsrf(bool invalidToken)
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        Guid portfolioId = await PortfolioAsync(admin);
+        using Actor owner = await ActorAsync();
+        Guid portfolioId = await PortfolioAsync(owner);
         Guid instrumentId = await InstrumentAsync();
-        TradeDetails buy = await BuyAsync(admin, portfolioId, instrumentId);
-        foreach (var (path, body) in new (string, object)[]
+        TradeDetails buy = await BuyAsync(owner, portfolioId, instrumentId);
+        foreach (var (actor, path, body) in new (Actor, string, object)[]
         {
-            ("/api/instruments", new InstrumentInput("CSRF", "TEST", "CSRF Test", InstrumentType.Stock)),
-            (Path(portfolioId), Input(instrumentId)),
-            (Path(portfolioId) + $"/{buy.Id}/corrections", new CorrectTradeInput(Input(instrumentId), "CSRF")),
+            (admin, "/api/instruments", new InstrumentInput("CSRF", "TEST", "CSRF Test", InstrumentType.Stock)),
+            (owner, Path(portfolioId), Input(instrumentId)),
+            (owner, Path(portfolioId) + $"/{buy.Id}/corrections", new CorrectTradeInput(Input(instrumentId), "CSRF")),
         })
         {
-            using var response = await admin.SendAsync(path, body, invalidToken ? "invalid" : "");
+            using var response = await actor.SendAsync(path, body, invalidToken ? "invalid" : "");
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
 
-        using var list = await admin.Client.GetAsync(Path(portfolioId) + "?includeSuperseded=true");
+        using var list = await owner.Client.GetAsync(Path(portfolioId) + "?includeSuperseded=true");
         Assert.Single((await ReadAsync<TradingPage<TradeDetails>>(list)).Items);
     }
 
     [Fact]
     public async Task ArchivedAndInactiveAccountsCannotMutate()
     {
-        using Actor owner = await ActorAsync(AccountRole.SuperAdmin);
+        using Actor owner = await ActorAsync();
+        using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         Guid portfolioId = await PortfolioAsync(owner);
         Guid instrumentId = await InstrumentAsync();
         TradeDetails buy = await BuyAsync(owner, portfolioId, instrumentId);
@@ -277,6 +281,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             (await db.UserAccounts.SingleAsync(item => item.Id == owner.Id)).Deactivate();
+            (await db.UserAccounts.SingleAsync(item => item.Id == admin.Id)).Deactivate();
             await db.SaveChangesAsync();
         }
 
@@ -290,7 +295,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Unauthorized, disabled.StatusCode);
         using var disabledCorrection = await owner.SendAsync(Path(portfolioId) + $"/{buy.Id}/corrections", new CorrectTradeInput(Input(instrumentId), "Disabled"));
         Assert.Equal(HttpStatusCode.Unauthorized, disabledCorrection.StatusCode);
-        using var disabledCatalog = await owner.SendAsync("/api/instruments", new InstrumentInput("OFF", "TEST", "Disabled", InstrumentType.Stock));
+        using var disabledCatalog = await admin.SendAsync("/api/instruments", new InstrumentInput("OFF", "TEST", "Disabled", InstrumentType.Stock));
         Assert.Equal(HttpStatusCode.Unauthorized, disabledCatalog.StatusCode);
     }
 

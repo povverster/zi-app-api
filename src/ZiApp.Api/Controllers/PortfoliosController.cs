@@ -4,14 +4,16 @@ using Microsoft.AspNetCore.Mvc;
 using ZiApp.Api.Portfolios;
 using ZiApp.Api.Security;
 using ZiApp.Application.Portfolios;
+using ZiApp.Application.Security;
 
 namespace ZiApp.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = AuthorizationPolicies.User)]
 [Route("api/portfolios")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 public sealed class PortfoliosController(IPortfolioService portfolioService) : ControllerBase
 {

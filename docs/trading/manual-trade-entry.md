@@ -16,8 +16,8 @@ Symbols and exchange codes are trimmed and uppercased. The symbol/exchange pair
 and a supplied ISIN are unique. Names are trimmed; currency is always USD.
 ISIN validation checks 12 ASCII alphanumeric characters, not the official checksum.
 
-Trades and correction history are scoped to the signed-in portfolio owner,
-including for super administrators. Valid requests for foreign/missing portfolios
+Trades and correction history are scoped to the signed-in portfolio owner. Super
+administrators get `403`. Valid requests for foreign/missing portfolios
 or trades return `404`; disabled sessions return `401`. A regular user's catalog
 creation returns `403`. Responses have `Cache-Control: no-store`.
 
@@ -201,8 +201,8 @@ With the current migrations applied, authenticate and obtain a fresh CSRF token:
 4. Correct a price with a reason. Verify the new ID, retained FIFO key, original
    read, current/all lists, and audit record. Reject a correction that invalidates
    later holdings, or a retry against the superseded original.
-5. Repeat reads/writes as another user and as a non-owner administrator: expect
-   `404`. Archive the portfolio; reads work, writes return `409`; restore to resume.
+5. Repeat reads/writes as another user: expect `404`. As an administrator expect
+   `403`. Archive the portfolio; reads work, writes return `409`; restore to resume.
 
 Recorded on 2026-09-20: locked restore and local tooling restore succeeded;
 Release build passed with zero warnings/errors; 100 tests passed (33 unit and
