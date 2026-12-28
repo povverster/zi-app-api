@@ -8,10 +8,11 @@ using ZiApp.Application.Security;
 namespace ZiApp.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = AuthorizationPolicies.User)]
 [Route("api/portfolios/{portfolioId:guid}/performance/cash")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 public sealed class PortfolioCashController(ICurrentAccount account, IPortfolioCashRepository repository) : ControllerBase
 {

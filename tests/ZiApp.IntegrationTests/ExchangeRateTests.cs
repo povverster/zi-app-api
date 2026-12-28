@@ -107,11 +107,12 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
         using TestApp app = App();
         using Actor owner = await ActorAsync(app);
         using Actor stranger = await ActorAsync(app, role);
+        HttpStatusCode denied = role == AccountRole.SuperAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
         var seed = await SeedAsync(owner, app.Day);
         using var read = await stranger.Client.GetAsync(seed.Path);
-        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+        Assert.Equal(denied, read.StatusCode);
         using var resolve = await stranger.PostAsync(seed.Path + "/resolve");
-        Assert.Equal(HttpStatusCode.NotFound, resolve.StatusCode);
+        Assert.Equal(denied, resolve.StatusCode);
         using var missing = await owner.PostAsync($"/api/portfolios/{seed.PortfolioId}/trades/{Guid.CreateVersion7()}/exchange-rate/resolve");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.Equal(0, app.Handler.Calls);

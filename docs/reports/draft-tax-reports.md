@@ -20,9 +20,9 @@ prerequisite for that user-configured workflow; official filing forms remain sep
 
 ## Contract and access
 
-All endpoints require an active signed-in portfolio owner, including when the
-caller is a super administrator. Missing/foreign portfolios or report IDs return
-404; anonymous/inactive accounts return 401. Reports from archived portfolios
+All endpoints require an active signed-in portfolio owner. Super administrators get
+403. Missing/foreign portfolios or report IDs return 404; anonymous/inactive
+accounts return 401. Reports from archived portfolios
 can be created, read and exported. Responses are no-store.
 
 | Method | Path | Result |

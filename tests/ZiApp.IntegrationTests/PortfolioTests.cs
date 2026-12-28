@@ -141,25 +141,42 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
         using Actor other = await CreateActorAsync(otherRole);
         PortfolioDetails portfolio = await CreatePortfolioAsync(owner, "Private");
         string path = $"/api/portfolios/{portfolio.Id}";
+        bool isAdmin = otherRole == AccountRole.SuperAdmin;
+        HttpStatusCode denied = isAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
 
         using HttpResponseMessage listed = await other.Client.GetAsync("/api/portfolios?includeArchived=true");
-        PortfolioPage list = await ReadAsync<PortfolioPage>(listed);
-        Assert.Empty(list.Items);
-        Assert.Equal(0, list.TotalCount);
+        if (isAdmin)
+        {
+            Assert.Equal(denied, listed.StatusCode);
+        }
+        else
+        {
+            PortfolioPage list = await ReadAsync<PortfolioPage>(listed);
+            Assert.Empty(list.Items);
+            Assert.Equal(0, list.TotalCount);
+        }
 
         using HttpResponseMessage read = await other.Client.GetAsync(path);
         using HttpResponseMessage renamed = await other.SendAsync(HttpMethod.Put, path, new { name = "Stolen" });
         using HttpResponseMessage archived = await other.SendAsync(HttpMethod.Post, path + "/archive");
         using HttpResponseMessage restored = await other.SendAsync(HttpMethod.Post, path + "/restore");
-        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, renamed.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, archived.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, restored.StatusCode);
+        Assert.Equal(denied, read.StatusCode);
+        Assert.Equal(denied, renamed.StatusCode);
+        Assert.Equal(denied, archived.StatusCode);
+        Assert.Equal(denied, restored.StatusCode);
 
         using HttpResponseMessage original = await owner.Client.GetAsync(path);
         Assert.Equal(portfolio, await ReadAsync<PortfolioDetails>(original));
-        PortfolioDetails otherPortfolio = await CreatePortfolioAsync(other, "Private");
-        Assert.NotEqual(portfolio.Id, otherPortfolio.Id);
+        if (isAdmin)
+        {
+            using HttpResponseMessage created = await other.SendAsync(HttpMethod.Post, "/api/portfolios", new { name = "Private" });
+            Assert.Equal(denied, created.StatusCode);
+        }
+        else
+        {
+            PortfolioDetails otherPortfolio = await CreatePortfolioAsync(other, "Private");
+            Assert.NotEqual(portfolio.Id, otherPortfolio.Id);
+        }
     }
 
     [Fact]

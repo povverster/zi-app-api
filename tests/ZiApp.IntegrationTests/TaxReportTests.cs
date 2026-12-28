@@ -124,10 +124,11 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
     [Fact]
     public async Task SplitCorrectionMarksInputsChangedButKeepsTheOriginalSplitSnapshot()
     {
-        using var owner = await ActorAsync(AccountRole.SuperAdmin);
+        using var owner = await ActorAsync();
+        using var admin = await ActorAsync(AccountRole.SuperAdmin);
         var seed = await SeedAsync(owner);
         var original = await CreateAsync(owner, seed);
-        using var changed = await owner.PostAsync($"/api/instruments/{seed.InstrumentId}/splits/{seed.SplitId}/corrections",
+        using var changed = await admin.PostAsync($"/api/instruments/{seed.InstrumentId}/splits/{seed.SplitId}/corrections",
             new CorrectSplitInput(new("2024-01-02T12:00:00Z", "2", "1", "Corrected notice"), "Ratio correction"));
         await ReadAsync<SplitDetails>(changed, HttpStatusCode.Created);
         using var status = await owner.Client.GetAsync(Path(seed) + $"/{original.Id}/current-status");
@@ -146,15 +147,16 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
     {
         using var owner = await ActorAsync();
         using var stranger = await ActorAsync(role);
+        HttpStatusCode denied = role == AccountRole.SuperAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
         var seed = await SeedAsync(owner);
         var report = await CreateAsync(owner, seed);
         foreach (string suffix in new[] { "", $"/{report.Id}", $"/{report.Id}/export?format=csv", $"/{report.Id}/export?format=json", $"/{report.Id}/current-status" })
         {
             using var response = await stranger.Client.GetAsync(Path(seed) + suffix);
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal(denied, response.StatusCode);
         }
         using var create = await stranger.PostAsync(Path(seed), new CreateReportInput(2025));
-        Assert.Equal(HttpStatusCode.NotFound, create.StatusCode);
+        Assert.Equal(denied, create.StatusCode);
     }
 
     [Theory]

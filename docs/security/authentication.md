@@ -12,12 +12,24 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
   This is how the first super administrator is created.
 - A super administrator can create either a regular user or another super
   administrator.
-- Email addresses are unique.
+- Email addresses are unique, across both roles.
 - New accounts are active immediately; email confirmation and password reset are
   not part of this stage.
 - Five failed login attempts lock an account for 15 minutes.
 - Passwords require at least 12 characters, uppercase and lowercase letters, a
   digit, and a non-alphanumeric character.
+
+## What each role can do
+
+| Feature | `User` | `SuperAdmin` |
+| --- | --- | --- |
+| Own portfolios, trades, exchange rates, holdings, performance, cash, tax and annual reports | Yes | No, `403` |
+| Read the stock/ETF catalog and splits | Yes | Yes |
+| Add stocks and ETFs, record and correct splits | No, `403` | Yes |
+| Create accounts | No, `403` | Yes |
+
+An administrator who also invests needs two accounts, each with its own email
+address.
 
 ## Create a user from the command line
 

@@ -5,8 +5,8 @@
 
 ## Ownership boundary
 
-A `UserAccount` represents one person who can sign in. It owns any number of
-portfolios. Authentication credentials are intentionally not part of the domain
+A `UserAccount` represents one sign-in. A `User` account owns any number of
+portfolios; a `SuperAdmin` account is only for administration and has none. Authentication credentials are intentionally not part of the domain
 model; ASP.NET Core Identity now maps credentials to this stable account ID.
 
 The roles are `SuperAdmin` and `User`. Only the authenticated super-admin
@@ -14,8 +14,8 @@ provisioning endpoint and the operator's `create-user` command may create accoun
 See the [authentication guide](../security/authentication.md).
 
 The [portfolio API](../portfolios/portfolio-management.md) resolves the active
-domain account from the current session. Reads and mutations are owner-scoped,
-including for super administrators. New portfolios use USD and UUIDv7 IDs.
+domain account from the current session. Reads and mutations are owner-scoped, and
+super administrators get `403`. New portfolios use USD and UUIDv7 IDs.
 Portfolio names are trimmed and unique per owner with case-sensitive comparison;
 archived names remain reserved. Archive/restore preserves trades and calculation
 history. Hard deletion is unavailable; trade creation and correction reject

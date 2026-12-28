@@ -3,15 +3,17 @@ using Microsoft.AspNetCore.Mvc;
 
 using ZiApp.Api.Security;
 using ZiApp.Application.Reports;
+using ZiApp.Application.Security;
 using ZiApp.Application.Trading;
 
 namespace ZiApp.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = AuthorizationPolicies.User)]
 [Route("api/portfolios/{portfolioId:guid}/configured-tax-reports")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 [ProducesResponseType(StatusCodes.Status409Conflict)]

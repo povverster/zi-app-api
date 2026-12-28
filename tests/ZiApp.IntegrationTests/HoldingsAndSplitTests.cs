@@ -99,11 +99,12 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     {
         using Actor owner = await ActorAsync();
         using Actor stranger = await ActorAsync(role);
+        HttpStatusCode denied = role == AccountRole.SuperAdmin ? HttpStatusCode.Forbidden : HttpStatusCode.NotFound;
         var seed = await SeedAsync(owner);
         using var response = await stranger.Client.GetAsync(Holdings(seed));
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(denied, response.StatusCode);
         using var missing = await stranger.Client.GetAsync($"/api/portfolios/{Guid.CreateVersion7()}/holdings");
-        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal(denied, missing.StatusCode);
     }
 
     [Fact]
@@ -135,7 +136,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task DisabledAdministratorCannotReadOrWrite()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -146,7 +148,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         using var holdings = await admin.Client.GetAsync(Holdings(seed));
         using var write = await admin.PostAsync(Splits(seed), Input());
         Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, holdings.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, holdings.StatusCode); // Never available to administrators.
         Assert.Equal(HttpStatusCode.Unauthorized, write.StatusCode);
     }
 
@@ -154,7 +156,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task SplitCorrectionsPreserveOriginalInputsOrderingAndSavedReports()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin, buyQuantity: 3m, saleQuantity: 1m);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner, buyQuantity: 3m, saleQuantity: 1m);
         Guid snapshotId = Guid.CreateVersion7();
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
@@ -166,7 +169,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         }
         using var created = await admin.PostAsync(Splits(seed), Input());
         var original = await ReadAsync<SplitDetails>(created, HttpStatusCode.Created);
-        using var projected = await admin.Client.GetAsync(Holdings(seed));
+        using var projected = await owner.Client.GetAsync(Holdings(seed));
         Assert.Equal("5", Assert.Single((await ReadAsync<HoldingsDetails>(projected)).Positions).Quantity);
         using var corrected = await admin.PostAsync(Splits(seed) + $"/{original.Id}/corrections",
             new CorrectSplitInput(Input() with { Numerator = "3" }, "Corrected official ratio"));
@@ -178,7 +181,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         var old = await ReadAsync<SplitDetails>(oldRead);
         Assert.True(old.IsSuperseded);
         Assert.Equal("2", old.Numerator);
-        using var current = await admin.Client.GetAsync(Holdings(seed));
+        using var current = await owner.Client.GetAsync(Holdings(seed));
         Assert.Equal("8", Assert.Single((await ReadAsync<HoldingsDetails>(current)).Positions).Quantity);
         using var list = await admin.Client.GetAsync(Splits(seed));
         Assert.Equal(replacement.Id, Assert.Single((await ReadAsync<TradingPage<SplitDetails>>(list)).Items).Id);
@@ -248,7 +251,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task InvalidRatiosAreRejected(string numerator, string denominator)
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         using var response = await admin.PostAsync(Splits(seed), Input() with { Numerator = numerator, Denominator = denominator });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -261,9 +265,10 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task InvalidCutoffsAndSplitTimesAreRejected(string time)
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         using var split = await admin.PostAsync(Splits(seed), Input() with { EffectiveAt = time });
-        using var read = await admin.Client.GetAsync(Holdings(seed) + "?asOf=" + Uri.EscapeDataString(time));
+        using var read = await owner.Client.GetAsync(Holdings(seed) + "?asOf=" + Uri.EscapeDataString(time));
         Assert.Equal(HttpStatusCode.BadRequest, split.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, read.StatusCode);
     }
@@ -272,7 +277,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task SourcesReasonsPaginationAndMissingResourcesAreValidated()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         using var source = await admin.PostAsync(Splits(seed), Input() with { SourceReference = " " });
         Assert.Equal(HttpStatusCode.BadRequest, source.StatusCode);
         using var unknown = await admin.PostAsync($"/api/instruments/{Guid.CreateVersion7()}/splits", Input());
@@ -289,7 +295,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task ConcurrentDuplicateSplitsCommitOnlyOnce()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         var responses = await Task.WhenAll(admin.PostAsync(Splits(seed), Input()), admin.PostAsync(Splits(seed), Input()));
         try
         {
@@ -297,7 +304,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
             Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
         }
         finally { foreach (var response in responses) { response.Dispose(); } }
-        using var read = await admin.Client.GetAsync(Holdings(seed));
+        using var read = await owner.Client.GetAsync(Holdings(seed));
         Assert.Equal("6", Assert.Single((await ReadAsync<HoldingsDetails>(read)).Positions).Quantity);
     }
 
@@ -305,10 +312,11 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task ConcurrentSaleAndReverseSplitCannotTogetherOversell()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
         var responses = await Task.WhenAll(
             admin.PostAsync(Splits(seed), Input() with { Numerator = "1", Denominator = "3" }),
-            admin.PostAsync($"/api/portfolios/{seed.PortfolioId}/trades",
+            owner.PostAsync($"/api/portfolios/{seed.PortfolioId}/trades",
                 new TradeInput(seed.InstrumentId, TradeSide.Sell, "2025-01-03T12:00:00Z", "2", "120", "1")));
         try
         {
@@ -365,7 +373,8 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task RejectedSplitCorrectionLeavesTheOriginalActiveAndNoReplacement()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var seed = await SeedAsync(admin, saleQuantity: 2m);
+        using Actor owner = await ActorAsync();
+        var seed = await SeedAsync(owner, saleQuantity: 2m);
         using var created = await admin.PostAsync(Splits(seed), Input());
         var original = await ReadAsync<SplitDetails>(created, HttpStatusCode.Created);
         using var rejected = await admin.PostAsync(Splits(seed) + $"/{original.Id}/corrections",
@@ -374,7 +383,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         using var history = await admin.Client.GetAsync(Splits(seed) + "?includeSuperseded=true");
         var retained = Assert.Single((await ReadAsync<TradingPage<SplitDetails>>(history)).Items);
         Assert.Equal(original, retained);
-        using var holdings = await admin.Client.GetAsync(Holdings(seed));
+        using var holdings = await owner.Client.GetAsync(Holdings(seed));
         Assert.Equal("4", Assert.Single((await ReadAsync<HoldingsDetails>(holdings)).Positions).Quantity);
     }
 

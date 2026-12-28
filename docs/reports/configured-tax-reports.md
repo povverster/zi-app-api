@@ -68,8 +68,8 @@ Policy versions:
 ## Settings API
 
 Every endpoint requires an active account; POST also requires a fresh CSRF token.
-No owner ID is accepted. Super administrators have no access to another user's
-settings or reports. Responses are no-store.
+No owner ID is accepted. Super administrators get 403 for all settings and
+reports. Responses are no-store.
 
 | Method | Path | Result |
 | --- | --- | --- |

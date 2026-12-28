@@ -84,6 +84,10 @@ Keep all four checkouts separate.
 - Only a super administrator, or an operator running `create-user` on the server,
   provisions accounts. There is no public signup or first-admin setting.
   Use the existing Identity cookie and CSRF flow; do not replace it casually.
+- Super administrators only administer: accounts, the instrument catalog and splits.
+  Portfolio, trade, rate, holdings, performance, cash, tax and annual endpoints use
+  `[Authorize(Policy = AuthorizationPolicies.User)]` and return 403 to them.
+  `RoleAccessTests` fails if a new controller has neither this policy nor a shared-list entry.
 - Authorize every future portfolio/trade/report operation against the signed-in
   domain account. Never trust a client-supplied owner ID. Add tests proving that
   another account cannot read or mutate the resource.
@@ -215,6 +219,8 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   `create-user` operator command, cookie settings, password/lockout policy, and integration tests.
   On 2026-12-28 the command replaced the startup admin settings. Release build, 141 unit
   and 238 integration tests, the staging rehearsal and 14 real-API browser tests passed.
+  The same day super administrators lost access to portfolio features. 141 unit and
+  240 integration tests, the rehearsal and 14 real-API browser tests passed.
 - [x] UUIDv7 for generated entity IDs and Visual Studio folder visibility fixes.
 - [x] Portfolio management: owner-scoped create/list/get/rename/archive/restore,
   CSRF, active-account checks, pagination, duplicate-name handling, and data-preservation
