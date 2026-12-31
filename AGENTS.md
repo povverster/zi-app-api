@@ -192,6 +192,7 @@ Keep all four checkouts separate.
 - [Authentication and first-admin setup](docs/security/authentication.md)
 - [Portfolio API contract and acceptance checks](docs/portfolios/portfolio-management.md)
 - [Instrument/trade contract, corrections, and migration](docs/trading/manual-trade-entry.md)
+- [Catalog assets from broker files](docs/imports/asset-import.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
@@ -386,10 +387,18 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
    - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
    - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
-10. [ ] Later product workflows: broker imports, gross dividends and withholding for tax,
-   transfers preserving original lots, audited trade cancellation,
-   and account recovery/lifecycle.
-   Refine their priority when needed by reporting or performance work.
+10. [ ] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
+    - [x] [Catalog assets from exports](docs/imports/asset-import.md), for super administrators.
+    - [ ] A user's trades. Skip known broker numbers, never overwrite or delete. Save all new
+      trades or none. Stop when an asset is missing or a split appears to be missing.
+    - [ ] Deposits, withdrawals, deposit fees, dividends and withheld tax, with broker numbers.
+      Count a EUR deposit as the USD received after conversion.
+    - [ ] Resolve NBU rates for many trades at once.
+    - [ ] Balance records (date, account balance, S&P 500 level) after the import is finished.
+
+    Other later workflows: dividend tax reports, transfers preserving original lots,
+    audited trade cancellation, and account recovery/lifecycle.
+    Refine their priority when needed by reporting or performance work.
 11. [ ] Production readiness with deploy/web: persistent Data Protection keys,
    operational logging, authentication abuse controls, migration/deployment
    procedure, backups/restore, and an end-to-end acceptance test.
@@ -403,6 +412,7 @@ Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131
 Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check, 137 unit tests and 226 integration tests passed on disposable databases.
 
 Daily valuations verified on 2026-12-12 with locked restore, Release build, EF model check, 141 unit tests, 229 integration tests and three offline example checks. No new migration.
+Asset import verified on 2026-12-31 with a Release build, EF model check, 156 unit tests and 268 integration tests on disposable databases. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

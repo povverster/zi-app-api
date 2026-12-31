@@ -28,6 +28,7 @@ creation returns `403`. Responses have `Cache-Control: no-store`.
 | GET | `/api/instruments` | `200`, paginated searchable catalog |
 | GET | `/api/instruments/{id}` | `200`, instrument |
 | POST | `/api/instruments` | Admin-only `201`, instrument and Location |
+| POST | `/api/instruments/import` | Admin-only `200`, several instruments at once. See [asset import](../imports/asset-import.md) |
 | GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades |
 | GET | `/api/portfolios/{portfolioId}/trades/{id}` | `200`, including a superseded original |
 | POST | `/api/portfolios/{portfolioId}/trades` | `201`, trade and Location |

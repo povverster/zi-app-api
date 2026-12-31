@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\ZiApp.UnitTests\BrokerImports\TestWorkbook.cs" Link="TestWorkbook.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ZiApp.Api\ZiApp.Api.csproj" />
     <ProjectReference Include="..\..\src\ZiApp.Infrastructure\ZiApp.Infrastructure.csproj" />
   </ItemGroup>

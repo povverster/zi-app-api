@@ -10,6 +10,7 @@ using Microsoft.OpenApi;
 using ZiApp.Api.Accounts;
 using ZiApp.Api.Health;
 using ZiApp.Api.Security;
+using ZiApp.Application.BrokerImports;
 using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Ledger;
 using ZiApp.Application.Portfolios;
@@ -42,6 +43,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentAccount, CurrentAccount>();
 builder.Services.AddScoped<IPortfolioService, PortfolioService>();
 builder.Services.AddScoped<InstrumentService>();
+builder.Services.AddScoped<AssetImportService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<ExchangeRateService>();
 builder.Services.AddScoped<TradeRateService>();
@@ -69,6 +71,8 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
+    // Tokens arrive only in the header. Never read an upload just to look for one.
+    options.SuppressReadingTokenFromFormBody = true;
     options.Cookie.Name = "ziapp.csrf";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;

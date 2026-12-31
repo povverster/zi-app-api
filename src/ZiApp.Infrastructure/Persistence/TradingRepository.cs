@@ -31,9 +31,17 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
     public Task<Instrument?> FindInstrumentAsync(Guid id, CancellationToken cancellationToken) =>
         db.Instruments.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
 
-    public async Task<bool> AddInstrumentAsync(Instrument instrument, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Instrument>> FindInstrumentsBySymbolAsync(
+        IReadOnlyCollection<string> symbols, CancellationToken cancellationToken) =>
+        await db.Instruments.AsNoTracking().Where(item => symbols.Contains(item.Symbol))
+            .OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ThenBy(item => item.Id).ToListAsync(cancellationToken);
+
+    public Task<bool> AddInstrumentAsync(Instrument instrument, CancellationToken cancellationToken) =>
+        AddInstrumentsAsync([instrument], cancellationToken);
+
+    public async Task<bool> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
     {
-        db.Instruments.Add(instrument);
+        db.Instruments.AddRange(instruments);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -45,7 +53,7 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
             ConstraintName: "ux_instruments_symbol_exchange_code" or "ux_instruments_isin",
         })
         {
-            db.Entry(instrument).State = EntityState.Detached;
+            foreach (var instrument in instruments) { db.Entry(instrument).State = EntityState.Detached; }
             return false;
         }
     }
