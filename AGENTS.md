@@ -89,6 +89,13 @@ Keep all four checkouts separate.
   Portfolio, trade, rate, holdings, performance, cash, tax and annual endpoints use
   `[Authorize(Policy = AuthorizationPolicies.User)]` and return 403 to them.
   `RoleAccessTests` fails if a new controller has neither this policy nor a shared-list entry.
+- Account changes go through `AccountManagementService`, one at a time under its advisory lock.
+  Administrators never change their own role or status there, which keeps the last one in place.
+  A change to an email, password, role or status must replace the security stamp:
+  `SessionValidation` compares it on every request.
+- Deleting an account removes everything it owns in one transaction. A new table that belongs to
+  an account or portfolio needs a step in `DeleteWithRecordsAsync` and a row in the deletion test.
+  Shared splits stay without a recorder.
 - Authorize every future portfolio/trade/report operation against the signed-in
   domain account. Never trust a client-supplied owner ID. Add tests proving that
   another account cannot read or mutate the resource.
@@ -222,6 +229,9 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   and 238 integration tests, the staging rehearsal and 14 real-API browser tests passed.
   The same day super administrators lost access to portfolio features. 141 unit and
   240 integration tests, the rehearsal and 14 real-API browser tests passed.
+  On 2026-12-31 own-account changes and management of other accounts were added, including
+  permanent deletion. Migration `AllowSplitsWithoutRecorder` relaxes two split checks and
+  changes no rows. 144 unit, 263 integration and 17 real-API browser tests passed.
 - [x] UUIDv7 for generated entity IDs and Visual Studio folder visibility fixes.
 - [x] Portfolio management: owner-scoped create/list/get/rename/archive/restore,
   CSRF, active-account checks, pagination, duplicate-name handling, and data-preservation

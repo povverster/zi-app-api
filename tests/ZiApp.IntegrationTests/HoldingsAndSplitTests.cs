@@ -148,7 +148,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         using var holdings = await admin.Client.GetAsync(Holdings(seed));
         using var write = await admin.PostAsync(Splits(seed), Input());
         Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, holdings.StatusCode); // Never available to administrators.
+        Assert.Equal(HttpStatusCode.Unauthorized, holdings.StatusCode); // Disabling ends the session before any role check.
         Assert.Equal(HttpStatusCode.Unauthorized, write.StatusCode);
     }
 

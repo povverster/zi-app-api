@@ -24,6 +24,41 @@ public sealed class InvestmentLedgerEntityTests
     }
 
     [Fact]
+    public void UserAccountChangesKeepIdentityLanguageAndCreationTime()
+    {
+        Guid id = Guid.CreateVersion7();
+        DateTimeOffset createdAt = DateTimeOffset.UtcNow;
+        var account = new UserAccount(
+            id, "old@example.com", "Old", AccountRole.User, SupportedLanguage.Russian, createdAt);
+
+        account.UpdateProfile("  New Name ", " New@Example.com ");
+        account.ChangeRole(AccountRole.SuperAdmin);
+        account.Deactivate();
+        Assert.False(account.IsActive);
+        account.Activate();
+
+        Assert.Equal(("New Name", "New@Example.com", "NEW@EXAMPLE.COM"),
+            (account.DisplayName, account.Email, account.NormalizedEmail));
+        Assert.Equal(AccountRole.SuperAdmin, account.Role);
+        Assert.True(account.IsActive);
+        Assert.Equal((id, SupportedLanguage.Russian, createdAt),
+            (account.Id, account.PreferredLanguage, account.CreatedAtUtc));
+    }
+
+    [Theory]
+    [InlineData("", "new@example.com")]
+    [InlineData("New", " ")]
+    public void UserAccountRejectsEmptyProfileWithoutChanges(string displayName, string email)
+    {
+        var account = new UserAccount(
+            Guid.CreateVersion7(), "old@example.com", "Old", AccountRole.User, SupportedLanguage.English, DateTimeOffset.UtcNow);
+
+        Assert.ThrowsAny<ArgumentException>(() => account.UpdateProfile(displayName, email));
+        Assert.Throws<ArgumentOutOfRangeException>(() => account.ChangeRole(default));
+        Assert.Equal(("Old", "old@example.com", AccountRole.User), (account.DisplayName, account.Email, account.Role));
+    }
+
+    [Fact]
     public void InvestmentTransactionRejectsNegativeFee()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new InvestmentTransaction(

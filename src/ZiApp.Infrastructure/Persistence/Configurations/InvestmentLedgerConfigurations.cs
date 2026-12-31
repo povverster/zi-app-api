@@ -338,10 +338,11 @@ public sealed class StockSplitConfiguration : IEntityTypeConfiguration<StockSpli
             tableBuilder.HasCheckConstraint("ck_stock_splits_numerator", "numerator > 0");
             tableBuilder.HasCheckConstraint("ck_stock_splits_denominator", "denominator > 0");
             tableBuilder.HasCheckConstraint("ck_stock_splits_changes_units", "numerator <> denominator");
+            // A split outlives the account that recorded it, so a recorded split can have no recorder.
             tableBuilder.HasCheckConstraint("ck_stock_splits_provenance",
-                "(recorded_by_account_id IS NULL AND recorded_at_utc IS NULL AND effective_at_original IS NULL AND source_reference IS NULL) OR (recorded_by_account_id IS NOT NULL AND recorded_at_utc IS NOT NULL AND effective_at_original IS NOT NULL AND source_reference IS NOT NULL)");
+                "(recorded_by_account_id IS NULL AND recorded_at_utc IS NULL AND effective_at_original IS NULL AND source_reference IS NULL) OR (recorded_at_utc IS NOT NULL AND effective_at_original IS NOT NULL AND source_reference IS NOT NULL)");
             tableBuilder.HasCheckConstraint("ck_stock_splits_correction",
-                "(previous_split_id IS NULL AND correction_reason IS NULL) OR (previous_split_id IS NOT NULL AND previous_split_id <> id AND correction_reason IS NOT NULL AND recorded_by_account_id IS NOT NULL)");
+                "(previous_split_id IS NULL AND correction_reason IS NULL) OR (previous_split_id IS NOT NULL AND previous_split_id <> id AND correction_reason IS NOT NULL AND recorded_at_utc IS NOT NULL)");
         });
 
         builder.HasKey(split => split.Id)

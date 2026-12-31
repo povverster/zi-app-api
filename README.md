@@ -98,7 +98,9 @@ Useful endpoints:
 ## Authentication
 
 Accounts are created by a super administrator or with the `create-user` command on
-the server; there is no public registration endpoint. See [the authentication guide](docs/security/authentication.md) for the
+the server; there is no public registration endpoint. Everyone can change their own
+name, email and password. Super administrators can also list the other accounts, change
+their details or role, reset a password, and disable, enable or delete an account. See [the authentication guide](docs/security/authentication.md) for the
 first-admin setup, cookie and CSRF flow, and security defaults.
 
 ## Portfolios

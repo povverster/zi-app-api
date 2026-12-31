@@ -54,6 +54,7 @@ public static class DependencyInjection
             .AddDefaultTokenProviders();
 
         services.AddScoped<IAccountProvisioningService, AccountProvisioningService>();
+        services.AddScoped<IAccountManagementService, AccountManagementService>();
         services.AddScoped<IPortfolioRepository, PortfolioRepository>();
         services.AddScoped<IPortfolioCashRepository, PortfolioCashRepository>();
         services.AddScoped<ITradingRepository, TradingRepository>();

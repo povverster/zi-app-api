@@ -9,6 +9,7 @@ using Microsoft.OpenApi;
 
 using ZiApp.Api.Accounts;
 using ZiApp.Api.Health;
+using ZiApp.Api.Security;
 using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Ledger;
 using ZiApp.Application.Portfolios;
@@ -87,6 +88,7 @@ builder.Services.ConfigureApplicationCookie(options =>
             : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+    options.Events.OnValidatePrincipal = SessionValidation.ValidateAsync;
     options.Events.OnRedirectToLogin = static context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
