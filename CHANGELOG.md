@@ -29,6 +29,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Users can [import trades from a Freedom24 file](docs/imports/trade-import.md). A preview shows every change first. The normal import adds new trades and updates changed ones by broker number. A separate replacement also deletes trades that are not in the file and overwrites the owner's corrections. Trades used by a saved tax report stay in the database. The import stops when an asset or earlier purchases are missing. No migration is needed.
+
+- The [asset import](docs/imports/asset-import.md) can also correct names and replace the catalog. A replacement deletes assets that are not in the files, with their splits and stored prices. It is refused as a whole when trades or dividends use any of them. `POST /api/instruments/import` now returns `added`, `renamed` and `deleted`.
+
 - Super administrators can [correct a catalog asset](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections) with `PUT /api/instruments/{id}`. Trades and splits stay linked, and saved tax reports keep the earlier details.
 
 - Super administrators can [add catalog assets from Freedom24 exports](docs/imports/asset-import.md). The API compares the Trades and cash flow files with the catalog and lists the missing stocks and ETFs. The administrator completes them, and all are added or none. Files, trades and payments are not saved. No migration is needed.

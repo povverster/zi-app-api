@@ -38,9 +38,9 @@ otherwise use the stored date unchanged. The
 versioned policies, exact-date weekend/holiday lookup, and missing-rate rejection.
 Resolved rates still do not establish filing readiness.
 
-Future broker imports must preserve the broker calendar date and establish an
-absolute instant for ordering from documented source offsets/timezones; do not
-shift the rate date during normalization. Import formats are still undefined.
+Broker imports must preserve the broker calendar date and establish an absolute
+instant for ordering; do not shift the rate date during normalization. The
+[Freedom24 trade import](../imports/trade-import.md#time-zone) reads the time shift from the file itself.
 The synthetic regression tests specify their own UTC timestamps.
 
 ## Event ordering and FIFO
@@ -196,8 +196,7 @@ sales and a separate annual summary. These choices do not legally validate the
 current draft calculation, fee deductions or FIFO scope. One-portfolio snapshots
 stay unchanged; external inputs and prior-loss claims belong in the separate workflow.
 
-- broker import formats, source offset interpretation for absolute ordering, and
-  deterministic same-timestamp import IDs (without shifting broker rate dates);
+- broker imports other than [Freedom24 trades](../imports/trade-import.md);
 - the official report-level rounding rules;
 - treatment of non-trading charges, withholding tax, dividends, and transfers;
 - legal review of the calculation and generated Ukrainian tax-report format.

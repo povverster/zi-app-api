@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using ZiApp.Application.Accounts;
+using ZiApp.Application.BrokerImports;
 using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Ledger;
 using ZiApp.Application.MarketData;
@@ -58,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IPortfolioRepository, PortfolioRepository>();
         services.AddScoped<IPortfolioCashRepository, PortfolioCashRepository>();
         services.AddScoped<ITradingRepository, TradingRepository>();
+        services.AddScoped<IBrokerImportRepository, BrokerImportRepository>();
         services.AddScoped<ISplitRepository, SplitRepository>();
         services.AddScoped<IHoldingsRepository, HoldingsRepository>();
         services.AddScoped<IPerformanceRepository, PerformanceRepository>();

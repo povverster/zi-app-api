@@ -12,7 +12,7 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
     private const string UsSuffix = ".US";
     private const int MaximumCommentLength = 2000;
 
-    private static readonly string[] TradeColumns = ["Number", "Date", "Settlement", "Ticker", "Direction",
+    internal static readonly string[] TradeColumns = ["Number", "Date", "Settlement", "Ticker", "Direction",
         "Quantity", "Price", "Amount", "Currency", "Profit", "Fee", "Commission currency"];
     private static readonly string[] CashColumns = ["Operation №", "Date", "Direction", "Comment", "Amount", "Currency"];
 
@@ -44,7 +44,7 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
     }
 
     // Columns are found by title, so a reordered or extended export still works.
-    private static Dictionary<string, string>? Columns(IReadOnlyDictionary<string, string> header, string[] required)
+    internal static Dictionary<string, string>? Columns(IReadOnlyDictionary<string, string> header, string[] required)
     {
         var columns = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (letter, title) in header) { columns.TryAdd(title.Trim(), letter); }
@@ -60,10 +60,9 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
             string ticker = raw?.Trim().ToUpperInvariant() ?? "";
             // A currency exchange such as EUR/USD is not an asset.
             if (ticker.Length == 0 || ticker.Contains('/', StringComparison.Ordinal)) { continue; }
-            if (!ticker.EndsWith(UsSuffix, StringComparison.Ordinal)
-                || Instrument.NormalizeSymbol(ticker[..^UsSuffix.Length]) is not { } symbol)
+            if (Symbol(ticker) is not { } symbol)
             {
-                unsupported.Add(ticker.Length > 40 ? ticker[..40] : ticker);
+                unsupported.Add(Shorten(ticker));
                 continue;
             }
 
@@ -73,6 +72,12 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
 
         return new(names.Select(item => new BrokerAsset(item.Key, item.Value)).ToList(), unsupported.ToList());
     }
+
+    /// <summary>Returns DEMO for DEMO.US, or null for a ticker from another market.</summary>
+    internal static string? Symbol(string ticker) => ticker.EndsWith(UsSuffix, StringComparison.Ordinal)
+        ? Instrument.NormalizeSymbol(ticker[..^UsSuffix.Length]) : null;
+
+    internal static string Shorten(string ticker) => ticker.Length > 40 ? ticker[..40] : ticker;
 
     // Dividends carry the asset name: "... (Example Fund ETF (DEMO.US)), record date ...".
     // Taxes and trading fees carry only the ticker: "( DEMO.US )" or "(Trade 123 buy DEMO.US )".

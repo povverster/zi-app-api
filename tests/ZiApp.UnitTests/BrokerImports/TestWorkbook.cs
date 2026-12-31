@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
@@ -15,6 +16,18 @@ public static class TestWorkbook
 
     public static byte[] Trades(params string[] tickers) => Create([TradeHeader, .. tickers.Select((ticker, index) =>
         new[] { $"{9000 + index}", "45000.5", "45001", ticker, " Buy ", "2", "10.5", "21", "USD", "0", "1.02", "USD" })]);
+
+    /// <summary>One row as the broker writes it. <paramref name="time"/> is the file's own time, without a zone.</summary>
+    public static string[] Trade(string number, DateTime time, string ticker, string side, decimal quantity, decimal price,
+        decimal fee = 1m, DateTime? settlement = null) =>
+        [number, Serial(time), settlement is null ? "" : Serial(settlement.Value), ticker, $" {side} ", Text(quantity), Text(price),
+            Text(quantity * price), "USD", "0", Text(fee), "USD"];
+
+    public static byte[] TradeRows(params string[][] rows) => Create([TradeHeader, .. rows]);
+
+    private static string Serial(DateTime time) => time.ToOADate().ToString("R", CultureInfo.InvariantCulture);
+
+    private static string Text(decimal value) => value.ToString(CultureInfo.InvariantCulture);
 
     public static byte[] CashFlow(params string[] comments) => Create([CashHeader, .. comments.Select((comment, index) =>
         new[] { $"{8000 + index}", "45000.5", "Dividends", comment, "1.5", "USD" })]);

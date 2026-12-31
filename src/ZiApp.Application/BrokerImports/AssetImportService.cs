@@ -6,20 +6,35 @@ namespace ZiApp.Application.BrokerImports;
 
 public sealed record BrokerFile(string Name, Stream Content);
 
-public sealed record AssetImportPreview(IReadOnlyList<BrokerAsset> Missing,
-    IReadOnlyList<InstrumentDetails> Existing, IReadOnlyList<string> UnsupportedTickers);
+/// <param name="Name">The name in the catalog.</param>
+/// <param name="FileName">The newest name in the files.</param>
+public sealed record AssetRename(Guid Id, string Symbol, string Name, string FileName);
 
-public sealed record AssetImportInput(IReadOnlyList<InstrumentInput> Instruments);
+/// <param name="IsUsed">Someone's trades or dividends use the asset, so it cannot be deleted.</param>
+/// <param name="Splits">Recorded splits that would be deleted with it.</param>
+public sealed record OtherAsset(Guid Id, string Symbol, string Name, bool IsUsed, int Splits);
 
-public sealed record AssetImportResult(IReadOnlyList<InstrumentDetails> Added);
+/// <param name="Renamed">Existing assets whose name differs from the files.</param>
+/// <param name="NotInFiles">Every other asset of the catalog. A replacement deletes them, unless one is in use.</param>
+public sealed record AssetImportPreview(IReadOnlyList<BrokerAsset> Missing, IReadOnlyList<InstrumentDetails> Existing,
+    IReadOnlyList<string> UnsupportedTickers, IReadOnlyList<AssetRename> Renamed, IReadOnlyList<OtherAsset> NotInFiles);
 
-public enum AssetImportError { AccountUnavailable, InvalidInput, UnsupportedFile, Duplicate }
+public sealed record AssetNameInput(Guid Id, string Name);
 
-/// <param name="Subject">The file name or symbol the error is about, when there is one.</param>
+/// <param name="Delete">Exactly the assets the administrator confirmed.</param>
+public sealed record AssetImportInput(IReadOnlyList<InstrumentInput> Instruments,
+    IReadOnlyList<AssetNameInput>? Names = null, IReadOnlyList<Guid>? Delete = null);
+
+public sealed record AssetImportResult(IReadOnlyList<InstrumentDetails> Added, int Renamed, int Deleted);
+
+public enum AssetImportError { AccountUnavailable, InvalidInput, UnsupportedFile, Duplicate, InUse, Changed }
+
+/// <param name="Subject">The file name or symbols the error is about, when there are any.</param>
 public sealed record AssetImportOutcome<T>(T? Value, AssetImportError? Error = null, string? Subject = null) where T : class;
 
 // Called only through the SuperAdmin-authorized catalog endpoints.
-public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingRepository repository)
+public sealed class AssetImportService(
+    ICurrentAccount currentAccount, ITradingRepository repository, IBrokerImportRepository imports)
 {
     public const int MaximumFiles = 10;
     public const int MaximumAssets = 500;
@@ -56,11 +71,15 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
         // The broker does not name the exchange, so a symbol on any exchange counts as already present.
         var existing = await repository.FindInstrumentsBySymbolAsync(assets.Keys.ToArray(), cancellationToken);
         var known = existing.Select(item => item.Symbol).ToHashSet(StringComparer.Ordinal);
+        var renamed = existing.Select(item => new AssetRename(item.Id, item.Symbol, item.Name,
+                Instrument.NormalizeName(assets[item.Symbol]) ?? item.Name))
+            .Where(item => item.FileName != item.Name).ToList();
         return new(new(assets.Where(item => !known.Contains(item.Key)).Select(item => new BrokerAsset(item.Key, item.Value)).ToList(),
-            existing.Select(InstrumentDetails.From).ToList(), unsupported.ToList()));
+            existing.Select(InstrumentDetails.From).ToList(), unsupported.ToList(), renamed,
+            await imports.ListOtherAssetsAsync(assets.Keys.ToArray(), cancellationToken)));
     }
 
-    /// <summary>Adds every asset the administrator completed, or none of them.</summary>
+    /// <summary>Adds, renames and deletes everything the administrator confirmed, or changes nothing.</summary>
     public async Task<AssetImportOutcome<AssetImportResult>> AddAsync(AssetImportInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -69,7 +88,12 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
             return new(null, AssetImportError.AccountUnavailable);
         }
 
-        if (input.Instruments is null || input.Instruments.Count is 0 or > MaximumAssets)
+        var renames = input.Names ?? [];
+        var deleted = input.Delete ?? [];
+        if (input.Instruments is null || input.Instruments.Count > MaximumAssets
+            || input.Instruments.Count + renames.Count + deleted.Count == 0
+            || renames.Any(item => item is null || Instrument.NormalizeName(item.Name) is null)
+            || renames.Select(item => item.Id).Concat(deleted).Distinct().Count() != renames.Count + deleted.Count)
         {
             return new(null, AssetImportError.InvalidInput);
         }
@@ -92,8 +116,7 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
             instruments.Add(instrument);
         }
 
-        return await repository.AddInstrumentsAsync(instruments, cancellationToken) is { } conflict
-            ? new(null, AssetImportError.Duplicate, conflict.Symbol)
-            : new(new AssetImportResult(instruments.Select(InstrumentDetails.From).ToList()));
+        return await imports.ImportAssetsAsync(
+            new(instruments, renames.ToDictionary(item => item.Id, item => item.Name), deleted), cancellationToken);
     }
 }

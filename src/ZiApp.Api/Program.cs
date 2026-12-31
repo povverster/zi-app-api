@@ -44,6 +44,7 @@ builder.Services.AddScoped<ICurrentAccount, CurrentAccount>();
 builder.Services.AddScoped<IPortfolioService, PortfolioService>();
 builder.Services.AddScoped<InstrumentService>();
 builder.Services.AddScoped<AssetImportService>();
+builder.Services.AddScoped<TradeImportService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<ExchangeRateService>();
 builder.Services.AddScoped<TradeRateService>();
