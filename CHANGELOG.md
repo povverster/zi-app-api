@@ -11,7 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
-- The API runs on .NET 10 again, with ASP.NET Core and EF Core 10.0.16, Npgsql EF 10.0.4 and Swashbuckle 10.3.1. .NET 11 does not start on processors below x86-64-v2, such as the virtual processor of the VM. .NET 10 has long-term support until November 2028. The schema and the API contract are unchanged. The .NET 11 SDK still builds the app.
+- The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
 - Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash, tax and annual-summary endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
 
 ### Security

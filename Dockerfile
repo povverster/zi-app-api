@@ -20,8 +20,8 @@ RUN dotnet publish src/ZiApp.Api/ZiApp.Api.csproj \
     --output /app/publish \
     /p:UseAppHost=false
 
-# .NET 11 needs an x86-64-v2 processor. The VM's virtual processor does not offer it.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
+# .NET 11 needs an x86-64-v2 processor on the server.
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS final
 WORKDIR /app
 
 # The NBU future-date guard needs the Europe/Kyiv calendar, not the container's UTC date.

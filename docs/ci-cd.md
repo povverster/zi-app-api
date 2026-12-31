@@ -4,7 +4,7 @@
 
 ## Before requesting review
 
-Use the .NET 11 SDK selected by `global.json` and the ASP.NET Core 10 runtime. The SDK builds the app for .NET 10. CI installs both. For dependency updates, review the [maintenance checklist](https://github.com/povverster/zi-app-deploy/blob/main/docs/05-dependency-updates.md) and keep the EF tool and packages aligned. Start Docker Desktop in Linux container mode for the integration tests. From the API repository's root, run each command in PowerShell. Stop if a command fails.
+Use the .NET 11 SDK selected by `global.json`. CI reads the same file. For dependency updates, review the [maintenance checklist](https://github.com/povverster/zi-app-deploy/blob/main/docs/05-dependency-updates.md) and keep the EF tool and packages aligned. Start Docker Desktop in Linux container mode for the integration tests. From the API repository's root, run each command in PowerShell. Stop if a command fails.
 
 ```powershell
 dotnet tool restore
