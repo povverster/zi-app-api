@@ -32,26 +32,28 @@ public sealed class TaxReportExportTests
         var header = parser.ReadFields()!;
         var row = parser.ReadFields()!;
         var totals = parser.ReadFields()!;
-        Assert.Equal(35, header.Length);
+        Assert.Equal(34, header.Length);
         Assert.Equal(header.Length, row.Length);
         Assert.Equal(header.Length, totals.Length);
         Assert.Equal("'" + text, row[3]);
         Assert.Equal("'" + text, row[12]);
-        Assert.Equal("'" + text, row[13]);
-        Assert.Equal(document.Matches[0].Values.PurchaseCostUsd, row[21]);
+        Assert.Equal(document.Matches[0].Values.PurchaseCostUsd, row[20]);
         Assert.Equal("Draft", row[5]);
         Assert.Equal("false", row[6]);
         Assert.Equal("Total", totals[0]);
-        Assert.Equal(document.Totals.ProfitUah, totals[34]);
+        Assert.Equal(document.Totals.ProfitUah, totals[33]);
         Assert.True(parser.EndOfData);
     }
 
-    [Fact]
-    public void SnapshotRoundTripChecksDigestsAndCannotBeOverwritten()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("NYSE")] // Saved while assets still had an exchange code.
+    public void SnapshotRoundTripChecksDigestsAndCannotBeOverwritten(string? exchangeCode)
     {
-        var document = Document("Portfolio");
+        var document = Document("Portfolio", exchangeCode);
         var run = new TaxCalculationRun(document.Id, document.PortfolioId, document.TaxYear, document.CalculationVersion, document.CreatedAtUtc);
         string json = ReportSnapshot.Serialize(document);
+        Assert.Contains(exchangeCode is null ? "\"symbol\":\"Portfolio\",\"name\"" : "\"symbol\":\"Portfolio\",\"exchangeCode\":\"NYSE\",\"name\"", json);
         run.SealDraftSnapshot(document.SchemaVersion, document.InputSha256, ReportSnapshot.Hash(json), json);
         Assert.Equal(json, ReportSnapshot.Serialize(ReportSnapshot.Read(run).Value));
         Assert.Throws<InvalidOperationException>(() => run.SealDraftSnapshot(document.SchemaVersion, document.InputSha256, ReportSnapshot.Hash(json), json));
@@ -67,13 +69,13 @@ public sealed class TaxReportExportTests
         Assert.Equal(ReportError.LegacySnapshotUnavailable, ReportSnapshot.Read(legacy).Error);
     }
 
-    private static TaxReportDocument Document(string text)
+    private static TaxReportDocument Document(string text, string? exchangeCode = null)
     {
         Guid portfolio = Guid.CreateVersion7(), instrument = Guid.CreateVersion7();
         Guid buy = Guid.CreateVersion7(), sale = Guid.CreateVersion7(), buyRate = Guid.CreateVersion7(), saleRate = Guid.CreateVersion7();
         DateTimeOffset time = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var inputs = new ReportInputs(new(portfolio, text, "USD"),
-            [new InstrumentDetails(instrument, text, text, "Stock", InstrumentType.Stock, "USD", null)],
+            [new ReportInstrument(instrument, text, exchangeCode, "Stock", InstrumentType.Stock, "USD", null)],
             [Trade(buy, "Buy", buyRate), Trade(sale, "Sell", saleRate)], [], []);
         ReportTrade Trade(Guid id, string side, Guid rate) => new(id, instrument, id, side, time, "2025-01-01T12:00:00Z",
             new(2025, 1, 1), "1", "100", "0", null, rate, new(2025, 1, 1), "policy", Guid.Empty, time);

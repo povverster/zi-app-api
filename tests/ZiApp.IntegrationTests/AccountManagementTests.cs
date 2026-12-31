@@ -275,7 +275,7 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
         TestAccount kept = await CreateAccountAsync();
         Guid instrumentId = Guid.CreateVersion7();
         ExchangeRate rate = new(Guid.CreateVersion7(), "USD", new(2024, 1, 2), 40m, $"test-{instrumentId:N}", DateTimeOffset.UtcNow);
-        await SaveAsync(rate, new Instrument(instrumentId, instrumentId.ToString("N")[..20], "TEST", "Shared stock", InstrumentType.Stock, "USD"));
+        await SaveAsync(rate, new Instrument(instrumentId, instrumentId.ToString("N")[..20], "Shared stock", InstrumentType.Stock, "USD"));
         await SeedRecordsAsync(kept.Id, instrumentId, rate);
         Dictionary<string, long> before = await RowCountsAsync();
 

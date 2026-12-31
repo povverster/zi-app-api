@@ -20,8 +20,8 @@ public interface IBrokerImportRepository
     Task<TradeImportSave> ImportTradesAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
         Func<TradeImportLedger, TradeImportChanges?> decide, CancellationToken cancellationToken);
 
-    /// <summary>Returns every asset with another symbol and what a deletion would affect.</summary>
-    Task<IReadOnlyList<OtherAsset>> ListOtherAssetsAsync(IReadOnlyCollection<string> symbols, CancellationToken cancellationToken);
+    /// <summary>Returns every asset except those symbols, and what a deletion would affect.</summary>
+    Task<IReadOnlyList<AssetUsage>> ListAssetUsageAsync(IReadOnlyCollection<string> exceptSymbols, CancellationToken cancellationToken);
 
     // Saves everything or nothing. An asset that any trade or dividend uses is never deleted.
     Task<AssetImportOutcome<AssetImportResult>> ImportAssetsAsync(AssetImportChanges changes, CancellationToken cancellationToken);

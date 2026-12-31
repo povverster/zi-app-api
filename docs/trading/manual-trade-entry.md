@@ -11,10 +11,8 @@ Reports and frontend screens remain pending.
 All endpoints require a signed-in, active account; mutations require
 `X-CSRF-TOKEN`. Follow the [authentication flow](../security/authentication.md).
 The shared instrument catalog is readable by all active users, but only a
-super administrator can add records. Catalog editing/deletion is not exposed.
-Symbols and exchange codes are trimmed and uppercased. The symbol/exchange pair
-and a supplied ISIN are unique. Names are trimmed; currency is always USD.
-ISIN validation checks 12 ASCII alphanumeric characters, not the official checksum.
+super administrator can add, correct or delete records. Currency is always USD.
+The [instrument rules](#instrument-rules-and-corrections) list what each field accepts.
 
 Trades and correction history are scoped to the signed-in portfolio owner. Super
 administrators get `403`. Valid requests for foreign/missing portfolios
@@ -30,6 +28,8 @@ creation returns `403`. Responses have `Cache-Control: no-store`.
 | POST | `/api/instruments` | Admin-only `201`, instrument and Location |
 | PUT | `/api/instruments/{id}` | Admin-only `200`, the [corrected instrument](#instrument-rules-and-corrections) |
 | POST | `/api/instruments/import` | Admin-only `200`, adds, renames and deletes several instruments. See [asset import](../imports/asset-import.md) |
+| GET | `/api/instruments/usage` | Admin-only `200`, the whole catalog and which instruments are in use |
+| POST | `/api/instruments/delete` | Admin-only `200`, [deletes unused instruments](../imports/asset-import.md#deleting-assets) |
 | GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades |
 | GET | `/api/portfolios/{portfolioId}/trades/{id}` | `200`, including a superseded original |
 | POST | `/api/portfolios/{portfolioId}/trades` | `201`, trade and Location |
@@ -42,9 +42,9 @@ The page must be positive and its offset must fit a signed 32-bit integer.
 Responses contain `items`, `page`, `pageSize`, and `totalCount`.
 Counts and page items are separate reads, not a snapshot across concurrent edits.
 
-Catalog `search` is an optional literal, case-insensitive substring of symbol,
-exchange code, or name (maximum 100 characters); `%` and `_` are not wildcards.
-Catalog order is symbol, exchange, then ID. Trade order is execution instant,
+Catalog `search` is an optional literal, case-insensitive substring of symbol
+or name (maximum 100 characters); `%` and `_` are not wildcards.
+Catalog order is symbol. Trade order is execution instant,
 FIFO ordering ID, then record ID; audit order is creation instant then ID.
 Trade lists exclude superseded records unless `includeSuperseded=true`.
 
@@ -53,7 +53,6 @@ Create an instrument:
 ```json
 {
   "symbol": "DEMO",
-  "exchangeCode": "NASDAQ",
   "name": "iShares 20+ Year Treasury Bond ETF",
   "type": "Etf",
   "isin": null
@@ -69,25 +68,23 @@ The same rules apply when an instrument is created, imported or corrected:
 | Field | Rule |
 | --- | --- |
 | `symbol` | Up to 32 Latin letters and digits. Single dots or hyphens can separate them, as in `ABC.B`. Saved in capitals |
-| `exchangeCode` | 2–32 Latin letters and digits. Saved in capitals |
 | `name` | Up to 300 characters: ASCII, accented Latin letters, `®`, `™`, `–` and `’`, with at least one plain letter. Repeated spaces become one |
 | `isin` | Optional. Two letters, nine letters or digits, and a correct check digit |
 
 Cyrillic letters that look like Latin ones are refused with `400 InvalidInput`.
 
-A symbol identifies one asset, even on another exchange, because broker files do not name the exchange.
+A symbol identifies one asset, whichever exchange it trades on. ZiApp does not store the exchange.
 An ISIN is also unique. A repeated one returns `409 Duplicate`. Catalog changes wait for each other,
 so simultaneous requests cannot save the same symbol twice.
 
-To correct an instrument, send all five fields to `PUT /api/instruments/{id}`. The ID and currency stay the same:
+To correct an instrument, send all four fields to `PUT /api/instruments/{id}`. The ID and currency stay the same:
 
 - Trades and splits stay linked to the instrument and show its new details.
 - Saved tax reports keep the details they were created with and stay `Current`.
-- Daily prices are matched by exchange code. After changing the code, load prices under the new one.
+- Daily prices stay linked to the instrument.
 
 Instruments saved before these rules still load. Correcting one requires every field to follow the rules.
-If two older instruments share a symbol, either one can be corrected without changing the symbol first.
-Instruments cannot be deleted.
+An instrument that a trade or dividend uses can never be deleted. See [deleting assets](../imports/asset-import.md#deleting-assets).
 
 Create a trade (replace the instrument placeholder with a catalog UUID):
 

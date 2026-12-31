@@ -298,7 +298,7 @@ public sealed class TradeImportTests(ApiFixture fixture) : IClassFixture<ApiFixt
         string symbol = Symbol();
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Instruments.Add(new(Guid.CreateVersion7(), symbol, "TEST", "Invented asset", InstrumentType.Etf, "USD"));
+        db.Instruments.Add(new(Guid.CreateVersion7(), symbol, "Invented asset", InstrumentType.Etf, "USD"));
         await db.SaveChangesAsync();
         return symbol;
     }

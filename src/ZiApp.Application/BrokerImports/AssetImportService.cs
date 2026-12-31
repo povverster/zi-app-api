@@ -12,14 +12,16 @@ public sealed record AssetRename(Guid Id, string Symbol, string Name, string Fil
 
 /// <param name="IsUsed">Someone's trades or dividends use the asset, so it cannot be deleted.</param>
 /// <param name="Splits">Recorded splits that would be deleted with it.</param>
-public sealed record OtherAsset(Guid Id, string Symbol, string Name, bool IsUsed, int Splits);
+public sealed record AssetUsage(Guid Id, string Symbol, string Name, bool IsUsed, int Splits);
 
 /// <param name="Renamed">Existing assets whose name differs from the files.</param>
 /// <param name="NotInFiles">Every other asset of the catalog. A replacement deletes them, unless one is in use.</param>
 public sealed record AssetImportPreview(IReadOnlyList<BrokerAsset> Missing, IReadOnlyList<InstrumentDetails> Existing,
-    IReadOnlyList<string> UnsupportedTickers, IReadOnlyList<AssetRename> Renamed, IReadOnlyList<OtherAsset> NotInFiles);
+    IReadOnlyList<string> UnsupportedTickers, IReadOnlyList<AssetRename> Renamed, IReadOnlyList<AssetUsage> NotInFiles);
 
 public sealed record AssetNameInput(Guid Id, string Name);
+
+public sealed record DeleteAssetsInput(IReadOnlyList<Guid> Ids);
 
 /// <param name="Delete">Exactly the assets the administrator confirmed.</param>
 public sealed record AssetImportInput(IReadOnlyList<InstrumentInput> Instruments,
@@ -68,7 +70,6 @@ public sealed class AssetImportService(
             unsupported.UnionWith(export.UnsupportedTickers);
         }
 
-        // The broker does not name the exchange, so a symbol on any exchange counts as already present.
         var existing = await repository.FindInstrumentsBySymbolAsync(assets.Keys.ToArray(), cancellationToken);
         var known = existing.Select(item => item.Symbol).ToHashSet(StringComparer.Ordinal);
         var renamed = existing.Select(item => new AssetRename(item.Id, item.Symbol, item.Name,
@@ -76,8 +77,13 @@ public sealed class AssetImportService(
             .Where(item => item.FileName != item.Name).ToList();
         return new(new(assets.Where(item => !known.Contains(item.Key)).Select(item => new BrokerAsset(item.Key, item.Value)).ToList(),
             existing.Select(InstrumentDetails.From).ToList(), unsupported.ToList(), renamed,
-            await imports.ListOtherAssetsAsync(assets.Keys.ToArray(), cancellationToken)));
+            await imports.ListAssetUsageAsync(assets.Keys.ToArray(), cancellationToken)));
     }
+
+    /// <summary>Returns the whole catalog and which assets can be deleted.</summary>
+    public async Task<AssetImportOutcome<IReadOnlyList<AssetUsage>>> ListUsageAsync(CancellationToken cancellationToken) =>
+        await currentAccount.GetActiveAccountIdAsync(cancellationToken) is null ? new(null, AssetImportError.AccountUnavailable)
+            : new(await imports.ListAssetUsageAsync([], cancellationToken));
 
     /// <summary>Adds, renames and deletes everything the administrator confirmed, or changes nothing.</summary>
     public async Task<AssetImportOutcome<AssetImportResult>> AddAsync(AssetImportInput input, CancellationToken cancellationToken)

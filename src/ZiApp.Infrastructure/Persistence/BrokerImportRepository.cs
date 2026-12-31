@@ -26,7 +26,7 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
         var trades = await db.InvestmentTransactions.Where(item => item.PortfolioId == portfolioId).ToListAsync(cancellationToken);
         var used = trades.Select(item => item.InstrumentId).Distinct().ToArray();
         var instruments = await db.Instruments.AsNoTracking().Where(item => symbols.Contains(item.Symbol) || used.Contains(item.Id))
-            .OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ToListAsync(cancellationToken);
+            .OrderBy(item => item.Symbol).ToListAsync(cancellationToken);
         var ids = instruments.Select(item => item.Id).ToArray();
         var splits = await db.StockSplits.AsNoTracking().Where(item => ids.Contains(item.InstrumentId) && !item.IsSuperseded)
             .ToListAsync(cancellationToken);
@@ -66,11 +66,11 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
         }
     }
 
-    public async Task<IReadOnlyList<OtherAsset>> ListOtherAssetsAsync(
-        IReadOnlyCollection<string> symbols, CancellationToken cancellationToken) =>
-        await db.Instruments.AsNoTracking().Where(item => !symbols.Contains(item.Symbol))
-            .OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ThenBy(item => item.Id)
-            .Select(item => new OtherAsset(item.Id, item.Symbol, item.Name,
+    public async Task<IReadOnlyList<AssetUsage>> ListAssetUsageAsync(
+        IReadOnlyCollection<string> exceptSymbols, CancellationToken cancellationToken) =>
+        await db.Instruments.AsNoTracking().Where(item => !exceptSymbols.Contains(item.Symbol))
+            .OrderBy(item => item.Symbol)
+            .Select(item => new AssetUsage(item.Id, item.Symbol, item.Name,
                 db.InvestmentTransactions.Any(trade => trade.InstrumentId == item.Id)
                     || db.Set<PortfolioCashMovement>().Any(movement => movement.InstrumentId == item.Id),
                 db.StockSplits.Count(split => split.InstrumentId == item.Id && !split.IsSuperseded)))
@@ -109,7 +109,7 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
 
         var renamed = await db.Instruments.Where(item => changes.Names.Keys.Contains(item.Id)).ToListAsync(cancellationToken);
         if (renamed.Count != changes.Names.Count) { return new(null, AssetImportError.Changed); }
-        foreach (var item in renamed) { item.Update(item.Symbol, item.ExchangeCode, changes.Names[item.Id], item.Type, item.Isin); }
+        foreach (var item in renamed) { item.Update(item.Symbol, changes.Names[item.Id], item.Type, item.Isin); }
 
         if (await TradingRepository.FindTakenAsync(db, changes.Added, cancellationToken) is { } conflict)
         {

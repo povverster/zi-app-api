@@ -14,13 +14,13 @@ public sealed record TradingResult<T>(T? Value, TradingError? Error = null) wher
 
 public sealed record TradingPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
 
-public sealed record InstrumentInput(string Symbol, string ExchangeCode, string Name, InstrumentType Type, string? Isin = null);
+public sealed record InstrumentInput(string Symbol, string Name, InstrumentType Type, string? Isin = null);
 
-public sealed record InstrumentDetails(Guid Id, string Symbol, string ExchangeCode, string Name,
+public sealed record InstrumentDetails(Guid Id, string Symbol, string Name,
     InstrumentType Type, string CurrencyCode, string? Isin)
 {
     public static InstrumentDetails From(Instrument value) =>
-        new(value.Id, value.Symbol, value.ExchangeCode, value.Name, value.Type, value.CurrencyCode, value.Isin);
+        new(value.Id, value.Symbol, value.Name, value.Type, value.CurrencyCode, value.Isin);
 }
 
 // Decimal strings are intentional: browser clients must not lose precision through JavaScript numbers.

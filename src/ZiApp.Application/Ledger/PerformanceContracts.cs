@@ -14,10 +14,10 @@ public interface IPerformanceRepository
 public sealed record PerformanceSeries(Guid PortfolioId, DateOnly From, DateOnly To, int? CashRevision,
     string Method, string Source, CloseSeries Benchmark, IReadOnlyList<PerformancePoint> Sessions);
 
-public sealed record PerformanceMark(Guid Id, int Revision, string Level, string Venue, string SourceSymbol)
+public sealed record PerformanceMark(Guid Id, int Revision, string Level, string SourceSymbol)
 {
     public static PerformanceMark? From(DailyClose? close) => close is null ? null :
-        new(close.Id, close.Revision, LedgerDecimal.Format(close.Level), close.Venue, close.SourceSymbol);
+        new(close.Id, close.Revision, LedgerDecimal.Format(close.Level), close.SourceSymbol);
 }
 
 public sealed record ValuedPosition(Guid InstrumentId, string Quantity, PerformanceMark? Close, string? ValueUsd);

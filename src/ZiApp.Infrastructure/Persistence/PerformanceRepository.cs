@@ -33,8 +33,8 @@ public sealed class PerformanceRepository(ApplicationDbContext db) : IPerformanc
         var quotes = await db.Set<DailyClose>().AsNoTracking()
             .Where(q => q.Source == PerformanceService.Source && q.SessionDate >= from && q.SessionDate <= to &&
                 ((q.Series == CloseSeries.RawSecurity && ids.Contains(q.InstrumentId!.Value)) ||
-                 (q.Series == CloseSeries.Sp500GrossTotalReturn && q.Venue == "US")))
-            .GroupBy(q => new { q.SessionDate, q.InstrumentId, q.Venue })
+                 q.Series == CloseSeries.Sp500GrossTotalReturn))
+            .GroupBy(q => new { q.SessionDate, q.InstrumentId })
             .Select(group => group.OrderByDescending(q => q.Revision).First())
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

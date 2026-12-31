@@ -6,6 +6,6 @@ public interface IDailyCloseStore
 {
     Task<DailyClose> RecordAsync(DailyClose observation, CancellationToken cancellationToken = default);
 
-    Task<DailyClose?> FindLatestAsync(CloseSeries series, Guid? instrumentId, string venue,
+    Task<DailyClose?> FindLatestAsync(CloseSeries series, Guid? instrumentId,
         string source, DateOnly sessionDate, CancellationToken cancellationToken = default);
 }

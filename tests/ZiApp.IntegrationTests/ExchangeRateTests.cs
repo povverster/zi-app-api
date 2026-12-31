@@ -384,7 +384,7 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.AddRange(new Portfolio(portfolio, actor.Id, portfolio.ToString(), "USD", DateTimeOffset.UtcNow),
-            new Instrument(instrument, instrument.ToString("N")[..20], "TEST", "Test USD", InstrumentType.Stock, "USD"),
+            new Instrument(instrument, instrument.ToString("N")[..20], "Test USD", InstrumentType.Stock, "USD"),
             new InvestmentTransaction(trade, portfolio, instrument, rateId, TradeSide.Buy, instant, 1.25m, 100m, 1m, executedAtOriginal: original));
         if (rateId is not null) { db.ExchangeRates.Add(new ExchangeRate(rateId.Value, "USD", day, 39.25m, "LegacyTest", DateTimeOffset.UtcNow)); }
         await db.SaveChangesAsync();

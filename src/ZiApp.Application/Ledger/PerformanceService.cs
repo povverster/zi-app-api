@@ -37,9 +37,8 @@ public sealed class PerformanceService(ICurrentAccount account, IPerformanceRepo
     private static List<PerformancePoint> Calculate(PerformanceInputs data, IReadOnlyList<EquitySession> sessions,
         CancellationToken cancellationToken)
     {
-        var quotes = data.Quotes.ToDictionary(q => (q.ClosedAtUtc, q.InstrumentId, q.Venue));
+        var quotes = data.Quotes.ToDictionary(q => (q.ClosedAtUtc, q.InstrumentId));
         var ledger = data.Ledger;
-        var venues = ledger.Trades.DistinctBy(t => t.InstrumentId).ToDictionary(t => t.InstrumentId, t => t.Instrument.ExchangeCode);
         var cash = new PerformanceCash(data.Cash, ledger.Trades);
         var returns = new PerformanceReturns();
         var points = new List<PerformancePoint>(sessions.Count);
@@ -57,7 +56,7 @@ public sealed class PerformanceService(ICurrentAccount account, IPerformanceRepo
             foreach (var (id, quantity) in holdings)
             {
                 if (quantity == 0m) { continue; }
-                var mark = quotes.GetValueOrDefault((cutoff, id, venues[id]));
+                var mark = quotes.GetValueOrDefault((cutoff, id));
                 decimal? positionValue = quantity * mark?.Level;
                 if (positionValue == 0m && mark?.Level > 0m) { throw new OverflowException(); }
                 securities += positionValue;
@@ -67,7 +66,7 @@ public sealed class PerformanceService(ICurrentAccount account, IPerformanceRepo
 
             var balance = cash.Advance(cutoff, gaps);
             decimal? value = balance.Cash >= 0m ? balance.Cash + securities : null;
-            var index = quotes.GetValueOrDefault((cutoff, null, "US"));
+            var index = quotes.GetValueOrDefault((cutoff, null));
             if (index is null) { gaps.Add("MissingBenchmarkClose"); }
 
             var linked = returns.Advance(session.Date, value, balance.Deposits, balance.Withdrawals, index?.Level, gaps);

@@ -21,7 +21,6 @@ public sealed partial class Instrument
     public Instrument(
         Guid id,
         string symbol,
-        string exchangeCode,
         string name,
         InstrumentType type,
         string currencyCode,
@@ -29,14 +28,12 @@ public sealed partial class Instrument
     {
         Id = DomainGuard.RequiredId(id, nameof(id));
         CurrencyCode = NormalizeCurrencyCode(currencyCode);
-        Update(symbol, exchangeCode, name, type, isin);
+        Update(symbol, name, type, isin);
     }
 
     public Guid Id { get; private set; }
 
     public string Symbol { get; private set; } = null!;
-
-    public string ExchangeCode { get; private set; } = null!;
 
     public string Name { get; private set; } = null!;
 
@@ -47,18 +44,15 @@ public sealed partial class Instrument
     public string? Isin { get; private set; }
 
     /// <summary>Corrects the catalog details. The ID, the currency and every linked record stay the same.</summary>
-    public void Update(string symbol, string exchangeCode, string name, InstrumentType type, string? isin)
+    public void Update(string symbol, string name, InstrumentType type, string? isin)
     {
         // Check everything first, so a rejected change leaves the asset as it was.
         string newSymbol = NormalizeSymbol(symbol) ?? throw new ArgumentException("Symbol is not valid.", nameof(symbol));
-        string newExchangeCode = NormalizeExchangeCode(exchangeCode)
-            ?? throw new ArgumentException("Exchange code is not valid.", nameof(exchangeCode));
         string newName = NormalizeName(name) ?? throw new ArgumentException("Name is not valid.", nameof(name));
         InstrumentType newType = DomainGuard.DefinedEnum(type, nameof(type));
         if (!IsIsinValid(isin)) { throw new ArgumentException("ISIN is not valid.", nameof(isin)); }
 
         Symbol = newSymbol;
-        ExchangeCode = newExchangeCode;
         Name = newName;
         Type = newType;
         Isin = string.IsNullOrWhiteSpace(isin) ? null : isin.Trim().ToUpperInvariant();
@@ -66,9 +60,6 @@ public sealed partial class Instrument
 
     /// <summary>Returns the stored form, such as BRK.B, or null when the text is not a symbol.</summary>
     public static string? NormalizeSymbol(string? value) => Accept(SymbolPattern(), value?.Trim())?.ToUpperInvariant();
-
-    /// <summary>Returns the stored form, such as NASDAQ, or null when the text is not an exchange code.</summary>
-    public static string? NormalizeExchangeCode(string? value) => Accept(ExchangeCodePattern(), value?.Trim())?.ToUpperInvariant();
 
     /// <summary>
     /// Returns the name with single spaces, or null when it is empty, too long or has characters outside
@@ -114,9 +105,6 @@ public sealed partial class Instrument
 
     [GeneratedRegex(@"\A(?=.{1,32}\z)[A-Za-z0-9]+(?:[.\-][A-Za-z0-9]+)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex SymbolPattern();
-
-    [GeneratedRegex(@"\A[A-Za-z0-9]{2,32}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ExchangeCodePattern();
 
     // Printable ASCII, accented Latin letters, and the ®, –, ’ and ™ signs, with at least one plain letter.
     [GeneratedRegex(@"\A(?=.*[A-Za-z])[ -~\u00AE\u00C0-\u024F\u2013\u2019\u2122]+\z", RegexOptions.CultureInvariant)]

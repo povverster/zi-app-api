@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 using ZiApp.Application.Ledger;
 using ZiApp.Application.Trading;
+using ZiApp.Domain.Instruments;
 using ZiApp.Domain.TaxReports;
 using ZiApp.Domain.Transactions;
 
@@ -20,7 +23,15 @@ public sealed record ReportTrade(Guid Id, Guid InstrumentId, Guid FifoOrderId, s
 public sealed record ReportRate(Guid Id, string CurrencyCode, DateOnly EffectiveDate, string RateToUah,
     string Source, DateTimeOffset RetrievedAtUtc, DateOnly? CalculationDate, string? SourceUrl,
     string? ResponseSha256, string? RawResponseJson);
-public sealed record ReportInputs(ReportPortfolio Portfolio, IReadOnlyList<InstrumentDetails> Instruments,
+/// <param name="ExchangeCode">Only in reports saved while assets still had one. Their checksum covers it, so it must stay in this place.</param>
+public sealed record ReportInstrument(Guid Id, string Symbol,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExchangeCode,
+    string Name, InstrumentType Type, string CurrencyCode, string? Isin)
+{
+    public static ReportInstrument From(Instrument value) =>
+        new(value.Id, value.Symbol, null, value.Name, value.Type, value.CurrencyCode, value.Isin);
+}
+public sealed record ReportInputs(ReportPortfolio Portfolio, IReadOnlyList<ReportInstrument> Instruments,
     IReadOnlyList<ReportTrade> Trades, IReadOnlyList<SplitDetails> Splits, IReadOnlyList<ReportRate> Rates);
 public sealed record ReportMatch(Guid InstrumentId, MatchDetails Values, GainTotals Totals);
 public sealed record TaxReportDocument(Guid Id, Guid PortfolioId, int TaxYear, DateTimeOffset CreatedAtUtc,

@@ -16,7 +16,7 @@ public sealed class DailyClose
 {
     private DailyClose() { }
 
-    public DailyClose(CloseSeries series, Guid? instrumentId, string venue, string currency,
+    public DailyClose(CloseSeries series, Guid? instrumentId, string currency,
         string source, string sourceSymbol, DateOnly sessionDate, DateTimeOffset closedAt,
         int revision, decimal level)
     {
@@ -52,7 +52,6 @@ public sealed class DailyClose
 
         Id = Guid.CreateVersion7();
         InstrumentId = instrumentId;
-        Venue = DomainGuard.RequiredText(venue, 32, nameof(venue)).ToUpperInvariant();
         Source = DomainGuard.RequiredText(source, 100, nameof(source));
         SourceSymbol = DomainGuard.RequiredText(sourceSymbol, 100, nameof(sourceSymbol));
         Currency = currency;
@@ -64,7 +63,6 @@ public sealed class DailyClose
     public Guid Id { get; private set; }
     public CloseSeries Series { get; private set; }
     public Guid? InstrumentId { get; private set; }
-    public string Venue { get; private set; } = null!;
     public string Currency { get; private set; } = null!;
     public string Source { get; private set; } = null!;
     public string SourceSymbol { get; private set; } = null!;

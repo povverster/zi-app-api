@@ -134,10 +134,6 @@ public sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrumen
             .HasColumnName("symbol")
             .HasMaxLength(32)
             .IsRequired();
-        builder.Property(instrument => instrument.ExchangeCode)
-            .HasColumnName("exchange_code")
-            .HasMaxLength(32)
-            .IsRequired();
         builder.Property(instrument => instrument.Name)
             .HasColumnName("name")
             .HasMaxLength(300)
@@ -157,9 +153,9 @@ public sealed class InstrumentConfiguration : IEntityTypeConfiguration<Instrumen
             .HasMaxLength(12)
             .IsFixedLength();
 
-        builder.HasIndex(instrument => new { instrument.Symbol, instrument.ExchangeCode })
+        builder.HasIndex(instrument => instrument.Symbol)
             .IsUnique()
-            .HasDatabaseName("ux_instruments_symbol_exchange_code");
+            .HasDatabaseName("ux_instruments_symbol");
         builder.HasIndex(instrument => instrument.Isin)
             .IsUnique()
             .HasFilter("isin IS NOT NULL")

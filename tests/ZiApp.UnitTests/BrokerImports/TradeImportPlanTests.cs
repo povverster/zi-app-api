@@ -11,8 +11,8 @@ public sealed class TradeImportPlanTests
 {
     private static readonly DateTimeOffset Day = new(2025, 7, 15, 13, 30, 5, TimeSpan.Zero);
     private static readonly Portfolio Portfolio = new(Guid.CreateVersion7(), Guid.CreateVersion7(), "Invented", "USD", Day);
-    private static readonly Instrument Demo = new(Guid.CreateVersion7(), "DEMO", "TEST", "Demo", InstrumentType.Etf, "USD");
-    private static readonly Instrument Other = new(Guid.CreateVersion7(), "OTHER", "TEST", "Other", InstrumentType.Etf, "USD");
+    private static readonly Instrument Demo = new(Guid.CreateVersion7(), "DEMO", "Demo", InstrumentType.Etf, "USD");
+    private static readonly Instrument Other = new(Guid.CreateVersion7(), "OTHER", "Other", InstrumentType.Etf, "USD");
 
     [Fact]
     public void NewTradesKeepTheFileOrderAndTheOriginalTime()

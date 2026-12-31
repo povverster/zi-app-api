@@ -30,10 +30,7 @@ public sealed class TradeImportPlan
         active = ledger.Trades.Where(trade => !trade.IsSuperseded)
             .OrderBy(trade => trade.ExecutedAtUtc).ThenBy(trade => trade.FifoOrderId).ToList();
         var symbols = ledger.Instruments.ToDictionary(item => item.Id, item => item.Symbol);
-        var used = ledger.Trades.Select(trade => trade.InstrumentId).ToHashSet();
-        // Older data can hold one symbol on two exchanges. Then the one this portfolio already uses is meant.
-        var instruments = ledger.Instruments.GroupBy(item => item.Symbol, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.OrderByDescending(item => used.Contains(item.Id)).First().Id, StringComparer.Ordinal);
+        var instruments = ledger.Instruments.ToDictionary(item => item.Symbol, item => item.Id, StringComparer.Ordinal);
         var earlier = ledger.Trades.Where(trade => trade.IsSuperseded).ToLookup(trade => trade.FifoOrderId);
         var open = active.ToHashSet();
 
