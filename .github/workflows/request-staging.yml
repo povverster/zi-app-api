@@ -31,10 +31,12 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           echo "Follow staging at https://github.com/$repo/actions/runs/$id"
           for _ in {1..240}; do
-            result=$(gh api "repos/$repo/actions/runs/$id" --jq '.conclusion // "waiting"')
+            # GitHub can answer 404 until it shows the new run. A failed check does not stop the deployment.
+            sleep 10
+            result=$(gh api "repos/$repo/actions/runs/$id" --jq '.conclusion // "waiting"') || result=waiting
             case "$result" in
               success) exit 0 ;;
-              waiting) sleep 10 ;;
+              waiting) ;;
               *) echo "::error::Staging result: $result"; exit 1 ;;
             esac
           done
