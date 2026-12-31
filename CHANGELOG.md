@@ -222,6 +222,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Fixed
 
+- **Request staging** no longer turns red when GitHub is slow to show the deployment it has just started. It waits 10 seconds before the first check and tries again if a check fails. A failed deployment is still reported.
 - CI now publishes the tested container archive and its build provenance together. It verifies the tagged image in GitHub Container Registry before recording a staging release.
 
 - Fixed intermittent Docker image check failures when a connection resets or returns an empty response while the API starts.
