@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 
+using ZiApp.Domain.Instruments;
+
 namespace ZiApp.Application.BrokerImports;
 
 public sealed record BrokerAsset(string Symbol, string? Name);
@@ -58,14 +60,14 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
             string ticker = raw?.Trim().ToUpperInvariant() ?? "";
             // A currency exchange such as EUR/USD is not an asset.
             if (ticker.Length == 0 || ticker.Contains('/', StringComparison.Ordinal)) { continue; }
-            if (!ticker.EndsWith(UsSuffix, StringComparison.Ordinal) || !SymbolPattern().IsMatch(ticker[..^UsSuffix.Length]))
+            if (!ticker.EndsWith(UsSuffix, StringComparison.Ordinal)
+                || Instrument.NormalizeSymbol(ticker[..^UsSuffix.Length]) is not { } symbol)
             {
                 unsupported.Add(ticker.Length > 40 ? ticker[..40] : ticker);
                 continue;
             }
 
             // Exports list the newest operation first. Keep the most recent name.
-            string symbol = ticker[..^UsSuffix.Length];
             if (names.GetValueOrDefault(symbol) is null) { names[symbol] = name; }
         }
 
@@ -86,9 +88,6 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
 
         return TickerPattern().Match(comment) is { Success: true } plain ? (plain.Groups["ticker"].Value, null) : default;
     }
-
-    [GeneratedRegex(@"\A[A-Z0-9][A-Z0-9.\-]{0,31}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex SymbolPattern();
 
     [GeneratedRegex(@"\((?<name>.+?)\(\s*(?<ticker>[A-Z0-9][A-Z0-9.\-]*\.[A-Z]{2,4})\s*\)\s*\)", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex NamedPattern();

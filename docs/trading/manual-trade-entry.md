@@ -28,6 +28,7 @@ creation returns `403`. Responses have `Cache-Control: no-store`.
 | GET | `/api/instruments` | `200`, paginated searchable catalog |
 | GET | `/api/instruments/{id}` | `200`, instrument |
 | POST | `/api/instruments` | Admin-only `201`, instrument and Location |
+| PUT | `/api/instruments/{id}` | Admin-only `200`, the [corrected instrument](#instrument-rules-and-corrections) |
 | POST | `/api/instruments/import` | Admin-only `200`, several instruments at once. See [asset import](../imports/asset-import.md) |
 | GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades |
 | GET | `/api/portfolios/{portfolioId}/trades/{id}` | `200`, including a superseded original |
@@ -58,8 +59,34 @@ Create an instrument:
 }
 ```
 
-Symbol/exchange limits are 32 characters; name limit is 300. Supported types are
-`Stock` and `Etf`. Catalog metadata is manually maintained, not a market-data feed.
+Supported types are `Stock` and `Etf`. Catalog metadata is manually maintained, not a market-data feed.
+
+### Instrument rules and corrections
+
+The same rules apply when an instrument is created, imported or corrected:
+
+| Field | Rule |
+| --- | --- |
+| `symbol` | Up to 32 Latin letters and digits. Single dots or hyphens can separate them, as in `ABC.B`. Saved in capitals |
+| `exchangeCode` | 2–32 Latin letters and digits. Saved in capitals |
+| `name` | Up to 300 characters: ASCII, accented Latin letters, `®`, `™`, `–` and `’`, with at least one plain letter. Repeated spaces become one |
+| `isin` | Optional. Two letters, nine letters or digits, and a correct check digit |
+
+Cyrillic letters that look like Latin ones are refused with `400 InvalidInput`.
+
+A symbol identifies one asset, even on another exchange, because broker files do not name the exchange.
+An ISIN is also unique. A repeated one returns `409 Duplicate`. Catalog changes wait for each other,
+so simultaneous requests cannot save the same symbol twice.
+
+To correct an instrument, send all five fields to `PUT /api/instruments/{id}`. The ID and currency stay the same:
+
+- Trades and splits stay linked to the instrument and show its new details.
+- Saved tax reports keep the details they were created with and stay `Current`.
+- Daily prices are matched by exchange code. After changing the code, load prices under the new one.
+
+Instruments saved before these rules still load. Correcting one requires every field to follow the rules.
+If two older instruments share a symbol, either one can be corrected without changing the symbol first.
+Instruments cannot be deleted.
 
 Create a trade (replace the instrument placeholder with a catalog UUID):
 

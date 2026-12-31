@@ -14,10 +14,10 @@ public interface ITradingRepository
 {
     Task<TradingPage<InstrumentDetails>> ListInstrumentsAsync(string? search, int page, int pageSize, CancellationToken cancellationToken);
     Task<Instrument?> FindInstrumentAsync(Guid id, CancellationToken cancellationToken);
-    Task<bool> AddInstrumentAsync(Instrument instrument, CancellationToken cancellationToken);
     Task<IReadOnlyList<Instrument>> FindInstrumentsBySymbolAsync(IReadOnlyCollection<string> symbols, CancellationToken cancellationToken);
-    // Saves all of them, or none when a symbol/exchange pair or ISIN is already taken.
-    Task<bool> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken);
+    // Saves all of them, or none and returns the first one whose symbol or ISIN is already taken.
+    Task<Instrument?> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken);
+    Task<TradingResult<InstrumentDetails>> UpdateInstrumentAsync(Guid id, Action<Instrument> change, CancellationToken cancellationToken);
     Task<TradingPage<TradeDetails>?> ListTradesAsync(Guid ownerId, Guid portfolioId, int page, int pageSize,
         bool includeSuperseded, CancellationToken cancellationToken);
     Task<TradeDetails?> FindTradeAsync(Guid ownerId, Guid portfolioId, Guid tradeId, CancellationToken cancellationToken);

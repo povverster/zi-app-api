@@ -60,7 +60,7 @@ public sealed class InstrumentImportsController(AssetImportService service) : Co
         {
             AssetImportError.UnsupportedFile => (400, "This file is not a Freedom24 Trades or cash flow export in English."),
             AssetImportError.InvalidInput => (400, "Invalid input. Check the files, names, exchange codes and ISINs."),
-            AssetImportError.Duplicate => (409, "An asset with the same symbol and exchange, or the same ISIN, already exists. Nothing was added."),
+            AssetImportError.Duplicate => (409, "An asset with the same symbol or ISIN already exists. Nothing was added."),
             _ => throw new InvalidOperationException("The asset import returned no result."),
         };
         return Problem(statusCode: status, title: title,

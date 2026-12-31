@@ -54,7 +54,7 @@ Then send the completed assets, up to 500 at once:
 }
 ```
 
-The rules are the same as for [one catalog instrument](../trading/manual-trade-entry.md#endpoints).
+The rules are the same as for [one catalog instrument](../trading/manual-trade-entry.md#instrument-rules-and-corrections).
 All assets are added, or none.
 
 ## Errors
@@ -63,7 +63,7 @@ All assets are added, or none.
 | --- | --- | --- |
 | 400 `UnsupportedFile` | Not a supported export. No file was used | File name |
 | 400 `InvalidInput` | No files, too many files, or an incomplete asset | Symbol, when known |
-| 409 `Duplicate` | The symbol and exchange, or the ISIN, is repeated or already taken | Symbol, when repeated in the request |
+| 409 `Duplicate` | The symbol or ISIN is repeated or already taken | Symbol |
 
 A request over the size limit returns 400 from the API, or 413 when nginx stops it first.
 The connection closes early, so a browser may report a network error instead. Missing sessions return 401 and regular users 403.
