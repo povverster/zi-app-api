@@ -13,8 +13,9 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 - A super administrator can create either a regular user or another super
   administrator.
 - Email addresses are unique, across both roles.
-- New accounts are active immediately; email confirmation and password reset are
-  not part of this stage.
+- New accounts are active immediately. No email is sent, so there is no email
+  confirmation or "forgot password" link. A super administrator can
+  [set a new password](#manage-other-accounts).
 - Five failed login attempts lock an account for 15 minutes.
 - Passwords require at least 12 characters, uppercase and lowercase letters, a
   digit, and a non-alphanumeric character.
@@ -26,10 +27,72 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 | Own portfolios, trades, exchange rates, holdings, performance, cash, tax and annual reports | Yes | No, `403` |
 | Read the stock/ETF catalog and splits | Yes | Yes |
 | Add stocks and ETFs, record and correct splits | No, `403` | Yes |
-| Create accounts | No, `403` | Yes |
+| Change own name, email and password | Yes | Yes |
+| Create, list and manage other accounts | No, `403` | Yes, without their portfolios |
 
 An administrator who also invests needs two accounts, each with its own email
 address.
+
+## Change your own account
+
+Both roles use the same endpoints. `GET /api/auth/me` reads the account.
+
+| Request | Body | Needs the current password |
+| --- | --- | --- |
+| `PUT /api/account` | `displayName`, `email`, `currentPassword` | Only when `email` changes |
+| `POST /api/account/password` | `currentPassword`, `newPassword` | Yes |
+
+After an email or password change this browser stays signed in and every other session
+of the account ends. Wrong current passwords count towards the same lockout as failed
+sign-ins: the fifth one locks the account for 15 minutes.
+
+## Manage other accounts
+
+Only a super administrator can use these endpoints. They return the ID, email, name,
+role, language, status and creation date, and never anything about portfolios.
+
+| Request | Effect |
+| --- | --- |
+| `GET /api/admin/accounts?page=1&pageSize=20` | Lists everyone except yourself, oldest first |
+| `GET /api/admin/accounts/{id}` | Reads one account |
+| `PUT /api/admin/accounts/{id}` | Saves `displayName`, `email` and `role`. A new email or role ends the person's sessions |
+| `POST /api/admin/accounts/{id}/password` | Sets `newPassword`, removes a lockout and ends the person's sessions |
+| `POST /api/admin/accounts/{id}/disable` | Ends the person's sessions and blocks sign-in |
+| `POST /api/admin/accounts/{id}/enable` | Allows sign-in again with the existing password |
+| `POST /api/admin/accounts/{id}/delete` | Permanently deletes the account and its records. Needs `confirmName`. Returns `204` |
+
+- Disabling keeps the portfolios, trades and reports in the database, and the email address
+  stays occupied.
+- Deleting removes the account together with its portfolios, trades, cash records, tax settings
+  and tax reports, in one transaction. It cannot be undone; only a database backup made earlier
+  still has the records. The email address becomes free.
+- `confirmName` must be the account's current name, with the same upper and lower case. Extra
+  spaces do not matter.
+- Stocks, exchange rates and splits are shared by everyone, so deleting an account keeps them.
+  Splits that person recorded stay without the recorder's ID.
+- Making a user a super administrator keeps their portfolios, but nobody can open them
+  until the account is a regular user again.
+- You cannot manage your own account here (`409 OwnAccount`). Changes run one at a time and
+  check again that you are an active super administrator. Two administrators therefore cannot
+  remove each other at the same moment, and at least one always remains.
+
+## Error codes
+
+| Status and `code` | Meaning |
+| --- | --- |
+| `409 EmailTaken` | Another account uses this email address |
+| `409 OwnAccount` | Use `/api/account` for your own account |
+| `400 WrongPassword` | The current password is wrong. The session stays valid |
+| `400 InvalidPassword` | The new password does not follow the password policy |
+| `400 NameMismatch` | The typed name is not the account's name. Nothing was deleted |
+| `400 InvalidDetails` | The name, email address or role is invalid |
+| `429 TooManyAttempts` | The account is locked after wrong passwords |
+
+Email addresses are compared without surrounding spaces and without regard to upper and
+lower case. Unique indexes on `user_accounts.normalized_email` and
+`auth_users.normalized_user_name` enforce this in the database too.
+
+The API log records account changes with account IDs only.
 
 ## Create a user from the command line
 
@@ -117,16 +180,18 @@ It migrates/seeds only that fixture and removes it after tests. Five real browse
 cases passed for cookie/CSRF behavior, login failures, role enforcement, provisioning,
 reload, language mapping and logout/expiry, including multiple tabs.
 No personal DB, API runtime code or migration changed in this UI stage.
-Account listing/editing, password recovery/change and email invitations remain
-unimplemented; do not infer those capabilities from the creation screen.
+Account management and own-account changes were added on 2026-12-31. Password recovery
+by email and email invitations remain unimplemented.
 
 ## Cookie and CSRF defaults
 
 - The authentication and antiforgery cookies are HTTP-only and `SameSite=Strict`.
 - Production cookies require HTTPS.
 - The authentication session lasts eight hours and uses sliding expiration.
+- Every request checks the session against the database. A password, email or role change,
+  or disabling or deleting the account, takes effect at once. Health checks skip this check.
 - API authorization failures return status `401` or `403`, not HTML redirects.
-- Login, logout, and account creation validate the antiforgery header.
+- Login, logout and every account change validate the antiforgery header.
 
 Before running multiple production API replicas, the infrastructure stage must
 persist and share ASP.NET Core Data Protection keys. Until that is configured, an

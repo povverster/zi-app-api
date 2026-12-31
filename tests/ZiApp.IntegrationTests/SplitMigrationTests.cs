@@ -77,4 +77,41 @@ public sealed class SplitMigrationTests
         Assert.Equal(correctLegacy, legacy.IsSuperseded);
         Assert.Equal(correctLegacy ? first : (Guid?)null, replacement.PreviousSplitId);
     }
+
+    [Fact]
+    public async Task RecordedSplitsStayWhenTheRecorderIsClearedAndThenBlockDowngrade()
+    {
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
+        await database.StartAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
+        await using var db = new ApplicationDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261211203520_AddPortfolioCashStatements";
+        await migrator.MigrateAsync(previous);
+        Guid owner = Guid.CreateVersion7(), instrument = Guid.CreateVersion7(), split = Guid.CreateVersion7();
+        DateTimeOffset time = new(2025, 1, 5, 12, 0, 0, TimeSpan.Zero);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO user_accounts (id, email, normalized_email, display_name, role, preferred_language, created_at_utc, is_active)
+            VALUES ({owner}, 'recorder@example.test', 'RECORDER@EXAMPLE.TEST', 'Recorder', 'SuperAdmin', 'English', {time}, true);
+            INSERT INTO instruments (id, symbol, exchange_code, name, type, currency_code)
+            VALUES ({instrument}, 'REC', 'TEST', 'Existing stock', 'Stock', 'USD');
+            INSERT INTO stock_splits (id, instrument_id, effective_at_utc, numerator, denominator, fifo_order_id,
+                recorded_by_account_id, recorded_at_utc, effective_at_original, source_reference, is_superseded)
+            VALUES ({split}, {instrument}, {time}, 2, 1, {split}, {owner}, {time}, '2025-01-05T12:00:00Z', 'Notice', false);
+            """);
+
+        await migrator.MigrateAsync();
+        Assert.Equal(owner, (await db.StockSplits.AsNoTracking().SingleAsync()).RecordedByAccountId);
+        // Nothing is lost while every split still has its recorder.
+        await migrator.MigrateAsync(previous);
+        await migrator.MigrateAsync();
+
+        var incomplete = await Assert.ThrowsAsync<PostgresException>(() => db.StockSplits
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.SourceReference, (string?)null)));
+        Assert.Equal("ck_stock_splits_provenance", incomplete.ConstraintName);
+        await db.StockSplits.ExecuteUpdateAsync(set => set.SetProperty(item => item.RecordedByAccountId, (Guid?)null));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
+        Assert.Contains("splits recorded by deleted accounts", error.MessageText);
+        Assert.Equal("Notice", (await db.StockSplits.AsNoTracking().SingleAsync()).SourceReference);
+    }
 }

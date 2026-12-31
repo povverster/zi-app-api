@@ -30,9 +30,7 @@ public sealed class UserAccount
         DateTimeOffset createdAtUtc)
     {
         Id = DomainGuard.RequiredId(id, nameof(id));
-        Email = DomainGuard.RequiredText(email, 320, nameof(email));
-        NormalizedEmail = Email.ToUpperInvariant();
-        DisplayName = DomainGuard.RequiredText(displayName, 200, nameof(displayName));
+        UpdateProfile(displayName, email);
         Role = DomainGuard.DefinedEnum(role, nameof(role));
         PreferredLanguage = DomainGuard.DefinedEnum(preferredLanguage, nameof(preferredLanguage));
         CreatedAtUtc = createdAtUtc;
@@ -54,6 +52,24 @@ public sealed class UserAccount
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    public void UpdateProfile(string displayName, string email)
+    {
+        string newDisplayName = DomainGuard.RequiredText(displayName, 200, nameof(displayName));
+        Email = DomainGuard.RequiredText(email, 320, nameof(email));
+        NormalizedEmail = Email.ToUpperInvariant();
+        DisplayName = newDisplayName;
+    }
+
+    public void ChangeRole(AccountRole role)
+    {
+        Role = DomainGuard.DefinedEnum(role, nameof(role));
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+    }
 
     public void Deactivate()
     {

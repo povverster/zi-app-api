@@ -16,6 +16,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Security
 
+- Every request now checks the session against the database. Disabling an account, or changing its password, email or role, signs it out at once instead of within 30 minutes. A disabled account gets `401` from every protected endpoint. Current sessions stay valid after the upgrade.
 - FIFO and report tests now use invented trades and rates. The [worked examples](docs/domain/synthetic-examples.md) cover signed losses, fee allocation and independent FX. The API contract and EF migrations are unchanged.
 - Added ignore rules and a CI check for common private files. Contributor guidance covers safe examples and fresh clones after the public history cleanup.
 
@@ -26,6 +27,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- Everyone can [change their own name, email and password](docs/security/authentication.md#change-your-own-account). Changing the email or password needs the current password. An email address that another account uses is refused with `409 EmailTaken`.
+
+- Super administrators can [manage the other accounts](docs/security/authentication.md#manage-other-accounts): list them, change the name, email or role, reset a password, and disable, enable or permanently delete an account. Deleting needs the account name and also removes the person's portfolios, trades, cash records and tax reports. Shared stocks, exchange rates and splits stay. Portfolio data is never included. An administrator cannot disable, demote or delete their own account, so at least one always remains. Apply the `AllowSplitsWithoutRecorder` migration before starting this version. It changes no rows.
 
 - Added a [`create-user` command](docs/security/authentication.md#create-a-user-from-the-command-line) for operators. It creates a regular user or super administrator, asks for the password without showing it and exits without starting the web listener. No migration is needed.
 
