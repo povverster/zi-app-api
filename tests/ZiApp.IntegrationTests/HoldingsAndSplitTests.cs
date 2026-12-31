@@ -352,7 +352,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.Instruments.Add(new(pendingInstrument, pendingInstrument.ToString("N")[..20], "TEST", "Pending stock", InstrumentType.Stock, "USD"));
+            db.Instruments.Add(new(pendingInstrument, pendingInstrument.ToString("N")[..20], "Pending stock", InstrumentType.Stock, "USD"));
             db.InvestmentTransactions.Add(new(Guid.CreateVersion7(), seed.PortfolioId, pendingInstrument, null,
                 TradeSide.Buy, Time, 5m, 10m, 0m, executedAtOriginal: "2025-01-01T12:00:00Z"));
             await db.SaveChangesAsync();
@@ -415,7 +415,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.AddRange(new Portfolio(portfolio, owner.Id, "First trade", "USD", Time),
-            new Instrument(instrument, instrument.ToString("N")[..20], "TEST", "First trade", InstrumentType.Stock, "USD"));
+            new Instrument(instrument, instrument.ToString("N")[..20], "First trade", InstrumentType.Stock, "USD"));
         await db.SaveChangesAsync();
 
         await using var connection = new Npgsql.NpgsqlConnection(db.Database.GetConnectionString());
@@ -457,7 +457,7 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     {
         Guid portfolioId = Guid.CreateVersion7(), instrumentId = Guid.CreateVersion7();
         var portfolio = new Portfolio(portfolioId, actor.Id, portfolioId.ToString(), "USD", Time);
-        var instrument = new Instrument(instrumentId, instrumentId.ToString("N")[..20], "TEST", "Test stock", InstrumentType.Stock, "USD");
+        var instrument = new Instrument(instrumentId, instrumentId.ToString("N")[..20], "Test stock", InstrumentType.Stock, "USD");
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         db.AddRange(portfolio, instrument);

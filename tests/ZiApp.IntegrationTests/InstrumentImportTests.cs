@@ -23,6 +23,8 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
 {
     private const string AddPath = "/api/instruments/import";
     private const string PreviewPath = AddPath + "/preview";
+    private const string DeletePath = "/api/instruments/delete";
+    private const string UsagePath = "/api/instruments/usage";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -34,7 +36,7 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
     {
         using Client admin = await SignInAsync(AccountRole.SuperAdmin);
         string known = Symbol(), missing = Symbol(), named = Symbol();
-        using var added = await admin.AddAsync(new InstrumentInput(known, "TEST", "Known asset", InstrumentType.Stock));
+        using var added = await admin.AddAsync(new InstrumentInput(known, "Known asset", InstrumentType.Stock));
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         int before = await CountAsync();
 
@@ -57,12 +59,12 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
         using Client admin = await SignInAsync(AccountRole.SuperAdmin);
         string first = Symbol(), second = Symbol();
         using var response = await admin.AddAsync(
-            new InstrumentInput(first, " arca ", " First Fund ", InstrumentType.Etf),
-            new InstrumentInput(second, "NYSE", "Second Company", InstrumentType.Stock, TestIsin.Create()));
+            new InstrumentInput(first, " First Fund ", InstrumentType.Etf),
+            new InstrumentInput(second, "Second Company", InstrumentType.Stock, TestIsin.Create()));
         var result = await ReadAsync<AssetImportResult>(response);
 
         Assert.Equal([first, second], result.Added.Select(item => item.Symbol));
-        Assert.Equal(("ARCA", "First Fund", "USD"), (result.Added[0].ExchangeCode, result.Added[0].Name, result.Added[0].CurrencyCode));
+        Assert.Equal(("First Fund", "USD"), (result.Added[0].Name, result.Added[0].CurrencyCode));
         using var get = await admin.Http.GetAsync($"/api/instruments/{result.Added[0].Id}");
         Assert.Equal(result.Added[0], await ReadAsync<InstrumentDetails>(get));
 
@@ -77,20 +79,18 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
     {
         using Client admin = await SignInAsync(AccountRole.SuperAdmin);
         string isin = TestIsin.Create();
-        var valid = new InstrumentInput(Symbol(), "TEST", "Valid", InstrumentType.Stock, isin);
+        var valid = new InstrumentInput(Symbol(), "Valid", InstrumentType.Stock, isin);
         using var saved = await admin.AddAsync(valid);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         int before = await CountAsync();
         var other = valid with { Symbol = Symbol(), Isin = null };
 
-        // The broker names no exchange, so the same symbol on another exchange is a duplicate too.
-        await AssertProblemAsync(await admin.AddAsync(other, valid with { Isin = null, ExchangeCode = "NYSE" }),
-            HttpStatusCode.Conflict, "Duplicate", valid.Symbol);
+        await AssertProblemAsync(await admin.AddAsync(other, valid with { Isin = null }), HttpStatusCode.Conflict, "Duplicate", valid.Symbol);
         string sameIsin = Symbol();
         await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = sameIsin }), HttpStatusCode.Conflict, "Duplicate", sameIsin);
-        await AssertProblemAsync(await admin.AddAsync(other, other with { Symbol = other.Symbol.ToLowerInvariant(), ExchangeCode = "NYSE" }),
+        await AssertProblemAsync(await admin.AddAsync(other, other with { Symbol = other.Symbol.ToLowerInvariant() }),
             HttpStatusCode.Conflict, "Duplicate", other.Symbol);
-        await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = "BAD", ExchangeCode = " " }),
+        await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = "BAD", Name = " " }),
             HttpStatusCode.BadRequest, "InvalidInput", "BAD");
         await AssertProblemAsync(await admin.AddAsync(), HttpStatusCode.BadRequest, "InvalidInput", null);
         Assert.Equal(before, await CountAsync());
@@ -132,19 +132,19 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
                 null, time, "https://example.test/split", original.Id, "Wrong ratio"));
             await db.SaveChangesAsync();
             await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO daily_closes (id, series, instrument_id, venue, currency, source, source_symbol, session_date, closed_at_utc, revision, level)
-                VALUES ({Guid.CreateVersion7()}, 'RawSecurity', {removed.Id}, 'TEST', 'USD', 'test', {removed.Symbol}, {new DateOnly(2025, 1, 2)}, {time}, 1, 10)
+                INSERT INTO daily_closes (id, series, instrument_id, currency, source, source_symbol, session_date, closed_at_utc, revision, level)
+                VALUES ({Guid.CreateVersion7()}, 'RawSecurity', {removed.Id}, 'USD', 'test', {removed.Symbol}, {new DateOnly(2025, 1, 2)}, {time}, 1, 10)
                 """);
         }
 
         string added = Symbol();
         var preview = await ReadAsync<AssetImportPreview>(await admin.PreviewAsync(
             ("Trades.xlsx", TestWorkbook.Trades(kept.Symbol + ".US", added + ".US"))));
-        Assert.Contains(new OtherAsset(removed.Id, removed.Symbol, "Removed", false, 1), preview.NotInFiles);
+        Assert.Contains(new AssetUsage(removed.Id, removed.Symbol, "Removed", false, 1), preview.NotInFiles);
         Assert.DoesNotContain(preview.NotInFiles, item => item.Id == kept.Id);
 
         // One rejected part leaves everything as it was.
-        var input = new InstrumentInput(added, "TEST", "Added", InstrumentType.Stock);
+        var input = new InstrumentInput(added, "Added", InstrumentType.Stock);
         await AssertProblemAsync(await admin.SaveAsync(new([input with { Symbol = kept.Symbol }], null, [removed.Id])),
             HttpStatusCode.Conflict, "Duplicate", kept.Symbol);
         await AssertProblemAsync(await admin.SaveAsync(new([input], null, [removed.Id, Guid.CreateVersion7()])),
@@ -157,6 +157,23 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Equal(kept, await GetAsync(admin, kept.Id));
         // The symbol is free again.
         await CreateAsync(admin, "Back", symbol: removed.Symbol);
+    }
+
+    [Fact]
+    public async Task AdministratorsDeleteSeveralUnusedAssetsAtOnce()
+    {
+        using Client admin = await SignInAsync(AccountRole.SuperAdmin);
+        InstrumentDetails first = await CreateAsync(admin, "First"), second = await CreateAsync(admin, "Second"), kept = await CreateAsync(admin, "Kept");
+        await AssertProblemAsync(await admin.DeleteAsync(), HttpStatusCode.BadRequest, "InvalidInput", null);
+        await AssertProblemAsync(await admin.DeleteAsync(first.Id, first.Id), HttpStatusCode.BadRequest, "InvalidInput", null);
+        await AssertProblemAsync(await admin.DeleteAsync(first.Id, Guid.CreateVersion7()), HttpStatusCode.Conflict, "Changed", null);
+        Assert.Equal(first, await GetAsync(admin, first.Id));
+
+        Assert.Equal((0, 0, 2), Counts(await ReadAsync<AssetImportResult>(await admin.DeleteAsync(first.Id, second.Id))));
+        var left = (await ReadAsync<List<AssetUsage>>(await admin.Http.GetAsync(UsagePath))).Select(item => item.Id).ToList();
+        Assert.Contains(kept.Id, left);
+        Assert.DoesNotContain(first.Id, left);
+        Assert.DoesNotContain(second.Id, left);
     }
 
     [Theory]
@@ -197,10 +214,15 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.False(preview.NotInFiles.Single(item => item.Id == unused.Id).IsUsed);
 
         string added = Symbol();
-        await AssertProblemAsync(await admin.SaveAsync(new([new(added, "TEST", "Added", InstrumentType.Stock)],
+        await AssertProblemAsync(await admin.SaveAsync(new([new(added, "Added", InstrumentType.Stock)],
             [new(unused.Id, "Renamed")], [used.Id])), HttpStatusCode.Conflict, "InUse", used.Symbol);
         await AssertProblemAsync(await admin.SaveAsync(new([], null, [unused.Id, used.Id])), HttpStatusCode.Conflict, "InUse", used.Symbol);
+        await AssertProblemAsync(await admin.DeleteAsync(unused.Id, used.Id), HttpStatusCode.Conflict, "InUse", used.Symbol);
+        await AssertProblemAsync(await admin.DeleteAsync(used.Id), HttpStatusCode.Conflict, "InUse", used.Symbol);
         Assert.Equal((used, unused), (await GetAsync(admin, used.Id), await GetAsync(admin, unused.Id)));
+        var catalog = await ReadAsync<List<AssetUsage>>(await admin.Http.GetAsync(UsagePath));
+        Assert.Contains(new AssetUsage(used.Id, used.Symbol, "Used", true, 0), catalog);
+        Assert.Contains(new AssetUsage(unused.Id, unused.Symbol, "Unused", false, 0), catalog);
         var after = await ReadAsync<AssetImportPreview>(await admin.PreviewAsync(("Trades.xlsx", TestWorkbook.Trades(added + ".US"))));
         Assert.Equal(added, Assert.Single(after.Missing).Symbol);
     }
@@ -228,10 +250,11 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task OnlySignedInAdministratorsWithACsrfTokenCanImport()
     {
         var file = ("Trades.xlsx", new byte[1024 * 1024]);
-        var input = new InstrumentInput(Symbol(), "TEST", "Not saved", InstrumentType.Stock);
-        int before = await CountAsync();
+        var input = new InstrumentInput(Symbol(), "Not saved", InstrumentType.Stock);
         using Client user = await SignInAsync(AccountRole.User);
         using Client admin = await SignInAsync(AccountRole.SuperAdmin);
+        InstrumentDetails kept = await CreateAsync(admin, "Kept");
+        int before = await CountAsync();
         using var anonymous = new Client(fixture.CreateClient());
         foreach (var (client, token, expected) in new[]
         {
@@ -244,7 +267,10 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
             client.Token = token;
             using var preview = await client.PreviewAsync(file);
             using var add = await client.AddAsync(input);
-            Assert.Equal((expected, expected), (preview.StatusCode, add.StatusCode));
+            using var delete = await client.DeleteAsync(kept.Id);
+            Assert.Equal((expected, expected, expected), (preview.StatusCode, add.StatusCode, delete.StatusCode));
+            using var usage = await client.Http.GetAsync(UsagePath);
+            Assert.Equal(client == admin ? HttpStatusCode.OK : expected, usage.StatusCode);
         }
 
         Assert.Equal(before, await CountAsync());
@@ -256,7 +282,7 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
 
     private static async Task<InstrumentDetails> CreateAsync(Client admin, string name, string? isin = null, string? symbol = null) =>
         (await ReadAsync<AssetImportResult>(await admin.AddAsync(
-            new InstrumentInput(symbol ?? Symbol(), "TEST", name, InstrumentType.Etf, isin)))).Added[0];
+            new InstrumentInput(symbol ?? Symbol(), name, InstrumentType.Etf, isin)))).Added[0];
 
     private static async Task<InstrumentDetails> GetAsync(Client admin, Guid id) =>
         await ReadAsync<InstrumentDetails>(await admin.Http.GetAsync($"/api/instruments/{id}"));
@@ -312,6 +338,9 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
 
         public Task<HttpResponseMessage> SaveAsync(AssetImportInput input) =>
             PostAsync(AddPath, JsonContent.Create(input, options: JsonOptions));
+
+        public Task<HttpResponseMessage> DeleteAsync(params Guid[] ids) =>
+            PostAsync(DeletePath, JsonContent.Create(new DeleteAssetsInput(ids), options: JsonOptions));
 
         public Task<HttpResponseMessage> PreviewAsync(params (string Name, byte[] Content)[] files)
         {

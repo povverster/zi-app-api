@@ -26,19 +26,21 @@ Upload both to get the most names. Columns are found by title, so their order do
 A currency exchange such as `EUR/USD` is ignored. `DEMO.US` becomes the symbol `DEMO`.
 Tickers from another market are returned as unsupported, because ZiApp holds USD assets only.
 
-The files do not contain the exchange, the ISIN or splits. The broker also labels the same ETF
+The files do not contain the ISIN or splits. The broker also labels the same ETF
 both `stocks` and `funds`, so its label is not used. The administrator fills these in.
 Splits are still [recorded separately](../holdings/splits-and-holdings.md).
 
 ## Endpoints
 
-Both require a super administrator and `X-CSRF-TOKEN`. Follow the
+All require a super administrator, and the `POST` requests also need `X-CSRF-TOKEN`. Follow the
 [authentication flow](../security/authentication.md). Responses are `no-store`.
 
 | Method | Path | Result |
 | --- | --- | --- |
 | POST | `/api/instruments/import/preview` | 200, the comparison. Saves nothing |
 | POST | `/api/instruments/import` | 200, the added assets and the numbers of renamed and deleted ones |
+| GET | `/api/instruments/usage` | 200, every catalog asset with `isUsed` and `splits`, as in `notInFiles` below |
+| POST | `/api/instruments/delete` | 200, the same result as an import |
 
 Send 1–10 workbooks as `multipart/form-data` in the `files` field, at most 2 MB in total.
 The public nginx site has the same limit. An invented response:
@@ -57,7 +59,6 @@ The public nginx site has the same limit. An invented response:
 }
 ```
 
-The files do not name the exchange, so a symbol already in the catalog on any exchange counts as existing.
 `renamed` lists assets whose name in the files differs from the catalog. `notInFiles` lists every other catalog asset.
 
 Then send what the administrator confirmed. New assets are limited to 500 at once.
@@ -66,7 +67,7 @@ Then send what the administrator confirmed. New assets are limited to 500 at onc
 ```json
 {
   "instruments": [
-    { "symbol": "DEMO", "exchangeCode": "ARCA", "name": "Invented Fund ETF", "type": "Etf", "isin": null }
+    { "symbol": "DEMO", "name": "Invented Fund ETF", "type": "Etf", "isin": null }
   ],
   "names": [{ "id": "019a0000-0000-7000-8000-000000000001", "name": "New Name" }],
   "delete": ["019a0000-0000-7000-8000-000000000002"]
@@ -77,11 +78,12 @@ The rules are the same as for [one catalog instrument](../trading/manual-trade-e
 
 ## Deleting assets
 
-This is the only way to delete a catalog asset. It is permanent, for every user, and also deletes
-the asset's splits and stored daily prices.
+A replacement deletes assets that are not in the files. To delete chosen assets without any files, send their IDs to
+`POST /api/instruments/delete` as `{ "ids": ["019a0000-0000-7000-8000-000000000002"] }`. Both are permanent, for every user,
+and also delete the asset's splits and stored daily prices.
 
 An asset is in use when any trade or dividend of any user points to it, including replaced trades and archived
-portfolios. If one asset in `delete` is in use, the whole request is refused with `InUse` and nothing changes.
+portfolios. If one asset to delete is in use, the whole request is refused with `InUse` and nothing changes.
 The check and the deletion hold the exclusive ledger lock, so no trade can start to use the asset in between.
 Any future way to delete an asset must follow the same rule.
 
@@ -92,8 +94,8 @@ Any future way to delete an asset must follow the same rule.
 | 400 `UnsupportedFile` | Not a supported export. No file was used | File name |
 | 400 `InvalidInput` | No files, too many files, no changes, or an incomplete asset | Symbol, when known |
 | 409 `Duplicate` | The symbol or ISIN is repeated or already taken | Symbol |
-| 409 `InUse` | Trades or dividends use an asset in `delete` | Symbols |
-| 409 `Changed` | An asset in `names` or `delete` no longer exists | |
+| 409 `InUse` | Trades or dividends use an asset to delete | Symbols |
+| 409 `Changed` | An asset to rename or delete no longer exists | |
 
 A request over the size limit returns 400 from the API, or 413 when nginx stops it first.
 The connection closes early, so a browser may report a network error instead. Missing sessions return 401 and regular users 403.

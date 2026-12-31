@@ -49,13 +49,12 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         using Actor user = await ActorAsync();
         string symbol = "C" + Guid.CreateVersion7().ToString("N")[..20].ToUpperInvariant();
-        var input = new InstrumentInput(" " + symbol.ToLowerInvariant() + " ", " nasdaq ", "Catalog Test", InstrumentType.Etf);
+        var input = new InstrumentInput(" " + symbol.ToLowerInvariant() + " ", "Catalog Test", InstrumentType.Etf);
         using var forbidden = await user.SendAsync("/api/instruments", input);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         using var created = await admin.SendAsync("/api/instruments", input);
         var instrument = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
         Assert.Equal(symbol, instrument.Symbol);
-        Assert.Equal("NASDAQ", instrument.ExchangeCode);
         Assert.Equal("USD", instrument.CurrencyCode);
         Assert.Equal(7, instrument.Id.Version);
         using var get = await user.Client.GetAsync(created.Headers.Location);
@@ -245,7 +244,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         TradeDetails buy = await BuyAsync(owner, portfolioId, instrumentId);
         foreach (var (actor, path, body) in new (Actor, string, object)[]
         {
-            (admin, "/api/instruments", new InstrumentInput("CSRF", "TEST", "CSRF Test", InstrumentType.Stock)),
+            (admin, "/api/instruments", new InstrumentInput("CSRF", "CSRF Test", InstrumentType.Stock)),
             (owner, Path(portfolioId), Input(instrumentId)),
             (owner, Path(portfolioId) + $"/{buy.Id}/corrections", new CorrectTradeInput(Input(instrumentId), "CSRF")),
         })
@@ -255,7 +254,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         }
 
         using var update = await admin.SendAsync($"/api/instruments/{instrumentId}",
-            new InstrumentInput("CSRF", "TEST", "CSRF Test", InstrumentType.Stock), invalidToken ? "invalid" : "", HttpMethod.Put);
+            new InstrumentInput("CSRF", "CSRF Test", InstrumentType.Stock), invalidToken ? "invalid" : "", HttpMethod.Put);
         Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
 
         using var list = await owner.Client.GetAsync(Path(portfolioId) + "?includeSuperseded=true");
@@ -299,7 +298,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Unauthorized, disabled.StatusCode);
         using var disabledCorrection = await owner.SendAsync(Path(portfolioId) + $"/{buy.Id}/corrections", new CorrectTradeInput(Input(instrumentId), "Disabled"));
         Assert.Equal(HttpStatusCode.Unauthorized, disabledCorrection.StatusCode);
-        using var disabledCatalog = await admin.SendAsync("/api/instruments", new InstrumentInput("OFF", "TEST", "Disabled", InstrumentType.Stock));
+        using var disabledCatalog = await admin.SendAsync("/api/instruments", new InstrumentInput("OFF", "Disabled", InstrumentType.Stock));
         Assert.Equal(HttpStatusCode.Unauthorized, disabledCatalog.StatusCode);
     }
 
@@ -479,15 +478,15 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     public async Task CatalogValidationAndDuplicateIsinAreEnforced()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
-        var valid = new InstrumentInput("VALID", "TEST", "Valid", InstrumentType.Stock);
+        var valid = new InstrumentInput("VALID", "Valid", InstrumentType.Stock);
         using var created = await admin.SendAsync("/api/instruments", valid with { Symbol = "KEEP" });
         var saved = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
         foreach (var invalid in new[]
         {
             valid with { Symbol = " " }, valid with { Symbol = new string('x', 33) },
-            valid with { ExchangeCode = " " }, valid with { Name = new string('x', 301) },
+            valid with { Name = " " }, valid with { Name = new string('x', 301) },
             valid with { Type = (InstrumentType)99 }, valid with { Isin = "SHORT" }, valid with { Isin = "INVALID#ISIN" },
-            valid with { Isin = "US0378331006" }, valid with { Symbol = "VAL ID" }, valid with { ExchangeCode = "TE-ST" },
+            valid with { Isin = "US0378331006" }, valid with { Symbol = "VAL ID" },
             valid with { Name = "V\u0430lid" }, valid with { Symbol = null! }, valid with { Name = null! },
         })
         {
@@ -514,14 +513,14 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         using Actor owner = await ActorAsync();
         Guid portfolioId = await PortfolioAsync(owner);
         string symbol = CatalogSymbol(), otherSymbol = CatalogSymbol(), isin = TestIsin.Create();
-        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(symbol, "NYSE", "Wrong name", InstrumentType.Stock));
+        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(symbol, "Wrong name", InstrumentType.Stock));
         var asset = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
         using var otherCreated = await admin.SendAsync("/api/instruments",
-            new InstrumentInput(otherSymbol, "ARCA", "Other", InstrumentType.Etf, isin));
+            new InstrumentInput(otherSymbol, "Other", InstrumentType.Etf, isin));
         await ReadAsync<InstrumentDetails>(otherCreated, HttpStatusCode.Created);
         TradeDetails trade = await BuyAsync(owner, portfolioId, asset.Id);
         string path = $"/api/instruments/{asset.Id}";
-        var corrected = new InstrumentInput(symbol.ToLowerInvariant() + ".b", "nasdaq", "  Right   name ", InstrumentType.Etf, TestIsin.Create());
+        var corrected = new InstrumentInput(symbol.ToLowerInvariant() + ".b", "  Right   name ", InstrumentType.Etf, TestIsin.Create());
 
         using var forbidden = await owner.SendAsync(path, corrected, method: HttpMethod.Put);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
@@ -540,7 +539,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         for (int attempt = 0; attempt < 2; attempt++)
         {
             using var updated = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
-            Assert.Equal(new InstrumentDetails(asset.Id, symbol + ".B", "NASDAQ", "Right name", InstrumentType.Etf, "USD", corrected.Isin),
+            Assert.Equal(new InstrumentDetails(asset.Id, symbol + ".B", "Right name", InstrumentType.Etf, "USD", corrected.Isin),
                 await ReadAsync<InstrumentDetails>(updated));
         }
 
@@ -553,14 +552,13 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         string symbol = CatalogSymbol();
-        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(CatalogSymbol(), "TEST", "Renamed", InstrumentType.Stock));
+        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(CatalogSymbol(), "Renamed", InstrumentType.Stock));
         var existing = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
 
-        // Different exchanges, so the unique index alone would accept all of them.
         var requests = Enumerable.Range(0, 6)
-            .Select(index => admin.SendAsync("/api/instruments", new InstrumentInput(symbol, $"TEST{index}", "Added", InstrumentType.Stock)))
+            .Select(_ => admin.SendAsync("/api/instruments", new InstrumentInput(symbol, "Added", InstrumentType.Stock)))
             .Append(admin.SendAsync($"/api/instruments/{existing.Id}",
-                new InstrumentInput(symbol, "TEST", "Renamed", InstrumentType.Stock), method: HttpMethod.Put));
+                new InstrumentInput(symbol, "Renamed", InstrumentType.Stock), method: HttpMethod.Put));
         var responses = await Task.WhenAll(requests);
 
         Assert.Single(responses, response => response.IsSuccessStatusCode);
@@ -575,31 +573,25 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         const string oldName = "V\u0430lid";
-        string symbol = CatalogSymbol(), wrongIsin = "US000000000X";
-        Guid first = Guid.CreateVersion7(), second = Guid.CreateVersion7();
+        const string wrongIsin = "US000000000X";
+        string symbol = CatalogSymbol();
+        Guid id = Guid.CreateVersion7();
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
-            // Saved before the rules existed: one symbol on two exchanges, a Cyrillic letter and a wrong ISIN.
+            // Saved before the rules existed: a Cyrillic letter and a wrong ISIN.
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
-                INSERT INTO instruments (id, symbol, exchange_code, name, type, currency_code, isin)
-                VALUES ({first}, {symbol}, 'NYSE', {oldName}, 'Stock', 'USD', {wrongIsin}),
-                       ({second}, {symbol}, 'ARCA', 'Second', 'Stock', 'USD', NULL)
+                INSERT INTO instruments (id, symbol, name, type, currency_code, isin)
+                VALUES ({id}, {symbol}, {oldName}, 'Stock', 'USD', {wrongIsin})
                 """);
         }
 
-        string path = $"/api/instruments/{first}";
+        string path = $"/api/instruments/{id}";
         using var get = await admin.Client.GetAsync(path);
         Assert.Equal(oldName, (await ReadAsync<InstrumentDetails>(get)).Name);
 
-        var corrected = new InstrumentInput(symbol, "NYSE", "Valid", InstrumentType.Stock);
+        var corrected = new InstrumentInput(symbol, "Valid", InstrumentType.Stock);
         using var name = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
         Assert.Equal("Valid", (await ReadAsync<InstrumentDetails>(name)).Name);
-        using var sameListing = await admin.SendAsync(path, corrected with { ExchangeCode = "ARCA" }, method: HttpMethod.Put);
-        Assert.Equal(HttpStatusCode.Conflict, sameListing.StatusCode);
-        using var renamed = await admin.SendAsync(path, corrected with { Symbol = CatalogSymbol() }, method: HttpMethod.Put);
-        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
-        using var back = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
-        Assert.Equal(HttpStatusCode.Conflict, back.StatusCode);
     }
 
     private static string CatalogSymbol() => "E" + Guid.CreateVersion7().ToString("N")[^20..].ToUpperInvariant();
@@ -617,7 +609,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.AddRange(
                 new ZiApp.Domain.Portfolios.Portfolio(portfolioId, owner.Id, "Currency test", nonUsdInstrument ? "USD" : "EUR", DateTimeOffset.UtcNow),
-                new Instrument(instrumentId, "FX" + instrumentId.ToString("N")[..20], "TEST", "Currency test", InstrumentType.Stock, nonUsdInstrument ? "EUR" : "USD"));
+                new Instrument(instrumentId, "FX" + instrumentId.ToString("N")[..20], "Currency test", InstrumentType.Stock, nonUsdInstrument ? "EUR" : "USD"));
             await db.SaveChangesAsync();
         }
 
@@ -664,7 +656,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var instrument = new Instrument(Guid.CreateVersion7(), "T" + Guid.CreateVersion7().ToString("N")[..20], "TEST", "Test stock", InstrumentType.Stock, "USD");
+        var instrument = new Instrument(Guid.CreateVersion7(), "T" + Guid.CreateVersion7().ToString("N")[..20], "Test stock", InstrumentType.Stock, "USD");
         db.Instruments.Add(instrument);
         await db.SaveChangesAsync();
         return instrument.Id;

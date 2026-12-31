@@ -10,7 +10,7 @@ public static class TaxReportCsv
         ArgumentNullException.ThrowIfNull(document);
         var builder = new StringBuilder();
         WriteRow(builder, ["row_type", "report_id", "portfolio_id", "portfolio_name", "tax_year", "status", "is_tax_ready",
-            "calculation_version", "year_policy", "rounding_policy", "input_sha256", "instrument_id", "symbol", "exchange",
+            "calculation_version", "year_policy", "rounding_policy", "input_sha256", "instrument_id", "symbol",
             "purchase_trade_id", "sale_trade_id", "purchase_broker_date", "sale_broker_date", "purchase_rate_id", "sale_rate_id",
             "quantity", "purchase_cost_usd", "purchase_cost_uah", "sale_proceeds_usd", "sale_proceeds_uah",
             "purchase_fee_usd", "purchase_fee_uah", "sale_fee_usd", "sale_fee_uah", "gross_difference_usd",
@@ -24,7 +24,7 @@ public static class TaxReportCsv
         {
             var value = match.Values;
             var instrument = instruments[match.InstrumentId];
-            WriteRow(builder, ["Match", .. common, instrument.Id.ToString("D"), SafeText(instrument.Symbol), SafeText(instrument.ExchangeCode),
+            WriteRow(builder, ["Match", .. common, instrument.Id.ToString("D"), SafeText(instrument.Symbol),
                 value.PurchaseTradeId.ToString("D"), value.SaleTradeId.ToString("D"),
                 trades[value.PurchaseTradeId].BrokerDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 trades[value.SaleTradeId].BrokerDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -34,7 +34,7 @@ public static class TaxReportCsv
                 match.Totals.ExpensesUsd, match.Totals.ExpensesUah, match.Totals.ProfitUsd, match.Totals.ProfitUah]);
         }
         var total = document.Totals;
-        WriteRow(builder, ["Total", .. common, .. Enumerable.Repeat("", 18),
+        WriteRow(builder, ["Total", .. common, .. Enumerable.Repeat("", 17),
             total.GrossDifferenceUsd, total.GrossDifferenceUah, total.ExpensesUsd, total.ExpensesUah, total.ProfitUsd, total.ProfitUah]);
         // UTF-8 BOM helps spreadsheet applications recognize non-ASCII portfolio names.
         return [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(builder.ToString())];

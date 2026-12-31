@@ -53,13 +53,32 @@ public sealed class InstrumentImportsController(AssetImportService service) : Co
         return result.Value is null ? Failure(result.Error, result.Subject) : Ok(result.Value);
     }
 
+    /// <summary>Lists the catalog for administrators. Regular users must not learn what others hold.</summary>
+    [HttpGet("/api/instruments/usage")]
+    public async Task<ActionResult<IReadOnlyList<AssetUsage>>> Usage(CancellationToken cancellationToken)
+    {
+        var result = await service.ListUsageAsync(cancellationToken);
+        return result.Value is null ? Failure(result.Error, result.Subject) : Ok(result.Value);
+    }
+
+    /// <summary>Deletes all of these assets, or none when any trade or dividend uses one of them.</summary>
+    [HttpPost("/api/instruments/delete")]
+    [ValidateAntiforgeryHeader]
+    [ProducesResponseType<AssetImportResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<ActionResult<AssetImportResult>> Delete(DeleteAssetsInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return Add(new([], Delete: input.Ids), cancellationToken);
+    }
+
     private ActionResult Failure(AssetImportError? error, string? subject)
     {
         if (error == AssetImportError.AccountUnavailable) { return Unauthorized(); }
         var (status, title) = error switch
         {
             AssetImportError.UnsupportedFile => (400, "This file is not a Freedom24 Trades or cash flow export in English."),
-            AssetImportError.InvalidInput => (400, "Invalid input. Check the files, names, exchange codes and ISINs."),
+            AssetImportError.InvalidInput => (400, "Invalid input. Check the files, names and ISINs."),
             AssetImportError.Duplicate => (409, "An asset with the same symbol or ISIN already exists. Nothing was changed."),
             AssetImportError.InUse => (409, "Assets that trades or dividends use cannot be deleted. Nothing was changed."),
             AssetImportError.Changed => (409, "The catalog changed after the preview. Nothing was changed."),

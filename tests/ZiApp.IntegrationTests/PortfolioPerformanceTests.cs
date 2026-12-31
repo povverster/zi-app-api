@@ -34,7 +34,7 @@ public sealed partial class PortfolioTests
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var store = scope.ServiceProvider.GetRequiredService<IDailyCloseStore>();
-        var instrument = new Instrument(Guid.CreateVersion7(), "PERF", "XNYS", "Synthetic", InstrumentType.Stock, "USD");
+        var instrument = new Instrument(Guid.CreateVersion7(), "PERF", "Synthetic", InstrumentType.Stock, "USD");
         var open = new DateTimeOffset(2025, 2, 3, 21, 0, 0, TimeSpan.Zero);
         InvestmentTransaction Trade(TradeSide side, decimal quantity, decimal price, decimal fee, DateTimeOffset time) =>
             new(Guid.CreateVersion7(), portfolio.Id, instrument.Id, null, side, time, quantity, price, fee);
@@ -58,8 +58,8 @@ public sealed partial class PortfolioTests
         {
             var cutoff = open.AddDays(i);
             var date = DateOnly.FromDateTime(cutoff.UtcDateTime);
-            await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "XNYS", "USD", "fixture", "PERF", date, cutoff, 1, prices[i]));
-            await store.RecordAsync(new(CloseSeries.Sp500GrossTotalReturn, null, "US", "USD", "fixture", "INDEX", date, cutoff, 1, levels[i]));
+            await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "USD", "fixture", "PERF", date, cutoff, 1, prices[i]));
+            await store.RecordAsync(new(CloseSeries.Sp500GrossTotalReturn, null, "USD", "fixture", "INDEX", date, cutoff, 1, levels[i]));
         }
 
         using var response = await owner.Client.GetAsync(url);
@@ -83,7 +83,7 @@ public sealed partial class PortfolioTests
         Assert.Equal("4", comparison.GetProperty("spreadPercentagePoints").GetString());
 
         var last = open.AddDays(3);
-        await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "XNYS", "USD", "fixture", "PERF",
+        await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "USD", "fixture", "PERF",
             new DateOnly(2025, 2, 6), last, 2, 56m));
         using var update = await owner.SendAsync(HttpMethod.Put, path + "/cash", input with { ExpectedRevision = 1, OpeningUsd = "201" });
         update.EnsureSuccessStatusCode();
@@ -114,16 +114,16 @@ public sealed partial class PortfolioTests
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var store = scope.ServiceProvider.GetRequiredService<IDailyCloseStore>();
-        var stock = new Instrument(Guid.CreateVersion7(), "ZERO", "XNYS", "Synthetic", InstrumentType.Stock, "USD");
+        var stock = new Instrument(Guid.CreateVersion7(), "ZERO", "Synthetic", InstrumentType.Stock, "USD");
         db.AddRange(stock, new InvestmentTransaction(Guid.CreateVersion7(), portfolio.Id, stock.Id, null,
             TradeSide.Buy, start, 1, 100, 0));
         await db.SaveChangesAsync();
         foreach (var cutoff in new[] { start, earlyClose, monday })
         {
             var date = DateOnly.FromDateTime(cutoff.UtcDateTime);
-            await store.RecordAsync(new(CloseSeries.RawSecurity, stock.Id, "XNYS", "USD", "fixture", "ZERO",
+            await store.RecordAsync(new(CloseSeries.RawSecurity, stock.Id, "USD", "fixture", "ZERO",
                 date, cutoff, 1, cutoff == start ? 100 : 0));
-            await store.RecordAsync(new(CloseSeries.Sp500GrossTotalReturn, null, "US", "USD", "fixture", "INDEX",
+            await store.RecordAsync(new(CloseSeries.Sp500GrossTotalReturn, null, "USD", "fixture", "INDEX",
                 date, cutoff, 1, 1000));
         }
         var series = await owner.Client.GetFromJsonAsync<JsonElement>(path + "?from=2025-07-02&to=2025-07-07");
@@ -151,7 +151,7 @@ public sealed partial class PortfolioTests
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var store = scope.ServiceProvider.GetRequiredService<IDailyCloseStore>();
-        var instrument = new Instrument(Guid.CreateVersion7(), "GAP", "XNAS", "Synthetic", InstrumentType.Etf, "USD");
+        var instrument = new Instrument(Guid.CreateVersion7(), "GAP", "Synthetic", InstrumentType.Etf, "USD");
         var first = new DateTimeOffset(2025, 3, 6, 21, 0, 0, TimeSpan.Zero);
         db.AddRange(instrument, new InvestmentTransaction(Guid.CreateVersion7(), portfolio.Id, instrument.Id, null,
             TradeSide.Buy, first, 1, 100, 0));
@@ -163,14 +163,14 @@ public sealed partial class PortfolioTests
         {
             var cutoff = new DateTimeOffset(2025, 3, day, day < 10 ? 21 : 20, 0, 0, TimeSpan.Zero);
             var date = DateOnly.FromDateTime(cutoff.UtcDateTime);
-            await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "XNAS", "USD", "fixture", "GAP", date, cutoff, 1, 100));
+            await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "USD", "fixture", "GAP", date, cutoff, 1, 100));
             if (day == 7)
             {
-                await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "XNAS", "USD", "fixture", "GAP",
+                await store.RecordAsync(new(CloseSeries.RawSecurity, instrument.Id, "USD", "fixture", "GAP",
                     date, cutoff.AddMinutes(-1), 2, 110));
             }
             var kind = day == 11 ? CloseSeries.Sp500Price : CloseSeries.Sp500GrossTotalReturn;
-            await store.RecordAsync(new(kind, null, "US", "USD", "fixture", "INDEX", date, cutoff, 1, 1000));
+            await store.RecordAsync(new(kind, null, "USD", "fixture", "INDEX", date, cutoff, 1, 1000));
         }
         var series = await owner.Client.GetFromJsonAsync<JsonElement>(url);
         var points = series.GetProperty("sessions");

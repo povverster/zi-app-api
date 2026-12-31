@@ -324,7 +324,7 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.AddRange(new Portfolio(portfolio, owner.Id, label + portfolio, "USD", DateTimeOffset.UtcNow),
-                new Instrument(instrument, instrument.ToString("N")[..20], "TEST", label, InstrumentType.Stock, "USD"));
+                new Instrument(instrument, instrument.ToString("N")[..20], label, InstrumentType.Stock, "USD"));
             foreach (var buy in buys) { await TradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Buy, buy); }
             await TradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Sell, sale);
             await db.SaveChangesAsync();

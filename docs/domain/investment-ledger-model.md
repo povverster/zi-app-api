@@ -126,7 +126,7 @@ has no delete or update operation. Source snapshots are never refreshed in place
 
 - normalized account email is unique;
 - portfolio name is unique within its owner account;
-- instrument symbol and exchange pair is unique;
+- instrument symbol is unique;
 - NBU/source rate is unique by currency and effective date;
 - new NBU-source rows require response provenance; a resolution requires all
   four audit fields and a rate link together, with a restricted actor-account FK;

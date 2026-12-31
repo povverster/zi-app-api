@@ -44,7 +44,6 @@ public sealed class InvestmentLedgerPersistenceTests(ApiFixture fixture) : IClas
         var instrument = new Instrument(
             instrumentId,
             $"T{instrumentId:N}"[..12],
-            "NASDAQ",
             "Integration ETF",
             InstrumentType.Etf,
             "USD");

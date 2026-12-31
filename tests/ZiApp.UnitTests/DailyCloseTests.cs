@@ -28,6 +28,6 @@ public sealed class DailyCloseTests
 
     private static DailyClose Observation(CloseSeries series = CloseSeries.RawSecurity, decimal level = 1m,
         DateTimeOffset? close = null, string currency = "USD") =>
-        new(series, Guid.CreateVersion7(), "XNYS", currency, "fixture", "SYN", new DateOnly(2025, 2, 5),
+        new(series, Guid.CreateVersion7(), currency, "fixture", "SYN", new DateOnly(2025, 2, 5),
             close ?? Close, 1, level);
 }

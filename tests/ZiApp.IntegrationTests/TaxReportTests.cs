@@ -133,7 +133,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var instrument = await db.Instruments.SingleAsync(item => item.Id == seed.InstrumentId);
-            instrument.Update("N" + seed.InstrumentId.ToString("N")[^20..], "ARCA", "Corrected name", InstrumentType.Etf, TestIsin.Create());
+            instrument.Update("N" + seed.InstrumentId.ToString("N")[^20..], "Corrected name", InstrumentType.Etf, TestIsin.Create());
             await db.SaveChangesAsync();
         }
 
@@ -376,7 +376,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.AddRange(new Portfolio(portfolio, owner.Id, "DEMO report", "USD", DateTimeOffset.UtcNow),
-                new Instrument(instrument, "DEMO", instrument.ToString("N")[..20], "DEMO regression", InstrumentType.Etf, "USD"));
+                new Instrument(instrument, instrument.ToString("N")[..20], "DEMO regression", InstrumentType.Etf, "USD"));
             await AddTradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Buy, "2025-05-14T15:00:00Z", 3m, 50m, 1.25m, 36.125m);
             await AddTradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Buy, "2025-06-11T15:00:00Z", 5m, 48m, 1.5m, 37.5m);
             await AddTradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Buy, "2025-08-13T15:00:00Z", 4m, 45m, 1.75m, 38.25m);
@@ -437,7 +437,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Guid portfolio = Guid.CreateVersion7(), instrument = Guid.CreateVersion7(), split = Guid.CreateVersion7();
         db.AddRange(new Portfolio(portfolio, owner.Id, name ?? portfolio.ToString(), "USD", DateTimeOffset.UtcNow),
-            new Instrument(instrument, instrument.ToString("N")[..20], "TEST", "Report stock", InstrumentType.Stock, "USD"),
+            new Instrument(instrument, instrument.ToString("N")[..20], "Report stock", InstrumentType.Stock, "USD"),
             new StockSplit(split, instrument, new(2024, 1, 2, 12, 0, 0, TimeSpan.Zero), 3m, 1m,
                 effectiveAtOriginal: "2024-01-02T12:00:00Z", recordedByAccountId: owner.Id,
                 recordedAtUtc: DateTimeOffset.UtcNow, sourceReference: "Split notice"));
@@ -454,7 +454,7 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Guid portfolio = Guid.CreateVersion7(), instrument = Guid.CreateVersion7();
         db.AddRange(new Portfolio(portfolio, owner.Id, portfolio.ToString(), "USD", DateTimeOffset.UtcNow),
-            new Instrument(instrument, instrument.ToString("N")[..20], "TEST", "Boundary stock", InstrumentType.Stock, "USD"));
+            new Instrument(instrument, instrument.ToString("N")[..20], "Boundary stock", InstrumentType.Stock, "USD"));
         var buy = await AddTradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Buy, "2024-01-01T12:00:00Z", 1m, 100m, 1m, 40m);
         var sale = await AddTradeAsync(db, owner.Id, portfolio, instrument, TradeSide.Sell, saleTime, 1m, 110m, 1m, 42m);
         await db.SaveChangesAsync();

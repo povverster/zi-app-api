@@ -22,16 +22,6 @@ public sealed class InstrumentTests
         Assert.Equal(expected, Instrument.NormalizeSymbol(value));
 
     [Theory]
-    [InlineData(" nasdaq ", "NASDAQ")]
-    [InlineData("XNYS", "XNYS")]
-    [InlineData("N", null)]
-    [InlineData("NYSE ARCA", null)]
-    [InlineData("NYSE-ARCA", null)]
-    [InlineData("\u0410RCA", null)]
-    public void ExchangeCodesUseOneFormAndRejectOtherCharacters(string value, string? expected) =>
-        Assert.Equal(expected, Instrument.NormalizeExchangeCode(value));
-
-    [Theory]
     [InlineData("  Invented\u00A0 Total \t Fund  ", "Invented Total Fund")]
     [InlineData("AT&T Inc. (Class A)", "AT&T Inc. (Class A)")]
     [InlineData("L\u2019Or\u00E9al 20+ Year \u2013 Fund\u00AE", "L\u2019Or\u00E9al 20+ Year \u2013 Fund\u00AE")]
@@ -70,13 +60,13 @@ public sealed class InstrumentTests
     [Fact]
     public void ARejectedUpdateChangesNothing()
     {
-        var instrument = new Instrument(Guid.CreateVersion7(), "DEMO", "NYSE", "Demo", InstrumentType.Stock, "USD", "US0378331005");
-        Assert.Throws<ArgumentException>(() => instrument.Update("OTHER", "ARCA", "Other", InstrumentType.Etf, "US0378331006"));
-        Assert.Equal(("DEMO", "NYSE", "Demo", InstrumentType.Stock, "US0378331005"),
-            (instrument.Symbol, instrument.ExchangeCode, instrument.Name, instrument.Type, instrument.Isin));
+        var instrument = new Instrument(Guid.CreateVersion7(), "DEMO", "Demo", InstrumentType.Stock, "USD", "US0378331005");
+        Assert.Throws<ArgumentException>(() => instrument.Update("OTHER", "Other", InstrumentType.Etf, "US0378331006"));
+        Assert.Equal(("DEMO", "Demo", InstrumentType.Stock, "US0378331005"),
+            (instrument.Symbol, instrument.Name, instrument.Type, instrument.Isin));
 
-        instrument.Update(" new ", "arca", " New  name ", InstrumentType.Etf, " ");
-        Assert.Equal(("NEW", "ARCA", "New name", InstrumentType.Etf, null, "USD"),
-            (instrument.Symbol, instrument.ExchangeCode, instrument.Name, instrument.Type, instrument.Isin, instrument.CurrencyCode));
+        instrument.Update(" new ", " New  name ", InstrumentType.Etf, " ");
+        Assert.Equal(("NEW", "New name", InstrumentType.Etf, null, "USD"),
+            (instrument.Symbol, instrument.Name, instrument.Type, instrument.Isin, instrument.CurrencyCode));
     }
 }

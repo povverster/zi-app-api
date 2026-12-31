@@ -24,7 +24,6 @@ public sealed class DailyCloseConfiguration : IEntityTypeConfiguration<DailyClos
         builder.Property(x => x.Series).HasColumnName("series").HasConversion<string>().HasMaxLength(32);
         builder.Property(x => x.InstrumentId).HasColumnName("instrument_id");
         builder.HasOne<Instrument>().WithMany().HasForeignKey(x => x.InstrumentId).OnDelete(DeleteBehavior.Restrict);
-        builder.Property(x => x.Venue).HasColumnName("venue").HasMaxLength(32);
         builder.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(3);
         builder.Property(x => x.Source).HasColumnName("source").HasMaxLength(100);
         builder.Property(x => x.SourceSymbol).HasColumnName("source_symbol").HasMaxLength(100);
@@ -32,9 +31,9 @@ public sealed class DailyCloseConfiguration : IEntityTypeConfiguration<DailyClos
         builder.Property(x => x.ClosedAtUtc).HasColumnName("closed_at_utc");
         builder.Property(x => x.Revision).HasColumnName("revision");
         builder.Property(x => x.Level).HasColumnName("level").HasPrecision(28, 12);
-        builder.HasIndex(x => new { x.Source, x.SourceSymbol, x.Venue, x.SessionDate })
+        builder.HasIndex(x => new { x.Source, x.SourceSymbol, x.SessionDate })
             .HasDatabaseName("ix_daily_closes_alias");
-        builder.HasIndex(x => new { x.Series, x.InstrumentId, x.Venue, x.Source, x.SessionDate, x.Revision })
+        builder.HasIndex(x => new { x.Series, x.InstrumentId, x.Source, x.SessionDate, x.Revision })
             .HasDatabaseName("ux_daily_closes_revision").IsUnique().AreNullsDistinct(false);
     }
 }

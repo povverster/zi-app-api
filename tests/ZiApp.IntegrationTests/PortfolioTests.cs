@@ -474,7 +474,7 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
         Guid runId = Guid.CreateVersion7();
         Guid matchId = Guid.CreateVersion7();
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        var instrument = new Instrument(instrumentId, $"T{instrumentId:N}"[..12], "NASDAQ", "Test ETF", InstrumentType.Etf, "USD");
+        var instrument = new Instrument(instrumentId, $"T{instrumentId:N}"[..12], "Test ETF", InstrumentType.Etf, "USD");
         var rate = new ExchangeRate(rateId, "USD", DateOnly.FromDateTime(now.UtcDateTime), 40m, $"Test-{rateId:N}", now);
         var buy = new InvestmentTransaction(buyId, portfolioId, instrumentId, rateId, TradeSide.Buy, now.AddDays(-1), 1m, 100m, 1m);
         var sell = new InvestmentTransaction(sellId, portfolioId, instrumentId, rateId, TradeSide.Sell, now, 1m, 110m, 1m);

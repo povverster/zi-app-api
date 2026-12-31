@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231094627_AllowSplitsWithoutRecorder";
+    public override string LastMigrationId => "20261231180051_RemoveExchangeCodes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -346,12 +346,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("currency_code")
                     .IsFixedLength();
 
-                b.Property<string>("ExchangeCode")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("exchange_code");
-
                 b.Property<string>("Isin")
                     .HasMaxLength(12)
                     .HasColumnType("character(12)")
@@ -384,9 +378,9 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ux_instruments_isin")
                     .HasFilter("isin IS NOT NULL");
 
-                b.HasIndex("Symbol", "ExchangeCode")
+                b.HasIndex("Symbol")
                     .IsUnique()
-                    .HasDatabaseName("ux_instruments_symbol_exchange_code");
+                    .HasDatabaseName("ux_instruments_symbol");
 
                 b.ToTable("instruments", t =>
                     {
@@ -536,20 +530,14 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("source_symbol");
 
-                b.Property<string>("Venue")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("venue");
-
                 b.HasKey("Id");
 
                 b.HasIndex("InstrumentId");
 
-                b.HasIndex("Source", "SourceSymbol", "Venue", "SessionDate")
+                b.HasIndex("Source", "SourceSymbol", "SessionDate")
                     .HasDatabaseName("ix_daily_closes_alias");
 
-                var index = b.HasIndex("Series", "InstrumentId", "Venue", "Source", "SessionDate", "Revision")
+                var index = b.HasIndex("Series", "InstrumentId", "Source", "SessionDate", "Revision")
                     .IsUnique()
                     .HasDatabaseName("ux_daily_closes_revision");
 

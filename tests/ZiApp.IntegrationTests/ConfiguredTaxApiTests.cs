@@ -172,7 +172,7 @@ public sealed class ConfiguredTaxApiTests(ApiFixture fixture) : IClassFixture<Ap
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Guid instrument = Guid.CreateVersion7();
-            db.Instruments.Add(new(instrument, instrument.ToString("N")[..20], "TEST", "Loss", InstrumentType.Stock, "USD"));
+            db.Instruments.Add(new(instrument, instrument.ToString("N")[..20], "Loss", InstrumentType.Stock, "USD"));
             foreach (var (year, side, price) in new[] { (2024, TradeSide.Buy, 1000m), (2025, TradeSide.Sell, 900m) })
             {
                 var at = new DateTimeOffset(year, 1, 1, 12, 0, 0, TimeSpan.Zero);
@@ -328,7 +328,7 @@ public sealed class ConfiguredTaxApiTests(ApiFixture fixture) : IClassFixture<Ap
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.AddRange(new Portfolio(portfolio, actor.Id, "=SUM(1,2)", "USD", DateTimeOffset.UtcNow),
-                new Instrument(instrument, instrument.ToString("N")[..20], "TEST", "Synthetic", InstrumentType.Stock, "USD"));
+                new Instrument(instrument, instrument.ToString("N")[..20], "Synthetic", InstrumentType.Stock, "USD"));
             foreach (var (side, at, price) in new[] { (TradeSide.Buy, new DateTimeOffset(year - 1, 1, 1, 12, 0, 0, TimeSpan.Zero), 1000m),
                 (TradeSide.Sell, new DateTimeOffset(year, 1, 1, 12, 0, 0, TimeSpan.Zero), 1000m + profitUsd) })
             {

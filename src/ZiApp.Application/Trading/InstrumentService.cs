@@ -64,17 +64,16 @@ public sealed class InstrumentService(ICurrentAccount currentAccount, ITradingRe
         }
 
         return !IsValid(input) ? new(null, TradingError.InvalidInput) : await repository.UpdateInstrumentAsync(id,
-            instrument => instrument.Update(input.Symbol, input.ExchangeCode, input.Name, input.Type, input.Isin), cancellationToken);
+            instrument => instrument.Update(input.Symbol, input.Name, input.Type, input.Isin), cancellationToken);
     }
 
     // Shared by single creation and the broker file import, so both apply the same rules.
     internal static Instrument? Build(InstrumentInput? input) => IsValid(input)
-        ? new Instrument(Guid.CreateVersion7(), input.Symbol, input.ExchangeCode, input.Name, input.Type, "USD", input.Isin)
+        ? new Instrument(Guid.CreateVersion7(), input.Symbol, input.Name, input.Type, "USD", input.Isin)
         : null;
 
     private static bool IsValid([NotNullWhen(true)] InstrumentInput? input) => input is not null
         && Instrument.NormalizeSymbol(input.Symbol) is not null
-        && Instrument.NormalizeExchangeCode(input.ExchangeCode) is not null
         && Instrument.NormalizeName(input.Name) is not null
         && Enum.IsDefined(input.Type) && Instrument.IsIsinValid(input.Isin);
 }

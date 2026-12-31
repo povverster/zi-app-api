@@ -11,7 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
-- Catalog symbols, exchange codes, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once, even on another exchange. Existing assets still load. No migration is needed.
+- Catalog symbols, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once. Existing assets still load.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
 - Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash, tax and annual-summary endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
 
@@ -25,9 +25,13 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Removed
 
+- Assets no longer have an exchange code. The symbol identifies an asset, and nothing else used the code. It is gone from the API, the catalog, daily prices and the CSV tax report, which now has 34 columns. Reports saved earlier stay readable and unchanged. Migration `RemoveExchangeCodes` deletes the stored codes. It stops without changes if two assets share a symbol. A downgrade cannot restore the codes and writes `UNKNOWN`. Deploy the matching web release right after the API.
+
 - Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- Super administrators can [delete one or several unused assets](docs/imports/asset-import.md#deleting-assets) with `POST /api/instruments/delete`. `GET /api/instruments/usage` lists the catalog and shows which assets are in use. If trades or dividends use any chosen asset, nothing is deleted.
 
 - Users can [import trades from a Freedom24 file](docs/imports/trade-import.md). A preview shows every change first. The normal import adds new trades and updates changed ones by broker number. A separate replacement also deletes trades that are not in the file and overwrites the owner's corrections. Trades used by a saved tax report stay in the database. The import stops when an asset or earlier purchases are missing. No migration is needed.
 

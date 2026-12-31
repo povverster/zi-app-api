@@ -18,7 +18,7 @@ The alternative for an explicitly price-only view is a securities-only measure a
 
 Use the regular US equity session calendar for this first scope, including holidays, early closes and daylight-saving changes. Compare event instants to the exchange close in America/New_York. Include events at the close. Events after it first appear at the next valuation. This valuation cutoff leaves the original broker timestamp and broker calendar date intact for FIFO tax reporting. Initially support USD instruments with compatible regular-session closes. Other trading calendars require an explicit alignment policy. [Existing historical replay rules](../holdings/splits-and-holdings.md)
 
-Record each observation's series or instrument identity, trading venue, quote currency, session date, close timestamp, exact level, price adjustment or index return type, source and revision. Keep provider symbol mappings effective-dated. Corrections to marks or ledger inputs can change a historical performance view. Preserve provenance so a user can identify the inputs behind each point.
+Record each observation's series or instrument identity, quote currency, session date, close timestamp, exact level, price adjustment or index return type, source and revision. Keep provider symbol mappings effective-dated. Corrections to marks or ledger inputs can change a historical performance view. Preserve provenance so a user can identify the inputs behind each point.
 
 ## Cash, return and comparison
 
@@ -59,12 +59,12 @@ Synthetic data is available now for development and CI. The project has no recor
 
 ## Daily-close store
 
-[IDailyCloseStore](../../src/ZiApp.Application/MarketData/IDailyCloseStore.cs) is the internal import and lookup contract. The table starts empty. Synthetic tests supply all observations. A future importer must identify the source, resolve its symbol to the correct listing on that session date, verify regular-session timing against the exchange calendar and select the correct adjustment or return basis.
+[IDailyCloseStore](../../src/ZiApp.Application/MarketData/IDailyCloseStore.cs) is the internal import and lookup contract. The table starts empty. Synthetic tests supply all observations. A future importer must identify the source, resolve its symbol to the correct asset on that session date, verify regular-session timing against the exchange calendar and select the correct adjustment or return basis.
 
-- Store USD raw security closes against a catalog instrument and its venue. Split-adjusted and dividend-adjusted security inputs are rejected. S&P 500 price and gross total-return levels have distinct series identifiers and no instrument ID.
+- Store USD raw security closes against a catalog instrument. Split-adjusted and dividend-adjusted security inputs are rejected. S&P 500 price and gross total-return levels have distinct series identifiers and no instrument ID.
 - Supply the US session date, actual close instant (microsecond precision), source identifier, observed provider symbol and positive integer source revision. Levels use exact `numeric(28,12)`. A security close may be zero. Index levels must be positive.
-- A revision identifies one series, instrument, venue, source and date. An identical retry returns the original UUID. A changed level, close time or provider symbol for the same revision raises a conflict. A correction uses a higher revision. Earlier revisions remain available in the table. The observed symbol is retained per session and revision. Within a session the store prevents a provider symbol identifying two securities at the same venue.
-- `FindLatestAsync` returns the highest supplied revision for exactly the requested session, series, venue, instrument and source, regardless of arrival order. A missing observation returns null. A caller selects its source explicitly.
+- A revision identifies one series, instrument, source and date. An identical retry returns the original UUID. A changed level, close time or provider symbol for the same revision raises a conflict. A correction uses a higher revision. Earlier revisions remain available in the table. The observed symbol is retained per session and revision. Within a session the store prevents a provider symbol from identifying two securities.
+- `FindLatestAsync` returns the highest supplied revision for exactly the requested session, series, instrument and source, regardless of arrival order. A missing observation returns null. A caller selects its source explicitly.
 - Migration `20261211202733_AddDailyCloses` follows `AddConfiguredTaxReports` and refuses downgrade while the table has observations. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~DailyCloseTests` to exercise the domain rules and disposable PostgreSQL regression. There is no public ingestion endpoint or live data adapter.
 
 ## Portfolio cash statements
@@ -102,12 +102,12 @@ GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06
 
 Use the signed-in owner's cookie. This read-only route supports active and archived portfolios. The two inclusive dates identify the requested window. An empty list means the range contained no completed sessions. Other accounts receive 404. An unauthenticated request returns 401. The route rejects reversed ranges and dates outside the supported calendar with 400. An invalid ledger or decimal overflow returns 409.
 
-The first version, `daily-usd-twr-v1`, uses the whole-account daily time-weighted approximation above. Only the synthetic `fixture` source is enabled. The benchmark key is `Sp500GrossTotalReturn` at venue `US`. Security prices must be raw closes for the instrument's exact venue. A fresh database has no prices or index levels. The integration tests provide synthetic inputs in an isolated database. [Worked API tests](../../tests/ZiApp.IntegrationTests/PortfolioPerformanceTests.cs)
+The first version, `daily-usd-twr-v1`, uses the whole-account daily time-weighted approximation above. Only the synthetic `fixture` source is enabled. The benchmark key is `Sp500GrossTotalReturn`. Security prices must be raw closes. A fresh database has no prices or index levels. The integration tests provide synthetic inputs in an isolated database. [Worked API tests](../../tests/ZiApp.IntegrationTests/PortfolioPerformanceTests.cs)
 
 ### Reading a response
 
 - The root gives the requested `from` and `to`, portfolio ID, method, source, benchmark, current cash revision and ordered `sessions`. All financial numbers are invariant decimal strings. The service reads current trades, splits, cash and observations in one repeatable-read transaction. Corrections can change historical points on the next request.
-- Each session has a date and UTC cutoff, positions with quantities and observation references, `cashUsd`, `securitiesUsd`, `valueUsd` and `benchmarkClose`. An observation includes its ID, revision, venue, symbol and level. The latest revision must match the session close instant. An older valid price never fills a newer mismatched close.
+- Each session has a date and UTC cutoff, positions with quantities and observation references, `cashUsd`, `securitiesUsd`, `valueUsd` and `benchmarkClose`. An observation includes its ID, revision, symbol and level. The latest revision must match the session close instant. An older valid price never fills a newer mismatched close.
 - The first known balance includes all movements and trade cash after the statement opening through that cutoff. The first cash point has null interval totals. Subsequent points expose deposits, withdrawals and net dividends since the preceding close. Trade cash uses execution time, deducts both buy and sell fees and requires no FX link. FIFO quantities include pre-window trades and effective splits.
 - `dailyPercent` is the single-interval return. `portfolioPercent` accumulates from `portfolioSince`. For side-by-side display use the nested `comparison` fields together. Its `since` date can be later when benchmark data is incomplete. The final comparison in the example is shown below.
 

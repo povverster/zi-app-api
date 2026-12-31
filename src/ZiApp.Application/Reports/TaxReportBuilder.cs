@@ -31,7 +31,7 @@ public static class TaxReportBuilder
         var splits = ledger.Splits.Where(s => !s.IsSuperseded && cutoffs.TryGetValue(s.InstrumentId, out var cutoff) && s.EffectiveAtUtc <= cutoff)
             .OrderBy(s => s.EffectiveAtUtc).ThenBy(s => s.FifoOrderId.ToString("D"), StringComparer.Ordinal).ThenBy(s => s.Id).ToList();
         var inputs = new ReportInputs(new(ledger.Portfolio.Id, ledger.Portfolio.Name, ledger.Portfolio.BaseCurrencyCode),
-            trades.Select(t => t.Instrument).DistinctBy(i => i.Id).OrderBy(i => i.Id).Select(InstrumentDetails.From).ToList(),
+            trades.Select(t => t.Instrument).DistinctBy(i => i.Id).OrderBy(i => i.Id).Select(ReportInstrument.From).ToList(),
             trades.Select(t => new ReportTrade(t.Id, t.InstrumentId, t.FifoOrderId, t.Side.ToString(), t.ExecutedAtUtc,
                 t.ExecutedAtOriginal, dates[t.Id], LedgerDecimal.Format(t.Quantity), LedgerDecimal.Format(t.UnitPriceUsd),
                 LedgerDecimal.Format(t.FeeUsd), t.BrokerTransactionId, t.ExchangeRateId, t.ExchangeRateSelectedDate,

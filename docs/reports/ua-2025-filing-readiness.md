@@ -80,7 +80,7 @@ not a substitute for validating the rules.
 
 1. **Coverage and classification:** define the supported legal asset categories,
    exchange/non-exchange distinctions, exemption treatment and required evidence.
-   An instrument's `ExchangeCode` is not proof of each trade's execution venue.
+   ZiApp stores neither the listing exchange nor each trade's execution venue.
    Unsupported assets/activity keep the summary non-filing-ready.
 2. **Losses:** determine applicable restrictions/exceptions, cross-category netting,
    eligible prior-year balances and evidence, including military-levy treatment.

@@ -75,7 +75,7 @@ public sealed class PerformanceTests
         var portfolio = new Portfolio(Guid.CreateVersion7(), Guid.CreateVersion7(), "Test", "USD", DateTimeOffset.UtcNow);
         var statement = CashStatementBuilder.Build(portfolio.Id, input);
         var quotes = UsEquityCalendar.Completed(Start, Start.AddDays(4), DateTimeOffset.MaxValue)
-            .Select(s => new DailyClose(CloseSeries.Sp500GrossTotalReturn, null, "US", "USD", "fixture", "INDEX",
+            .Select(s => new DailyClose(CloseSeries.Sp500GrossTotalReturn, null, "USD", "fixture", "INDEX",
                 s.Date, s.CloseUtc, 1, 100m)).ToList();
         var fixture = new TestLedger(new(new(portfolio, [], []), statement, quotes));
         var service = new PerformanceService(fixture, fixture, TimeProvider.System);

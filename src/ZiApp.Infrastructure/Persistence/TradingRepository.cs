@@ -20,11 +20,11 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
             string term = "%" + search.Replace("\\", "\\\\", StringComparison.Ordinal)
                 .Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
             query = query.Where(item => EF.Functions.ILike(item.Symbol, term, "\\")
-                || EF.Functions.ILike(item.Name, term, "\\") || EF.Functions.ILike(item.ExchangeCode, term, "\\"));
+                || EF.Functions.ILike(item.Name, term, "\\"));
         }
 
         int count = await query.CountAsync(cancellationToken);
-        var items = await query.OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ThenBy(item => item.Id)
+        var items = await query.OrderBy(item => item.Symbol)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         return new(items.Select(InstrumentDetails.From).ToList(), page, pageSize, count);
     }
@@ -35,7 +35,7 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
     public async Task<IReadOnlyList<Instrument>> FindInstrumentsBySymbolAsync(
         IReadOnlyCollection<string> symbols, CancellationToken cancellationToken) =>
         await db.Instruments.AsNoTracking().Where(item => symbols.Contains(item.Symbol))
-            .OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ThenBy(item => item.Id).ToListAsync(cancellationToken);
+            .OrderBy(item => item.Symbol).ToListAsync(cancellationToken);
 
     public async Task<Instrument?> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
     {
@@ -55,13 +55,9 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
         var instrument = await db.Instruments.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (instrument is null) { return new(null, TradingError.NotFound); }
 
-        string previous = instrument.Symbol;
         change(instrument);
-        // Older data can hold one symbol on two exchanges. That must not block fixing the other details.
-        bool newSymbol = instrument.Symbol != previous;
         if (await db.Instruments.AnyAsync(item => item.Id != id
-            && (item.Symbol == instrument.Symbol && (newSymbol || item.ExchangeCode == instrument.ExchangeCode)
-                || item.Isin != null && item.Isin == instrument.Isin), cancellationToken))
+            && (item.Symbol == instrument.Symbol || item.Isin != null && item.Isin == instrument.Isin), cancellationToken))
         {
             db.Entry(instrument).State = EntityState.Detached;
             return new(null, TradingError.Duplicate);
@@ -72,8 +68,7 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
         return new(InstrumentDetails.From(instrument));
     }
 
-    // Broker files name no exchange, so a symbol must identify one asset. The unique index covers only a
-    // symbol together with its exchange. Catalog changes therefore wait for each other and check first.
+    // Catalog changes wait for each other, so a taken symbol or ISIN is found and named before saving.
     internal static async Task<IDbContextTransaction> BeginCatalogChangeAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
