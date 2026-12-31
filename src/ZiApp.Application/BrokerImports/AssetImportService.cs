@@ -75,7 +75,7 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
         }
 
         var instruments = new List<Instrument>();
-        var listings = new HashSet<(string Symbol, string ExchangeCode)>();
+        var symbols = new HashSet<string>(StringComparer.Ordinal);
         var isins = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in input.Instruments)
         {
@@ -84,7 +84,7 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
                 return new(null, AssetImportError.InvalidInput, item?.Symbol);
             }
 
-            if (!listings.Add((instrument.Symbol, instrument.ExchangeCode)) || instrument.Isin is { } isin && !isins.Add(isin))
+            if (!symbols.Add(instrument.Symbol) || instrument.Isin is { } isin && !isins.Add(isin))
             {
                 return new(null, AssetImportError.Duplicate, instrument.Symbol);
             }
@@ -92,8 +92,8 @@ public sealed class AssetImportService(ICurrentAccount currentAccount, ITradingR
             instruments.Add(instrument);
         }
 
-        return await repository.AddInstrumentsAsync(instruments, cancellationToken)
-            ? new(new AssetImportResult(instruments.Select(InstrumentDetails.From).ToList()))
-            : new(null, AssetImportError.Duplicate);
+        return await repository.AddInstrumentsAsync(instruments, cancellationToken) is { } conflict
+            ? new(null, AssetImportError.Duplicate, conflict.Symbol)
+            : new(new AssetImportResult(instruments.Select(InstrumentDetails.From).ToList()));
     }
 }

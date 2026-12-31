@@ -148,7 +148,8 @@ Current-status performs a read-only consistent source comparison:
 
 The response separately identifies whether the run uses the current calculator
 version. A renamed portfolio can change the metadata digest even if financial
-values would be identical. Archive state is not part of that digest. New unrelated
+values would be identical. [Correcting an instrument](../trading/manual-trade-entry.md#instrument-rules-and-corrections)
+does not make the run stale, because no amount depends on its details. Archive state is not part of that digest. New unrelated
 instruments or later trades after the last selected sale do not make it stale.
 These comparisons do not update the saved run. Generate another draft explicitly
 to capture revisions.

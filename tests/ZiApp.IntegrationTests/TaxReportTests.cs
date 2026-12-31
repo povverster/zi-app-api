@@ -122,6 +122,32 @@ public sealed class TaxReportTests(ApiFixture fixture) : IClassFixture<ApiFixtur
     }
 
     [Fact]
+    public async Task CorrectingAnAssetKeepsSavedReportsCurrentAndUnchanged()
+    {
+        using var owner = await ActorAsync();
+        var seed = await SeedAsync(owner);
+        var original = await CreateAsync(owner, seed);
+        using var before = await owner.Client.GetAsync(Path(seed) + $"/{original.Id}/export?format=json");
+        string savedJson = await before.Content.ReadAsStringAsync();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var instrument = await db.Instruments.SingleAsync(item => item.Id == seed.InstrumentId);
+            instrument.Update("N" + seed.InstrumentId.ToString("N")[^20..], "ARCA", "Corrected name", InstrumentType.Etf, TestIsin.Create());
+            await db.SaveChangesAsync();
+        }
+
+        using var status = await owner.Client.GetAsync(Path(seed) + $"/{original.Id}/current-status");
+        var current = await ReadAsync<ReportCurrentStatus>(status);
+        Assert.Equal(("Current", true, original.InputSha256), (current.Status, current.MatchesCurrentInputs, current.CurrentInputSha256));
+        using var after = await owner.Client.GetAsync(Path(seed) + $"/{original.Id}/export?format=json");
+        Assert.Equal(savedJson, await after.Content.ReadAsStringAsync());
+        var next = await CreateAsync(owner, seed);
+        Assert.Equal("Corrected name", Assert.Single(next.Inputs.Instruments).Name);
+        Assert.Equal(original.Totals, next.Totals);
+    }
+
+    [Fact]
     public async Task SplitCorrectionMarksInputsChangedButKeepsTheOriginalSplitSnapshot()
     {
         using var owner = await ActorAsync();

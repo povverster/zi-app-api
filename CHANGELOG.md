@@ -11,6 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Catalog symbols, exchange codes, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once, even on another exchange. Existing assets still load. No migration is needed.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
 - Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash, tax and annual-summary endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
 
@@ -27,6 +28,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- Super administrators can [correct a catalog asset](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections) with `PUT /api/instruments/{id}`. Trades and splits stay linked, and saved tax reports keep the earlier details.
 
 - Super administrators can [add catalog assets from Freedom24 exports](docs/imports/asset-import.md). The API compares the Trades and cash flow files with the catalog and lists the missing stocks and ETFs. The administrator completes them, and all are added or none. Files, trades and payments are not saved. No migration is needed.
 

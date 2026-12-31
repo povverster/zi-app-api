@@ -65,7 +65,11 @@ public sealed class TaxReportRepository(ApplicationDbContext db, TimeProvider cl
         {
             var ledger = await LoadAsync(ownerId, portfolioId, clock.GetUtcNow(), cancellationToken);
             if (ledger is null) { return new(null, ReportError.NotFound); }
-            string currentHash = ReportSnapshot.InputHash(TaxReportBuilder.Prepare(ledger, run.TaxYear).Inputs);
+            var inputs = TaxReportBuilder.Prepare(ledger, run.TaxYear).Inputs;
+            // An administrator can correct an asset's name, symbol, exchange, type or ISIN. No amount depends on them.
+            var savedInstruments = saved.Value.Inputs.Instruments.ToDictionary(item => item.Id);
+            inputs = inputs with { Instruments = inputs.Instruments.Select(item => savedInstruments.GetValueOrDefault(item.Id, item)).ToList() };
+            string currentHash = ReportSnapshot.InputHash(inputs);
             bool matches = currentHash == run.InputSha256;
             return new(new(run.Id, matches ? "Current" : "InputsChanged", matches, run.InputSha256!, currentHash, currentVersion));
         }

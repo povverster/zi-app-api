@@ -43,4 +43,17 @@ public sealed class InstrumentsController(InstrumentService service) : TradingCo
         return result.Value is null ? Failure(result.Error)
             : CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value);
     }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = AuthorizationPolicies.SuperAdmin)]
+    [ValidateAntiforgeryHeader]
+    [ProducesResponseType<InstrumentDetails>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<InstrumentDetails>> Update(Guid id, InstrumentInput input, CancellationToken cancellationToken)
+    {
+        var result = await service.UpdateAsync(id, input, cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(result.Value);
+    }
 }

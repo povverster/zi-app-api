@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 using Npgsql;
 
@@ -36,26 +37,56 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
         await db.Instruments.AsNoTracking().Where(item => symbols.Contains(item.Symbol))
             .OrderBy(item => item.Symbol).ThenBy(item => item.ExchangeCode).ThenBy(item => item.Id).ToListAsync(cancellationToken);
 
-    public Task<bool> AddInstrumentAsync(Instrument instrument, CancellationToken cancellationToken) =>
-        AddInstrumentsAsync([instrument], cancellationToken);
-
-    public async Task<bool> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
+    public async Task<Instrument?> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
     {
+        await using var transaction = await BeginCatalogChangeAsync(cancellationToken);
+        var symbols = instruments.Select(item => item.Symbol).ToArray();
+        var isins = instruments.Where(item => item.Isin is not null).Select(item => item.Isin).ToArray();
+        var taken = await db.Instruments.AsNoTracking()
+            .Where(item => symbols.Contains(item.Symbol) || isins.Contains(item.Isin)).ToListAsync(cancellationToken);
+        if (instruments.FirstOrDefault(item => taken.Any(other => other.Symbol == item.Symbol
+            || other.Isin is not null && other.Isin == item.Isin)) is { } conflict)
+        {
+            return conflict;
+        }
+
         db.Instruments.AddRange(instruments);
-        try
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
+    public async Task<TradingResult<InstrumentDetails>> UpdateInstrumentAsync(
+        Guid id, Action<Instrument> change, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginCatalogChangeAsync(cancellationToken);
+        var instrument = await db.Instruments.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (instrument is null) { return new(null, TradingError.NotFound); }
+
+        string previous = instrument.Symbol;
+        change(instrument);
+        // Older data can hold one symbol on two exchanges. That must not block fixing the other details.
+        bool newSymbol = instrument.Symbol != previous;
+        if (await db.Instruments.AnyAsync(item => item.Id != id
+            && (item.Symbol == instrument.Symbol && (newSymbol || item.ExchangeCode == instrument.ExchangeCode)
+                || item.Isin != null && item.Isin == instrument.Isin), cancellationToken))
         {
-            await db.SaveChangesAsync(cancellationToken);
-            return true;
+            db.Entry(instrument).State = EntityState.Detached;
+            return new(null, TradingError.Duplicate);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: "ux_instruments_symbol_exchange_code" or "ux_instruments_isin",
-        })
-        {
-            foreach (var instrument in instruments) { db.Entry(instrument).State = EntityState.Detached; }
-            return false;
-        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(InstrumentDetails.From(instrument));
+    }
+
+    // Broker files name no exchange, so a symbol must identify one asset. The unique index covers only a
+    // symbol together with its exchange. Catalog changes therefore wait for each other and check first.
+    private async Task<IDbContextTransaction> BeginCatalogChangeAsync(CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('ziapp:instruments'))", cancellationToken);
+        return transaction;
     }
 
     public async Task<TradingPage<TradeDetails>?> ListTradesAsync(Guid ownerId, Guid portfolioId,

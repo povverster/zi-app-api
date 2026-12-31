@@ -254,6 +254,10 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
 
+        using var update = await admin.SendAsync($"/api/instruments/{instrumentId}",
+            new InstrumentInput("CSRF", "TEST", "CSRF Test", InstrumentType.Stock), invalidToken ? "invalid" : "", HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+
         using var list = await owner.Client.GetAsync(Path(portfolioId) + "?includeSuperseded=true");
         Assert.Single((await ReadAsync<TradingPage<TradeDetails>>(list)).Items);
     }
@@ -476,23 +480,129 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         var valid = new InstrumentInput("VALID", "TEST", "Valid", InstrumentType.Stock);
+        using var created = await admin.SendAsync("/api/instruments", valid with { Symbol = "KEEP" });
+        var saved = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
         foreach (var invalid in new[]
         {
             valid with { Symbol = " " }, valid with { Symbol = new string('x', 33) },
             valid with { ExchangeCode = " " }, valid with { Name = new string('x', 301) },
             valid with { Type = (InstrumentType)99 }, valid with { Isin = "SHORT" }, valid with { Isin = "INVALID#ISIN" },
+            valid with { Isin = "US0378331006" }, valid with { Symbol = "VAL ID" }, valid with { ExchangeCode = "TE-ST" },
+            valid with { Name = "V\u0430lid" }, valid with { Symbol = null! }, valid with { Name = null! },
         })
         {
             using var response = await admin.SendAsync("/api/instruments", invalid);
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var update = await admin.SendAsync($"/api/instruments/{saved.Id}", invalid, method: HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
         }
 
-        string isin = "US" + Guid.CreateVersion7().ToString("N")[..10].ToUpperInvariant();
+        using var unchanged = await admin.Client.GetAsync($"/api/instruments/{saved.Id}");
+        Assert.Equal(saved, await ReadAsync<InstrumentDetails>(unchanged));
+
+        string isin = TestIsin.Create();
         using var first = await admin.SendAsync("/api/instruments", valid with { Symbol = "ISIN1", Isin = isin });
         await ReadAsync<InstrumentDetails>(first, HttpStatusCode.Created);
         using var duplicate = await admin.SendAsync("/api/instruments", valid with { Symbol = "ISIN2", Isin = isin.ToLowerInvariant() });
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
     }
+
+    [Fact]
+    public async Task AdministratorsCorrectAssetsWithoutTouchingTradesOrCreatingDuplicates()
+    {
+        using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
+        using Actor owner = await ActorAsync();
+        Guid portfolioId = await PortfolioAsync(owner);
+        string symbol = CatalogSymbol(), otherSymbol = CatalogSymbol(), isin = TestIsin.Create();
+        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(symbol, "NYSE", "Wrong name", InstrumentType.Stock));
+        var asset = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
+        using var otherCreated = await admin.SendAsync("/api/instruments",
+            new InstrumentInput(otherSymbol, "ARCA", "Other", InstrumentType.Etf, isin));
+        await ReadAsync<InstrumentDetails>(otherCreated, HttpStatusCode.Created);
+        TradeDetails trade = await BuyAsync(owner, portfolioId, asset.Id);
+        string path = $"/api/instruments/{asset.Id}";
+        var corrected = new InstrumentInput(symbol.ToLowerInvariant() + ".b", "nasdaq", "  Right   name ", InstrumentType.Etf, TestIsin.Create());
+
+        using var forbidden = await owner.SendAsync(path, corrected, method: HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var missing = await admin.SendAsync($"/api/instruments/{Guid.CreateVersion7()}", corrected, method: HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        foreach (var duplicate in new[] { corrected with { Symbol = otherSymbol }, corrected with { Isin = isin } })
+        {
+            using var conflict = await admin.SendAsync(path, duplicate, method: HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        }
+
+        using var before = await owner.Client.GetAsync(path);
+        Assert.Equal(asset, await ReadAsync<InstrumentDetails>(before));
+
+        // Saving twice also proves that an asset does not count as a duplicate of itself.
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            using var updated = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
+            Assert.Equal(new InstrumentDetails(asset.Id, symbol + ".B", "NASDAQ", "Right name", InstrumentType.Etf, "USD", corrected.Isin),
+                await ReadAsync<InstrumentDetails>(updated));
+        }
+
+        using var tradeAfter = await owner.Client.GetAsync(Path(portfolioId) + $"/{trade.Id}");
+        Assert.Equal(trade, await ReadAsync<TradeDetails>(tradeAfter));
+    }
+
+    [Fact]
+    public async Task SimultaneousChangesCannotGiveTwoAssetsOneSymbol()
+    {
+        using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
+        string symbol = CatalogSymbol();
+        using var created = await admin.SendAsync("/api/instruments", new InstrumentInput(CatalogSymbol(), "TEST", "Renamed", InstrumentType.Stock));
+        var existing = await ReadAsync<InstrumentDetails>(created, HttpStatusCode.Created);
+
+        // Different exchanges, so the unique index alone would accept all of them.
+        var requests = Enumerable.Range(0, 6)
+            .Select(index => admin.SendAsync("/api/instruments", new InstrumentInput(symbol, $"TEST{index}", "Added", InstrumentType.Stock)))
+            .Append(admin.SendAsync($"/api/instruments/{existing.Id}",
+                new InstrumentInput(symbol, "TEST", "Renamed", InstrumentType.Stock), method: HttpMethod.Put));
+        var responses = await Task.WhenAll(requests);
+
+        Assert.Single(responses, response => response.IsSuccessStatusCode);
+        Assert.Equal(6, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        foreach (var response in responses) { response.Dispose(); }
+        using var list = await admin.Client.GetAsync($"/api/instruments?search={symbol}");
+        Assert.Single((await ReadAsync<TradingPage<InstrumentDetails>>(list)).Items);
+    }
+
+    [Fact]
+    public async Task OlderAssetsThatBreakTheRulesStillLoadAndCanBeCorrected()
+    {
+        using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
+        const string oldName = "V\u0430lid";
+        string symbol = CatalogSymbol(), wrongIsin = "US000000000X";
+        Guid first = Guid.CreateVersion7(), second = Guid.CreateVersion7();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            // Saved before the rules existed: one symbol on two exchanges, a Cyrillic letter and a wrong ISIN.
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlAsync($"""
+                INSERT INTO instruments (id, symbol, exchange_code, name, type, currency_code, isin)
+                VALUES ({first}, {symbol}, 'NYSE', {oldName}, 'Stock', 'USD', {wrongIsin}),
+                       ({second}, {symbol}, 'ARCA', 'Second', 'Stock', 'USD', NULL)
+                """);
+        }
+
+        string path = $"/api/instruments/{first}";
+        using var get = await admin.Client.GetAsync(path);
+        Assert.Equal(oldName, (await ReadAsync<InstrumentDetails>(get)).Name);
+
+        var corrected = new InstrumentInput(symbol, "NYSE", "Valid", InstrumentType.Stock);
+        using var name = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
+        Assert.Equal("Valid", (await ReadAsync<InstrumentDetails>(name)).Name);
+        using var sameListing = await admin.SendAsync(path, corrected with { ExchangeCode = "ARCA" }, method: HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.Conflict, sameListing.StatusCode);
+        using var renamed = await admin.SendAsync(path, corrected with { Symbol = CatalogSymbol() }, method: HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
+        using var back = await admin.SendAsync(path, corrected, method: HttpMethod.Put);
+        Assert.Equal(HttpStatusCode.Conflict, back.StatusCode);
+    }
+
+    private static string CatalogSymbol() => "E" + Guid.CreateVersion7().ToString("N")[^20..].ToUpperInvariant();
 
     [Theory]
     [InlineData(true)]
@@ -588,9 +698,9 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         public HttpClient Client { get; } = client;
         public Guid Id { get; } = id;
         public string Token { get; set; } = token;
-        public async Task<HttpResponseMessage> SendAsync(string path, object body, string? csrf = null)
+        public async Task<HttpResponseMessage> SendAsync(string path, object body, string? csrf = null, HttpMethod? method = null)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body, options: JsonOptions) };
+            using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path) { Content = JsonContent.Create(body, options: JsonOptions) };
             string selected = csrf ?? Token;
             if (selected.Length > 0) { request.Headers.Add("X-CSRF-TOKEN", selected); }
             return await Client.SendAsync(request);

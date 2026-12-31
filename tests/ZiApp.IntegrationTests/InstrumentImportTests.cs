@@ -56,7 +56,7 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
         string first = Symbol(), second = Symbol();
         using var response = await admin.AddAsync(
             new InstrumentInput(first, " arca ", " First Fund ", InstrumentType.Etf),
-            new InstrumentInput(second, "NYSE", "Second Company", InstrumentType.Stock, Isin()));
+            new InstrumentInput(second, "NYSE", "Second Company", InstrumentType.Stock, TestIsin.Create()));
         var result = await ReadAsync<AssetImportResult>(response);
 
         Assert.Equal([first, second], result.Added.Select(item => item.Symbol));
@@ -74,16 +74,19 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
     public async Task OneRejectedAssetLeavesTheCatalogUnchanged()
     {
         using Client admin = await SignInAsync(AccountRole.SuperAdmin);
-        string isin = Isin();
+        string isin = TestIsin.Create();
         var valid = new InstrumentInput(Symbol(), "TEST", "Valid", InstrumentType.Stock, isin);
         using var saved = await admin.AddAsync(valid);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         int before = await CountAsync();
         var other = valid with { Symbol = Symbol(), Isin = null };
 
-        await AssertProblemAsync(await admin.AddAsync(other, valid with { Isin = null }), HttpStatusCode.Conflict, "Duplicate", null);
-        await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = Symbol() }), HttpStatusCode.Conflict, "Duplicate", null);
-        await AssertProblemAsync(await admin.AddAsync(other, other with { Symbol = other.Symbol.ToLowerInvariant() }),
+        // The broker names no exchange, so the same symbol on another exchange is a duplicate too.
+        await AssertProblemAsync(await admin.AddAsync(other, valid with { Isin = null, ExchangeCode = "NYSE" }),
+            HttpStatusCode.Conflict, "Duplicate", valid.Symbol);
+        string sameIsin = Symbol();
+        await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = sameIsin }), HttpStatusCode.Conflict, "Duplicate", sameIsin);
+        await AssertProblemAsync(await admin.AddAsync(other, other with { Symbol = other.Symbol.ToLowerInvariant(), ExchangeCode = "NYSE" }),
             HttpStatusCode.Conflict, "Duplicate", other.Symbol);
         await AssertProblemAsync(await admin.AddAsync(other, valid with { Symbol = "BAD", ExchangeCode = " " }),
             HttpStatusCode.BadRequest, "InvalidInput", "BAD");
@@ -137,8 +140,6 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
     }
 
     private static string Symbol() => "I" + Guid.CreateVersion7().ToString("N")[^20..].ToUpperInvariant();
-
-    private static string Isin() => Guid.CreateVersion7().ToString("N")[^12..].ToUpperInvariant();
 
     private async Task<int> CountAsync()
     {
