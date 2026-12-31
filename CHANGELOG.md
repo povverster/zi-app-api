@@ -28,6 +28,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Super administrators can [add catalog assets from Freedom24 exports](docs/imports/asset-import.md). The API compares the Trades and cash flow files with the catalog and lists the missing stocks and ETFs. The administrator completes them, and all are added or none. Files, trades and payments are not saved. No migration is needed.
+
 - Everyone can [change their own name, email and password](docs/security/authentication.md#change-your-own-account). Changing the email or password needs the current password. An email address that another account uses is refused with `409 EmailTaken`.
 
 - Super administrators can [manage the other accounts](docs/security/authentication.md#manage-other-accounts): list them, change the name, email or role, reset a password, and disable, enable or permanently delete an account. Deleting needs the account name and also removes the person's portfolios, trades, cash records and tax reports. Shared stocks, exchange rates and splits stay. Portfolio data is never included. An administrator cannot disable, demote or delete their own account, so at least one always remains. Apply the `AllowSplitsWithoutRecorder` migration before starting this version. It changes no rows.
