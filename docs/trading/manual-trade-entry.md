@@ -29,12 +29,13 @@ creation returns `403`. Responses have `Cache-Control: no-store`.
 | GET | `/api/instruments/{id}` | `200`, instrument |
 | POST | `/api/instruments` | Admin-only `201`, instrument and Location |
 | PUT | `/api/instruments/{id}` | Admin-only `200`, the [corrected instrument](#instrument-rules-and-corrections) |
-| POST | `/api/instruments/import` | Admin-only `200`, several instruments at once. See [asset import](../imports/asset-import.md) |
+| POST | `/api/instruments/import` | Admin-only `200`, adds, renames and deletes several instruments. See [asset import](../imports/asset-import.md) |
 | GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades |
 | GET | `/api/portfolios/{portfolioId}/trades/{id}` | `200`, including a superseded original |
 | POST | `/api/portfolios/{portfolioId}/trades` | `201`, trade and Location |
 | POST | `/api/portfolios/{portfolioId}/trades/{id}/corrections` | `201`, replacement trade and Location |
 | GET | `/api/portfolios/{portfolioId}/trades/corrections` | `200`, paginated correction audit |
+| POST | `/api/portfolios/{portfolioId}/trades/import` | `200`, several trades from a broker file. See [trade import](../imports/trade-import.md) |
 
 All lists accept `page` (default 1) and `pageSize` (default 20, maximum 100).
 The page must be positive and its offset must fit a signed 32-bit integer.
@@ -178,8 +179,8 @@ they are historical snapshots, not recalculated current results. Future reportin
 must detect changed inputs and create a new versioned run.
 
 Archived portfolios remain readable but cannot receive creates or corrections
-until restored. There is no in-place PUT, hard DELETE, or trade cancellation/void
-endpoint. Complete cancellation requires a later audited policy, not deleting rows.
+until restored. There is no in-place PUT, DELETE, or cancellation endpoint for a single trade.
+Trades are deleted only when the owner [replaces all trades with a broker file](../imports/trade-import.md#replacement).
 
 ### Errors
 

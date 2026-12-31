@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,17 +37,19 @@ public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixtu
         var requests = Endpoints()
             .Where(item => HasPolicy(item, AuthorizationPolicies.User))
             .SelectMany(item => item.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods
-                .Select(method => (Method: method, Path: Path(item))))
+                .Select(method => (Method: method, Path: Path(item),
+                    IsUpload: Action(item).Parameters.Any(parameter => parameter.ParameterType == typeof(IFormFile)))))
             .ToArray();
         Assert.NotEmpty(requests);
 
-        foreach (var (method, path) in requests)
+        foreach (var (method, path, isUpload) in requests)
         {
             using var request = new HttpRequestMessage(new HttpMethod(method), path);
             request.Headers.Add("X-CSRF-TOKEN", token);
             if (method is "POST" or "PUT")
             {
-                request.Content = JsonContent.Create(new { });
+                // Another content type is refused before the role is checked.
+                request.Content = isUpload ? new MultipartFormDataContent() : JsonContent.Create(new { });
             }
 
             using HttpResponseMessage response = await client.SendAsync(request);

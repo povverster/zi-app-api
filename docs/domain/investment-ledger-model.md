@@ -55,7 +55,8 @@ A correction marks the original superseded, appends a replacement, and records
 the actor, reason, timestamp, and old/new IDs in `trade_corrections`. Replacements
 keep the original `FifoOrderId` and start with unresolved FX. Current results must
 exclude superseded rows; audit/report snapshots still reference original records.
-There is no hard-delete or trade-void endpoint.
+A single trade cannot be deleted or voided. Only the owner's confirmed
+[replacement from a broker file](../imports/trade-import.md#replacement) deletes trades, and it keeps those used by a saved report.
 
 An exchange-rate record stores currency, effective date, UAH rate, source, and
 retrieval timestamp. New NBU records additionally preserve calculation date,
@@ -131,7 +132,8 @@ has no delete or update operation. Source snapshots are never refreshed in place
   four audit fields and a rate link together, with a restricted actor-account FK;
 - broker transaction ID is unique among current trades in a portfolio when provided;
 - each original trade has at most one correction, each replacement belongs to one
-  correction, and audit foreign keys prevent deletion of referenced trades/accounts;
+  correction, and audit foreign keys prevent deletion of referenced trades/accounts.
+  A [replacement](../imports/trade-import.md#replacement) deletes the correction history first;
 - quantities, prices, exchange rates, and split ratios are positive;
 - fees are non-negative;
 - a split numerator and denominator cannot be equal;
@@ -146,7 +148,7 @@ has no delete or update operation. Source snapshots are never refreshed in place
 
 ## Deferred to later stages
 
-- automated broker import and its format/absolute-instant interpretation;
+- broker import of deposits, withdrawals and dividends. [Trades](../imports/trade-import.md) are imported;
 - audited complete trade cancellation/voiding;
 - audited handling of future NBU revisions and optional batch rate resolution;
 - gross dividends, withholding taxes, and transfers. Net dividend credits, deposits and withdrawals for performance are held in [portfolio cash statements](../performance/portfolio-performance.md#portfolio-cash-statements);

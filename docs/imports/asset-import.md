@@ -1,9 +1,17 @@
-# Add catalog assets from broker files
+# Import catalog assets from broker files
 
-Super administrators can find the stocks and ETFs named in Freedom24 exports that the
-catalog does not have yet, complete them and add them together. This reads assets only.
-It never saves trades, payments, account details or the files. Importing a person's own
-operations is a later stage and will need these assets to exist first.
+Super administrators can compare the catalog with the stocks and ETFs named in Freedom24 exports.
+This reads assets only. It never saves trades, payments, account details or the files.
+Users [import their own trades](trade-import.md) separately, after these assets exist.
+
+There are two ways to save:
+
+| Option | Adds missing assets | Corrects names | Deletes assets that are not in the files |
+| --- | --- | --- | --- |
+| Import | Yes | Yes | No |
+| Replace (danger zone) | Yes | Yes | Yes, unless one of them is in use |
+
+Either every change is saved, or none.
 
 ## Files
 
@@ -30,7 +38,7 @@ Both require a super administrator and `X-CSRF-TOKEN`. Follow the
 | Method | Path | Result |
 | --- | --- | --- |
 | POST | `/api/instruments/import/preview` | 200, the comparison. Saves nothing |
-| POST | `/api/instruments/import` | 200, the added assets |
+| POST | `/api/instruments/import` | 200, the added assets and the numbers of renamed and deleted ones |
 
 Send 1–10 workbooks as `multipart/form-data` in the `files` field, at most 2 MB in total.
 The public nginx site has the same limit. An invented response:
@@ -39,31 +47,53 @@ The public nginx site has the same limit. An invented response:
 {
   "missing": [{ "symbol": "DEMO", "name": "Invented Fund ETF" }, { "symbol": "TEST", "name": null }],
   "existing": [],
-  "unsupportedTickers": ["FAKE.EU"]
+  "unsupportedTickers": ["FAKE.EU"],
+  "renamed": [
+    { "id": "019a0000-0000-7000-8000-000000000001", "symbol": "OLD", "name": "Old Name", "fileName": "New Name" }
+  ],
+  "notInFiles": [
+    { "id": "019a0000-0000-7000-8000-000000000002", "symbol": "EXTRA", "name": "Unused Fund", "isUsed": false, "splits": 1 }
+  ]
 }
 ```
 
 The files do not name the exchange, so a symbol already in the catalog on any exchange counts as existing.
-Then send the completed assets, up to 500 at once:
+`renamed` lists assets whose name in the files differs from the catalog. `notInFiles` lists every other catalog asset.
+
+Then send what the administrator confirmed. New assets are limited to 500 at once.
+`names` and `delete` are optional and take IDs from the preview:
 
 ```json
 {
   "instruments": [
     { "symbol": "DEMO", "exchangeCode": "ARCA", "name": "Invented Fund ETF", "type": "Etf", "isin": null }
-  ]
+  ],
+  "names": [{ "id": "019a0000-0000-7000-8000-000000000001", "name": "New Name" }],
+  "delete": ["019a0000-0000-7000-8000-000000000002"]
 }
 ```
 
 The rules are the same as for [one catalog instrument](../trading/manual-trade-entry.md#instrument-rules-and-corrections).
-All assets are added, or none.
+
+## Deleting assets
+
+This is the only way to delete a catalog asset. It is permanent, for every user, and also deletes
+the asset's splits and stored daily prices.
+
+An asset is in use when any trade or dividend of any user points to it, including replaced trades and archived
+portfolios. If one asset in `delete` is in use, the whole request is refused with `InUse` and nothing changes.
+The check and the deletion hold the exclusive ledger lock, so no trade can start to use the asset in between.
+Any future way to delete an asset must follow the same rule.
 
 ## Errors
 
 | Status and code | Meaning | `subject` |
 | --- | --- | --- |
 | 400 `UnsupportedFile` | Not a supported export. No file was used | File name |
-| 400 `InvalidInput` | No files, too many files, or an incomplete asset | Symbol, when known |
+| 400 `InvalidInput` | No files, too many files, no changes, or an incomplete asset | Symbol, when known |
 | 409 `Duplicate` | The symbol or ISIN is repeated or already taken | Symbol |
+| 409 `InUse` | Trades or dividends use an asset in `delete` | Symbols |
+| 409 `Changed` | An asset in `names` or `delete` no longer exists | |
 
 A request over the size limit returns 400 from the API, or 413 when nginx stops it first.
 The connection closes early, so a browser may report a network error instead. Missing sessions return 401 and regular users 403.

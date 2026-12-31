@@ -39,16 +39,8 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
 
     public async Task<Instrument?> AddInstrumentsAsync(IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
     {
-        await using var transaction = await BeginCatalogChangeAsync(cancellationToken);
-        var symbols = instruments.Select(item => item.Symbol).ToArray();
-        var isins = instruments.Where(item => item.Isin is not null).Select(item => item.Isin).ToArray();
-        var taken = await db.Instruments.AsNoTracking()
-            .Where(item => symbols.Contains(item.Symbol) || isins.Contains(item.Isin)).ToListAsync(cancellationToken);
-        if (instruments.FirstOrDefault(item => taken.Any(other => other.Symbol == item.Symbol
-            || other.Isin is not null && other.Isin == item.Isin)) is { } conflict)
-        {
-            return conflict;
-        }
+        await using var transaction = await BeginCatalogChangeAsync(db, cancellationToken);
+        if (await FindTakenAsync(db, instruments, cancellationToken) is { } conflict) { return conflict; }
 
         db.Instruments.AddRange(instruments);
         await db.SaveChangesAsync(cancellationToken);
@@ -59,7 +51,7 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
     public async Task<TradingResult<InstrumentDetails>> UpdateInstrumentAsync(
         Guid id, Action<Instrument> change, CancellationToken cancellationToken)
     {
-        await using var transaction = await BeginCatalogChangeAsync(cancellationToken);
+        await using var transaction = await BeginCatalogChangeAsync(db, cancellationToken);
         var instrument = await db.Instruments.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (instrument is null) { return new(null, TradingError.NotFound); }
 
@@ -82,11 +74,23 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
 
     // Broker files name no exchange, so a symbol must identify one asset. The unique index covers only a
     // symbol together with its exchange. Catalog changes therefore wait for each other and check first.
-    private async Task<IDbContextTransaction> BeginCatalogChangeAsync(CancellationToken cancellationToken)
+    internal static async Task<IDbContextTransaction> BeginCatalogChangeAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext('ziapp:instruments'))", cancellationToken);
         return transaction;
+    }
+
+    /// <summary>Returns the first new asset whose symbol or ISIN already exists. Call it inside a catalog change.</summary>
+    internal static async Task<Instrument?> FindTakenAsync(
+        ApplicationDbContext db, IReadOnlyCollection<Instrument> instruments, CancellationToken cancellationToken)
+    {
+        var symbols = instruments.Select(item => item.Symbol).ToArray();
+        var isins = instruments.Where(item => item.Isin is not null).Select(item => item.Isin).ToArray();
+        var taken = await db.Instruments.AsNoTracking()
+            .Where(item => symbols.Contains(item.Symbol) || isins.Contains(item.Isin)).ToListAsync(cancellationToken);
+        return instruments.FirstOrDefault(item => taken.Any(other => other.Symbol == item.Symbol
+            || other.Isin is not null && other.Isin == item.Isin));
     }
 
     public async Task<TradingPage<TradeDetails>?> ListTradesAsync(Guid ownerId, Guid portfolioId,

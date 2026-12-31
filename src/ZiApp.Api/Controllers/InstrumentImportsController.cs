@@ -7,7 +7,7 @@ using ZiApp.Application.Security;
 
 namespace ZiApp.Api.Controllers;
 
-// Adds catalog stocks and ETFs from broker files. It never reads or saves anyone's operations.
+// Adds, renames and deletes catalog stocks and ETFs from broker files. It never reads or saves anyone's operations.
 [ApiController]
 [Authorize(Policy = AuthorizationPolicies.SuperAdmin)]
 [Route("api/instruments/import")]
@@ -60,7 +60,9 @@ public sealed class InstrumentImportsController(AssetImportService service) : Co
         {
             AssetImportError.UnsupportedFile => (400, "This file is not a Freedom24 Trades or cash flow export in English."),
             AssetImportError.InvalidInput => (400, "Invalid input. Check the files, names, exchange codes and ISINs."),
-            AssetImportError.Duplicate => (409, "An asset with the same symbol or ISIN already exists. Nothing was added."),
+            AssetImportError.Duplicate => (409, "An asset with the same symbol or ISIN already exists. Nothing was changed."),
+            AssetImportError.InUse => (409, "Assets that trades or dividends use cannot be deleted. Nothing was changed."),
+            AssetImportError.Changed => (409, "The catalog changed after the preview. Nothing was changed."),
             _ => throw new InvalidOperationException("The asset import returned no result."),
         };
         return Problem(statusCode: status, title: title,

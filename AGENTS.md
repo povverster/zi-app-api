@@ -117,6 +117,8 @@ Keep all four checkouts separate.
 - Corrections append a replacement and audit record, preserving original inputs and
   saved report snapshots. Use only current (not superseded) trades for current results.
   Preserve `FifoOrderId` across corrections and pass it to the FIFO calculator.
+  The one exception is the owner's confirmed broker file replacement, which deletes trades
+  that are not in the file. It keeps trades used by a saved report as superseded rows.
   Quantity-changing writers must take the shared ledger advisory lock BEFORE a
   portfolio row lock; global split writers take its exclusive side before locking
   affected portfolios in ID order. Future import/transfer/void writers must comply.
@@ -193,6 +195,7 @@ Keep all four checkouts separate.
 - [Portfolio API contract and acceptance checks](docs/portfolios/portfolio-management.md)
 - [Instrument/trade contract, corrections, and migration](docs/trading/manual-trade-entry.md)
 - [Catalog assets from broker files](docs/imports/asset-import.md)
+- [Trades from broker files](docs/imports/trade-import.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
@@ -389,8 +392,9 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
 10. [ ] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
     - [x] [Catalog assets from exports](docs/imports/asset-import.md), for super administrators.
-    - [ ] A user's trades. Skip known broker numbers, never overwrite or delete. Save all new
-      trades or none. Stop when an asset is missing or a split appears to be missing.
+    - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
+      The danger zone replacement also deletes trades that are not in the file.
+    - [x] The same two options for catalog assets. An asset in use can never be deleted, by any route.
     - [ ] Deposits, withdrawals, deposit fees, dividends and withheld tax, with broker numbers.
       Count a EUR deposit as the USD received after conversion.
     - [ ] Resolve NBU rates for many trades at once.
@@ -414,6 +418,7 @@ Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check
 Daily valuations verified on 2026-12-12 with locked restore, Release build, EF model check, 141 unit tests, 229 integration tests and three offline example checks. No new migration.
 Asset import verified on 2026-12-31 with a Release build, EF model check, 156 unit tests and 268 integration tests on disposable databases. No new migration.
 Asset editing verified on 2026-12-31 with a Release build, EF model check, 197 unit tests and 272 integration tests on disposable databases. No new migration. `Instrument` holds the [catalog rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Every catalog change takes one PostgreSQL advisory lock, because the unique index allows the same symbol on two exchanges.
+Trade import and asset replacement verified on 2026-12-31 with a Release build, EF model check, 232 unit tests and 286 integration tests on disposable databases. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
