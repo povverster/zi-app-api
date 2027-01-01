@@ -12,7 +12,7 @@ user-approved 2025 Ukrainian personal foreign-broker stock/ETF-sales scope; it i
 still has open legal, FX, fee, FIFO, loss, rounding and form-version gates.
 Existing [one-portfolio reports](draft-tax-reports.md) remain independent and unchanged.
 
-The [2025 preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) consumes this contract in all three languages. On 2026-12-11, the 34 annual-summary unit tests and 19 API/migration integration tests passed. Real browser acceptance also verified that a corrected sale and a new portfolio change the comparison while the saved JSON remains byte-identical.
+The [preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) consumes this contract in all three languages. On 2026-12-11, the 34 annual-summary unit tests and 19 API/migration integration tests passed. Real browser acceptance also verified that a corrected sale and a new portfolio change the comparison while the saved JSON remains byte-identical.
 
 ## HTTP contract
 
@@ -29,7 +29,8 @@ existing cookie plus `X-CSRF-TOKEN` flow.
 | GET | `/api/annual-summaries/{id}/current-status` | Separate current-source comparison |
 
 There are no update/delete, CSV, official-form, submission or tax-payable endpoints.
-Only year 2025 is supported. Multiple annual drafts for that year are allowed.
+`taxYear` is a year from 2000 through the current UTC year. A year can have several
+annual drafts. It was limited to 2025 until 2027-01-01.
 Sources are selected explicitly, never automatically switched to the latest report.
 
 Example POST; replace example IDs with owned saved portfolio-report IDs:
@@ -95,7 +96,7 @@ For `priorLossCoverage: "Provided"`, each claim has:
 }
 ```
 
-Origin year is 2000–2024. Amounts are nonnegative; previously used cannot exceed
+Origin year is from 2000 to the year before `taxYear`. Amounts are nonnegative; previously used cannot exceed
 the claim. These checks establish input consistency only. Claims are never
 deducted, accepted, or combined into an eligible carry-forward balance.
 Evidence/coverage references are plain text; the server never fetches URLs.
@@ -128,7 +129,7 @@ extra filing rounding.
 
 ## Coverage, duplicates and integrity
 
-- At most one report per portfolio. Sources must belong to this owner, match 2025
+- At most one report per portfolio. Sources must belong to this owner, match `taxYear`
   and have complete, hash-verified snapshots. Archived portfolios are supported.
   Foreign or mismatched portfolio/report IDs return not found without metadata leaks.
 - Repeated trade IDs or stable FIFO keys are rejected. Broker execution IDs are
@@ -180,6 +181,9 @@ It adds only `annual_preparation_drafts` and its owner FK/index/checks; it does 
 alter trades, prior snapshots, calculated values or source precision.
 Snapshot text preserves exact exported bytes. Downgrade works only while this
 table is empty; it refuses to destroy saved annual drafts.
+`20270101200520_AllowAnnualSummariesForAnyYear` only widens the year check. Saved
+drafts stay as they are. Its downgrade refuses to run while a draft of a year other
+than 2025 is saved.
 
 Confirm and back up the target, use a controlled migration window and follow
 [README migration instructions](../../README.md#apply-pending-migrations).

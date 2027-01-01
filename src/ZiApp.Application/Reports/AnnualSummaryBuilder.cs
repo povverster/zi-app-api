@@ -12,7 +12,7 @@ public static class AnnualSummaryBuilder
     public static bool ValidInput(CreateAnnualSummaryInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.TaxYear != 2025 || !input.PortfolioCoverageConfirmed || !input.NoOverlapConfirmed
+        if (input.TaxYear is < 2000 or > 9998 || !input.PortfolioCoverageConfirmed || !input.NoOverlapConfirmed
             || input.Reports is null || input.ExternalInvestments is null || input.PriorLossClaims is null
             || input.Reports.Count > AnnualSummarySnapshot.MaxReports || input.ExternalInvestments.Count > 100 || input.PriorLossClaims.Count > 50
             || !CoverageValid(input.ExternalCoverage, input.ExternalInvestments.Count)
@@ -27,7 +27,7 @@ public static class AnnualSummaryBuilder
             || input.ExternalInvestments.Select(e => e.Reference.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()
                 != input.ExternalInvestments.Count)
         { return false; }
-        return !input.PriorLossClaims.Any(c => c is null || c.OriginYear is < 2000 or >= 2025
+        return !input.PriorLossClaims.Any(c => c is null || c.OriginYear < 2000 || c.OriginYear >= input.TaxYear
             || !AnnualAmounts.IsInput(c.AmountUah) || !AnnualAmounts.IsInput(c.PreviouslyUsedUah)
             || !Text(c.EvidenceReference, 1000)
             || decimal.Parse(c.PreviouslyUsedUah, CultureInfo.InvariantCulture) > decimal.Parse(c.AmountUah, CultureInfo.InvariantCulture));

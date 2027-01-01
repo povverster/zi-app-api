@@ -74,7 +74,8 @@ public sealed class AnnualSummaryTests
     }
 
     [Theory]
-    [InlineData("year")]
+    [InlineData("early-year")]
+    [InlineData("late-year")]
     [InlineData("duplicate")]
     [InlineData("coverage")]
     [InlineData("overlap")]
@@ -93,7 +94,8 @@ public sealed class AnnualSummaryTests
         var external = new ExternalInvestmentInput("ref", "Broker", "2025", "1", "statement");
         input = mode switch
         {
-            "year" => input with { TaxYear = 2024 },
+            "early-year" => input with { TaxYear = 1999 },
+            "late-year" => input with { TaxYear = 9999 },
             "duplicate" => input with { Reports = [input.Reports[0], input.Reports[0]] },
             "coverage" => input with { PortfolioCoverageConfirmed = false },
             "overlap" => input with { NoOverlapConfirmed = false },
@@ -162,6 +164,27 @@ public sealed class AnnualSummaryTests
         var runs = new[] { Seal(WithTrades(Document("1"), Row())), Seal(WithTrades(Document("2"), Row())) };
         var input = Input(runs) with { Reports = runs.Select(r => new AnnualReportSelection(r.PortfolioId, r.Id, r.PortfolioId.ToString())).ToArray() };
         Assert.Contains("PossibleDuplicateTrades", Build(input, runs).Document.ReviewIssues);
+    }
+
+    [Theory]
+    [InlineData(2024)]
+    [InlineData(2026)]
+    public void AnyYearIsBuiltFromItsOwnReportsAndEarlierLosses(int year)
+    {
+        var source = Seal(Document("-4000") with { TaxYear = year });
+        var input = Input(source) with
+        {
+            TaxYear = year,
+            PriorLossCoverage = "Provided",
+            PriorLossClaims = [new(year - 1, "1", "0", "ref")]
+        };
+        var built = Build(input, source);
+        Assert.Equal(year, built.Draft.TaxYear);
+        Assert.Equal("-4000", built.Document.SelectedReportsSubtotal.ProfitUah);
+        Assert.Equal(year, AnnualSummarySnapshot.Read(built.Draft).Value!.TaxYear);
+        Assert.False(AnnualSummaryBuilder.ValidInput(input with { PriorLossClaims = [new(year, "1", "0", "ref")] }));
+        Assert.Equal(AnnualSummaryError.InvalidInput,
+            Assert.Throws<AnnualSummaryValidationException>(() => Build(input with { TaxYear = year + 1 }, source)).Error);
     }
 
     [Fact]

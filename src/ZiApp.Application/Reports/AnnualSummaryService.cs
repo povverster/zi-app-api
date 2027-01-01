@@ -5,13 +5,14 @@ using ZiApp.Application.Trading;
 
 namespace ZiApp.Application.Reports;
 
-public sealed class AnnualSummaryService(ICurrentAccount account, IAnnualSummaryRepository repository)
+public sealed class AnnualSummaryService(ICurrentAccount account, IAnnualSummaryRepository repository, TimeProvider clock)
 {
     public async Task<AnnualResult<AnnualSummaryDocument>> CreateAsync(CreateAnnualSummaryInput input, CancellationToken cancellationToken)
     {
         Guid? owner = await account.GetActiveAccountIdAsync(cancellationToken);
         if (owner is null) { return new(null, AnnualSummaryError.AccountUnavailable); }
-        if (!AnnualSummaryBuilder.ValidInput(input)) { return new(null, AnnualSummaryError.InvalidInput); }
+        if (!AnnualSummaryBuilder.ValidInput(input) || input.TaxYear > clock.GetUtcNow().Year)
+        { return new(null, AnnualSummaryError.InvalidInput); }
         return await repository.CreateAsync(owner.Value, input, cancellationToken);
     }
 

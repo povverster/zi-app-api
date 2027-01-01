@@ -143,6 +143,27 @@ public sealed class AnnualSummaryApiTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.Unauthorized, inactivePost.StatusCode);
     }
 
+    [Fact]
+    public async Task EveryYearUpToTheCurrentOneCanBeSaved()
+    {
+        using var owner = await ActorAsync();
+        var report = await SeedAsync(owner);
+        int current = DateTimeOffset.UtcNow.Year;
+        foreach (int year in new[] { 2024, current })
+        {
+            using var created = await owner.PostAsync($"/api/portfolios/{report.PortfolioId}/tax-reports", new CreateReportInput(year));
+            var input = Input(await ReadAsync<TaxReportDocument>(created, HttpStatusCode.Created)) with { TaxYear = year };
+            using var response = await owner.PostAsync(Path, input);
+            var saved = await ReadAsync<AnnualSummaryDocument>(response, HttpStatusCode.Created);
+            using var read = await owner.Client.GetAsync($"{Path}/{saved.Id}");
+            Assert.Equal(year, (await ReadAsync<AnnualSummaryDocument>(read)).TaxYear);
+        }
+        using var list = await owner.Client.GetAsync(Path);
+        Assert.Equal([current, 2024], (await ReadAsync<TradingPage<AnnualSummaryListItem>>(list)).Items.Select(s => s.TaxYear));
+        using var future = await owner.PostAsync(Path, Input() with { TaxYear = current + 1 });
+        await ErrorAsync(future, 400, "InvalidInput");
+    }
+
     [Theory]
     [InlineData("duplicate", 400, "InvalidInput")]
     [InlineData("same-portfolio", 400, "InvalidInput")]

@@ -158,7 +158,8 @@ Keep all four checkouts separate.
   the user-configured calculation tool. The review-package request was superseded.
 - The user approved a separate taxpayer-year summary including relevant portfolios,
   external investments and prior-loss claims. Keep one-portfolio drafts unchanged.
-  Annual preparation drafts are implemented separately for 2025: explicit owned
+  Annual preparation drafts are implemented separately for any year from 2000
+  through the current UTC year: explicit owned
   report IDs, compatible policy tuples, signed exact subtotals, external coverage
   and unverified loss claims. Claims do not reduce subtotals. Require explicit
   coverage/overlap review; unknown amounts stay null and readiness stays false.
@@ -216,7 +217,7 @@ official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-The web app supports annual FIFO drafts, per-portfolio configured taxes and the 2025 annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
+The web app supports annual FIFO drafts, per-portfolio configured taxes and the annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
 
 At this stage the API and EF tool used Identity/EF 10.0.16. See the current handoff for today's SDK and runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
 
@@ -432,6 +433,7 @@ Deposit and dividend import verified on 2027-01-01 with a Release build, EF mode
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
+Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
@@ -458,14 +460,15 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
 The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
 The model snapshot is not another migration. These upgrades preserve existing data.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade
 blocks loss of response provenance/resolution history; split downgrade blocks loss
 of split provenance/correction history. Draft-report downgrade refuses to erase
 saved snapshots or coerce calculated matches back to numeric(28,12) with data loss.
-Annual-preparation downgrade refuses to erase any saved annual snapshot.
+Annual-preparation downgrade refuses to erase any saved annual snapshot. The downgrade of `AllowAnnualSummariesForAnyYear`
+refuses to run while a summary of a year other than 2025 is saved.
 Configured-tax downgrade refuses to erase settings revisions or configured reports.
 Use forward migrations and a controlled schema window, backing up the confirmed target.
 Drain older API
