@@ -11,6 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- [Annual summaries](docs/reports/annual-preparation-drafts.md) can be saved for any year from 2000 to the current one instead of 2025 only. A prior-year loss must come from a year before the summary. Saved summaries are unchanged. Migration: `20270101200520_AllowAnnualSummariesForAnyYear`.
 - The cash of a trade is rounded to whole cents, as the broker settles it. Performance values can change by a fraction of a cent.
 - Catalog symbols, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once. Existing assets still load.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.

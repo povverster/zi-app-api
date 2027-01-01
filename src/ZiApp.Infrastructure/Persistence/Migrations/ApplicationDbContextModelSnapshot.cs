@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101134049_AddPortfolioBalances";
+    public override string LastMigrationId => "20270101200520_AllowAnnualSummariesForAnyYear";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -770,7 +770,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_annual_preparation_hash", "snapshot_sha256 ~ '^[0-9A-F]{64}$'");
 
-                        t.HasCheckConstraint("ck_annual_preparation_year", "tax_year = 2025");
+                        t.HasCheckConstraint("ck_annual_preparation_year", "tax_year BETWEEN 2000 AND 9998");
                     });
             });
 

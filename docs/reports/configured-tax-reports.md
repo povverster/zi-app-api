@@ -24,7 +24,7 @@ forms, submission and statutory-policy certification are separate future work.
 - This stage does not apply prior-year loss deductions, external investment
   amounts, withholding credits, exemptions, or cross-portfolio netting.
   The existing [annual preparation](annual-preparation-drafts.md) workflow remains
-  separate, 2025-only and unchanged; its claims are still unverified/not deducted.
+  separate; its claims are still unverified/not deducted.
 
 ## Calculation and precision
 
@@ -206,10 +206,10 @@ See the [synthetic examples](../domain/synthetic-examples.md) for the independen
 2. This product clarification supersedes the earlier blocking specialist-review
    step and review-package request. Do not reopen that blocker for user-configured
    reports. Keep the old research as optional official-filing background.
-3. The [configured tax screens](../../../zi-app-web/docs/configured-tax-ui.md) use this contract. The separate [2025 annual preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) selects annual FIFO draft IDs and has its own signed subtotals and review issues.
+3. The [configured tax screens](../../../zi-app-web/docs/configured-tax-ui.md) use this contract. The separate [annual preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) selects annual FIFO draft IDs and has its own signed subtotals and review issues.
 4. Dividends are still deferred by explicit user choice. The saved 9% example
    rate is not an implemented dividend ledger or withholding calculation.
-5. Preserve one-portfolio drafts, the separate 2025 annual preparation API,
+5. Preserve one-portfolio drafts, the separate annual preparation API,
    original broker dates, FIFO, and historical report/settings snapshots.
 6. Do not silently apply carryforward claims or sum individual portfolio tax
    amounts into a taxpayer-wide bill. Request scope before adding those workflows.

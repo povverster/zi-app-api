@@ -12,7 +12,8 @@ public sealed class AnnualPreparationDraft
     {
         Id = DomainGuard.RequiredId(id, nameof(id));
         OwnerAccountId = DomainGuard.RequiredId(ownerAccountId, nameof(ownerAccountId));
-        ArgumentOutOfRangeException.ThrowIfNotEqual(taxYear, 2025);
+        ArgumentOutOfRangeException.ThrowIfLessThan(taxYear, 2000);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(taxYear, 9998);
         TaxYear = taxYear;
         CreatedAtUtc = createdAtUtc;
         SchemaVersion = DomainGuard.RequiredText(schemaVersion, 100, nameof(schemaVersion));

@@ -187,7 +187,7 @@ CSV financial columns should be imported as text to prevent spreadsheet precisio
 The [2025 review](docs/reports/ua-2025-filing-readiness.md) records official-source
 findings and open legal, FX, fee, loss, rounding and form-version questions.
 The separate [annual preparation API](docs/reports/annual-preparation-drafts.md)
-is implemented for 2025. POST `/api/annual-summaries` with explicit owned report
+is implemented for any year up to the current one. POST `/api/annual-summaries` with explicit owned report
 IDs, reviewed coverage/overlap confirmations, external inputs and prior-loss
 claims. GET history, `/{id}`, `/{id}/export` (JSON) and `/{id}/current-status`.
 Existing one-portfolio reports remain unchanged. Both workflows are drafts:
@@ -195,7 +195,8 @@ no official tax payable, accepted loss deduction or filing form is implemented.
 
 Apply `20261003152645_AddAnnualPreparationDrafts` after `AddDraftTaxReports`
 before using these endpoints. It adds a separate snapshot table without changing
-existing data; downgrade protects saved drafts. Your local database is not
+existing data; downgrade protects saved drafts. Years other than 2025 also need
+`20270101200520_AllowAnnualSummariesForAnyYear`. Your local database is not
 automatically migrated by application startup or the automated test suite.
 
 The [worked FIFO example](docs/domain/synthetic-examples.md) shows how to verify both currencies with invented trades. The three-portfolio regression covers both reporting workflows.
@@ -234,7 +235,7 @@ rewrite old reports. Official filing forms are not part of this workflow.
 
 Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
 No existing data reset is needed. This task did not migrate your local database.
-The [portfolio tax screens](../zi-app-web/docs/configured-tax-ui.md) use the same-origin proxy to port 5050. The [2025 annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the [annual summary API](docs/reports/annual-preparation-drafts.md) to combine saved FIFO results, capture coverage gaps and export the saved JSON.
+The [portfolio tax screens](../zi-app-web/docs/configured-tax-ui.md) use the same-origin proxy to port 5050. The [annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the [annual summary API](docs/reports/annual-preparation-drafts.md) to combine saved FIFO results, capture coverage gaps and export the saved JSON.
 
 Use ASP.NET Core 11.0.1 or a newer 11.0 patch. Identity, EF Core and the repository EF tool are pinned to 11.0.1. Refresh the base images when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 
