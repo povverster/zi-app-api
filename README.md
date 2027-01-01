@@ -138,8 +138,11 @@ an API key. GET reads cached data/status; CSRF-protected POST fetches/resolves:
 - `POST /api/exchange-rates/usd/{date}/fetch`
 - `GET /api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate`
 - `POST /api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate/resolve`
+- `GET /api/portfolios/{portfolioId}/trades/exchange-rates/pending`
+- `POST /api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending`
 
-No background rate import, cache overwrite, or automatic trade backfill is enabled.
+The last one resolves [all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once).
+No background rate import, cache overwrite, or automatic resolution is enabled.
 
 ## Splits and holdings
 

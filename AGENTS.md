@@ -345,7 +345,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 3. [x] NBU exchange-rate integration: exact-date retrieval including weekends/
    holidays, missing-rate rejection, provenance, retries, and explicit resolution.
    Use broker dates without conversion, even for old records. Preserve source
-   inputs, legacy links, and saved reports. No scheduler/batch import is included.
+   inputs, legacy links, and saved reports. No scheduler is included.
 4. [x] Split management and holdings/realized-results workflows: audited global
    splits and corrections, private positions/open lots/FIFO matches, resolved-rate
    checks, current-revision historical cutoffs, and stable ordering. V2 preserves
@@ -397,7 +397,8 @@ one stage with relevant tests and a documented acceptance check before moving on
     - [x] The same two options for catalog assets. An asset in use can never be deleted, by any route.
     - [ ] Deposits, withdrawals, deposit fees, dividends and withheld tax, with broker numbers.
       Count a EUR deposit as the USD received after conversion.
-    - [ ] Resolve NBU rates for many trades at once.
+    - [x] [NBU rates for all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once).
+      The client repeats short calls until `nextAfter` is null.
     - [ ] Balance records (date, account balance, S&P 500 level) after the import is finished.
 
     Other later workflows: dividend tax reports, transfers preserving original lots,
@@ -420,6 +421,7 @@ Asset import verified on 2026-12-31 with a Release build, EF model check, 156 un
 Asset editing verified on 2026-12-31 with a Release build, EF model check, 197 unit tests and 272 integration tests on disposable databases. No new migration. `Instrument` holds the [catalog rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Every catalog change takes one PostgreSQL advisory lock, so a taken symbol or ISIN is found and named before saving.
 Trade import and asset replacement verified on 2026-12-31 with a Release build, EF model check, 232 unit tests and 286 integration tests on disposable databases. No new migration.
 Exchange code removal and asset deletion verified on 2026-12-31 with a Release build, EF model check, 227 unit tests and 288 integration tests on disposable databases. `ReportInstrument` keeps an optional `ExchangeCode` only because the checksum of older saved reports covers it.
+Bulk NBU rate resolution verified on 2027-01-01 with a Release build, EF model check, 227 unit tests and 296 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

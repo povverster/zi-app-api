@@ -62,9 +62,9 @@ The API Dockerfile installs `tzdata` for this guard because
 
 ## HTTP contract
 
-All four endpoints require a signed-in active account. The two POST endpoints
+All endpoints require a signed-in active account. The POST endpoints
 require `X-CSRF-TOKEN`; follow the [authentication guide](../security/authentication.md).
-They have no request body and do not accept a chosen rate, date, or owner for a trade.
+They do not accept a chosen rate, date, or owner for a trade. Only `resolve-pending` has a request body.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
@@ -72,6 +72,8 @@ They have no request body and do not accept a chosen rate, date, or owner for a 
 | POST | `/api/exchange-rates/usd/{date}/fetch` | Return cache hit or fetch, validate, and store; does not attach to trades |
 | GET | `/api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate` | Owner-scoped status and linked-rate provenance |
 | POST | `/api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate/resolve` | Select broker date, fetch/cache, and attach once with resolution audit |
+| GET | `/api/portfolios/{portfolioId}/trades/exchange-rates/pending` | Count current trades without a rate: `{ "pending": 138 }` |
+| POST | `/api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending` | Resolve [all pending trades](#all-pending-trades-at-once), a few dates per call |
 
 Successful calls return 200. Dates in URLs use `yyyy-MM-dd`. Official rates are
 shared public data; trade details remain owner-only. Super administrators get 403.
@@ -92,11 +94,31 @@ The normal trade contract also exposes the same rate status:
 - `LinkedUnverified`: an older link without the new selection/provenance audit.
 - `Resolved`: attached with recorded selection policy, date, actor, and time.
 
-**`isTaxReady` remains false for every status.** No background scheduler, batch
-backfill, or automatic resolution at trade creation is added. Resolve explicitly
-per trade. Current nonsuperseded resolved trades feed the
+**`isTaxReady` remains false for every status.** No background scheduler or
+automatic resolution at trade creation is added. Resolve one trade or all pending
+trades explicitly. Current nonsuperseded resolved trades feed the
 [holdings/FIFO workflow](../holdings/splits-and-holdings.md), available as of
 2026-10-02. Rate resolution itself still does not calculate or save a report.
+
+### All pending trades at once
+
+Added on 2027-01-01 for portfolios with many imported trades. `resolve-pending` applies
+the same broker-date policy, NBU validation and audit fields as a single resolution.
+Trades on the same date share one stored rate. Replaced trades and older links are not touched.
+
+One call handles up to 10 dates, oldest first, and starts no new date after five seconds.
+This keeps each request short. Send `{ "after": null }` first, then repeat with the returned
+`nextAfter` until it is null:
+
+```json
+{ "resolved": 14, "pending": 124, "nextAfter": "2025-03-14", "missingDates": [] }
+```
+
+- `resolved` counts the trades that received a rate in this call. `pending` counts those still without one.
+- `missingDates` lists dates for which NBU returned no usable rate. Their trades stay pending, and later dates continue.
+- If NBU is unavailable, the rates found so far in the call are kept. The next call returns `UpstreamUnavailable` when its first date still fails.
+- A trade with an inconsistent broker timestamp stays pending and is not in `missingDates`.
+- Portfolio state and trades are read again under the portfolio lock before rates are attached.
 
 ## Immutability, concurrency, and correction
 

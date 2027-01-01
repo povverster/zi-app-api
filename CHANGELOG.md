@@ -31,6 +31,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Users can [get the NBU rates of all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once) with `POST /api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending`. `GET .../exchange-rates/pending` counts the trades without a rate. The date rules and the stored proof of each rate are the same as for a single trade. No migration is needed.
+
 - Super administrators can [delete one or several unused assets](docs/imports/asset-import.md#deleting-assets) with `POST /api/instruments/delete`. `GET /api/instruments/usage` lists the catalog and shows which assets are in use. If trades or dividends use any chosen asset, nothing is deleted.
 
 - Users can [import trades from a Freedom24 file](docs/imports/trade-import.md). A preview shows every change first. The normal import adds new trades and updates changed ones by broker number. A separate replacement also deletes trades that are not in the file and overwrites the owner's corrections. Trades used by a saved tax report stay in the database. The import stops when an asset or earlier purchases are missing. No migration is needed.
