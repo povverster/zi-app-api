@@ -42,6 +42,13 @@ public sealed class PerformanceTests
     }
 
     [Fact]
+    public async Task ABrokerFeeLowersTheReturnAndIsNotAWithdrawal()
+    {
+        var points = await SeriesAsync(new(0, Opening, "100", Through, Through, [new(CashMovementKind.Fee, "1", "2025-02-04T17:00:00Z")]));
+        Assert.Equal(("99", "0", "-1"), (points[1].CashUsd, points[1].WithdrawalsUsd, points[1].DailyPercent));
+    }
+
+    [Fact]
     public async Task AnUnfundedPeriodBreaksTheReturnChain()
     {
         var points = await SeriesAsync(new(0, Opening, "100", Through, Through, [

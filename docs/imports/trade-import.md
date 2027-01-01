@@ -2,7 +2,7 @@
 
 A user can import the stock and ETF trades of one Freedom24 export into their own USD portfolio.
 The file is compared with the portfolio first. Nothing is saved until the user confirms that comparison.
-Deposits, withdrawals and dividends are a later stage.
+[Deposits and dividends](cash-import.md) have their own import.
 
 There are two ways to save:
 

@@ -4,11 +4,24 @@ using ZiApp.Domain.Portfolios;
 
 namespace ZiApp.Application.Portfolios;
 
-public sealed record CashMovementInput(CashMovementKind Kind, string AmountUsd, string EffectiveAt, Guid? InstrumentId = null);
+/// <param name="DeductedUsd">A deposit fee or withheld tax that <paramref name="AmountUsd"/> no longer contains.</param>
+/// <param name="BrokerOperationIds">Set only by an import. Send it back unchanged.</param>
+public sealed record CashMovementInput(CashMovementKind Kind, string AmountUsd, string EffectiveAt, Guid? InstrumentId = null,
+    string? DeductedUsd = null, string? BrokerOperationIds = null);
 public sealed record CashStatementInput(int? ExpectedRevision, string OpeningAt, string OpeningUsd,
     string? FlowsConfirmedThrough, string? DividendsConfirmedThrough, IReadOnlyList<CashMovementInput> Movements);
+/// <param name="Symbol">The asset of a dividend, only for reading.</param>
 public sealed record CashMovementDetails(CashMovementKind Kind, string AmountUsd, string EffectiveAtOriginal,
-    DateTimeOffset EffectiveAtUtc, Guid? InstrumentId);
+    DateTimeOffset EffectiveAtUtc, Guid? InstrumentId, string DeductedUsd, string? BrokerOperationIds, string? Symbol = null)
+{
+    public static CashMovementDetails From(PortfolioCashMovement movement)
+    {
+        ArgumentNullException.ThrowIfNull(movement);
+        return new(movement.Kind, LedgerDecimal.Format(movement.AmountUsd), movement.EffectiveAtOriginal, movement.EffectiveAtUtc,
+            movement.InstrumentId, LedgerDecimal.Format(movement.DeductedUsd), movement.BrokerOperationIds);
+    }
+}
+
 public sealed record CashStatementDetails(int Revision, DateTimeOffset? OpeningAtUtc, string? OpeningUsd,
     DateTimeOffset? FlowsConfirmedThroughUtc, DateTimeOffset? DividendsConfirmedThroughUtc,
     IReadOnlyList<CashMovementDetails> Movements)
@@ -17,8 +30,7 @@ public sealed record CashStatementDetails(int Revision, DateTimeOffset? OpeningA
         ? new(0, null, null, null, null, [])
         : new(statement.Revision, statement.OpeningAtUtc, LedgerDecimal.Format(statement.OpeningUsd),
             statement.FlowsConfirmedThroughUtc, statement.DividendsConfirmedThroughUtc,
-            statement.Movements.OrderBy(x => x.Line).Select(x => new CashMovementDetails(x.Kind,
-                LedgerDecimal.Format(x.AmountUsd), x.EffectiveAtOriginal, x.EffectiveAtUtc, x.InstrumentId)).ToList());
+            statement.Movements.OrderBy(x => x.Line).Select(CashMovementDetails.From).ToList());
 }
 
 public enum CashError { NotFound, Archived, StaleRevision, InvalidInput }
@@ -32,6 +44,8 @@ public interface IPortfolioCashRepository
 
 public static class CashStatementBuilder
 {
+    public const int MaximumOperationIds = 1000;
+
     public static PortfolioCashStatement? Build(Guid portfolioId, CashStatementInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -55,7 +69,7 @@ public static class CashStatementBuilder
             if (item is null || !Enum.IsDefined(item.Kind) || item.InstrumentId == Guid.Empty ||
                 (item.InstrumentId.HasValue && item.Kind != CashMovementKind.NetDividend) ||
                 !TradingValidation.TryInstant(item.EffectiveAt, out var instant) || instant <= openingAt ||
-                !TradingValidation.TryAmount(item.AmountUsd, false, out decimal amount))
+                !TryAmounts(item, out decimal amount, out decimal deducted))
             {
                 return null;
             }
@@ -64,11 +78,31 @@ public static class CashStatementBuilder
             {
                 StatementId = statement.Id, Line = statement.Movements.Count + 1, Kind = item.Kind,
                 EffectiveAtOriginal = item.EffectiveAt, EffectiveAtUtc = instant, AmountUsd = amount,
-                InstrumentId = item.InstrumentId,
+                InstrumentId = item.InstrumentId, DeductedUsd = deducted, BrokerOperationIds = item.BrokerOperationIds,
             });
         }
 
         return statement;
+    }
+
+    // Only the broker can take a dividend back or refund its tax, so a movement entered by hand stays positive.
+    private static bool TryAmounts(CashMovementInput item, out decimal amount, out decimal deducted)
+    {
+        bool imported = item.BrokerOperationIds is not null;
+        bool signed = imported && item.Kind == CashMovementKind.NetDividend;
+        deducted = 0m;
+        return TrySigned(item.AmountUsd, signed, out amount) && amount != 0m
+            && (item.DeductedUsd is null || TrySigned(item.DeductedUsd, signed, out deducted))
+            && (deducted == 0m || item.Kind is CashMovementKind.Deposit or CashMovementKind.NetDividend)
+            && (!imported || TradingValidation.IsTextValid(item.BrokerOperationIds, MaximumOperationIds));
+    }
+
+    private static bool TrySigned(string? text, bool signed, out decimal value)
+    {
+        bool negative = signed && text?.StartsWith('-') == true;
+        bool valid = TradingValidation.TryAmount(negative ? text![1..] : text, true, out value);
+        if (negative) { value = -value; }
+        return valid;
     }
 
     private static bool TryCoverage(string? text, DateTimeOffset opening, out DateTimeOffset? through)

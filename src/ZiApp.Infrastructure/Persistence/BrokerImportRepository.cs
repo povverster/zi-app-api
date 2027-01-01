@@ -66,6 +66,33 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
         }
     }
 
+    public async Task<bool> ImportCashAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
+        Func<CashImportLedger, PortfolioCashStatement?> decide, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(decide);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // No administrator can delete an asset of these dividends before they are saved.
+        await LedgerWriteLock.SharedAsync(db, cancellationToken);
+        var portfolios = await db.Portfolios.FromSql(
+            $"SELECT * FROM portfolios WHERE id = {portfolioId} AND owner_account_id = {ownerId} FOR UPDATE")
+            .AsNoTracking().ToListAsync(cancellationToken);
+        if (portfolios.Count == 0) { return false; }
+
+        var statement = await db.Set<PortfolioCashStatement>().AsNoTracking().Include(item => item.Movements)
+            .Where(item => item.PortfolioId == portfolioId).OrderByDescending(item => item.Revision).FirstOrDefaultAsync(cancellationToken);
+        var used = statement?.Movements.Select(item => item.InstrumentId).OfType<Guid>().Distinct().ToArray() ?? [];
+        var instruments = await db.Instruments.AsNoTracking().Where(item => symbols.Contains(item.Symbol) || used.Contains(item.Id))
+            .OrderBy(item => item.Symbol).ToListAsync(cancellationToken);
+        var trades = await db.InvestmentTransactions.AsNoTracking()
+            .Where(item => item.PortfolioId == portfolioId && !item.IsSuperseded).ToListAsync(cancellationToken);
+        if (decide(new(portfolios[0], instruments, trades, statement)) is not { } next) { return true; }
+
+        db.Add(next);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<AssetUsage>> ListAssetUsageAsync(
         IReadOnlyCollection<string> exceptSymbols, CancellationToken cancellationToken) =>
         await db.Instruments.AsNoTracking().Where(item => !exceptSymbols.Contains(item.Symbol))

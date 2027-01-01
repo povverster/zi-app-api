@@ -11,6 +11,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- The cash of a trade is rounded to whole cents, as the broker settles it. Performance values can change by a fraction of a cent.
 - Catalog symbols, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once. Existing assets still load.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
 - Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash, tax and annual-summary endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
@@ -30,6 +31,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- Users can [import deposits and dividends](docs/imports/cash-import.md) from the Freedom24 cash flow and Trades files into the cash statement. Deposits are saved after their fee, euros as the dollars received, and dividends after the withheld tax. The broker's operation numbers are kept, so the same files never add anything twice. The preview shows the calculated cash to compare with the broker. A separate replacement deletes movements that are not in the files. Migration `ImportCashOperations` adds two columns and the movement kind `Fee`. Saved statements are unchanged.
 
 - Users can [get the NBU rates of all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once) with `POST /api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending`. `GET .../exchange-rates/pending` counts the trades without a rate. The date rules and the stored proof of each rate are the same as for a single trade. No migration is needed.
 

@@ -196,6 +196,7 @@ Keep all four checkouts separate.
 - [Instrument/trade contract, corrections, and migration](docs/trading/manual-trade-entry.md)
 - [Catalog assets from broker files](docs/imports/asset-import.md)
 - [Trades from broker files](docs/imports/trade-import.md)
+- [Deposits and dividends from broker files](docs/imports/cash-import.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
@@ -395,8 +396,8 @@ one stage with relevant tests and a documented acceptance check before moving on
     - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
       The danger zone replacement also deletes trades that are not in the file.
     - [x] The same two options for catalog assets. An asset in use can never be deleted, by any route.
-    - [ ] Deposits, withdrawals, deposit fees, dividends and withheld tax, with broker numbers.
-      Count a EUR deposit as the USD received after conversion.
+    - [x] [Deposits, deposit fees, dividends and withheld tax](docs/imports/cash-import.md), with broker numbers.
+      A EUR deposit counts as the USD received. Outgoing transfers stop the import until an export shows their format.
     - [x] [NBU rates for all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once).
       The client repeats short calls until `nextAfter` is null.
     - [ ] Balance records (date, account balance, S&P 500 level) after the import is finished.
@@ -422,6 +423,7 @@ Asset editing verified on 2026-12-31 with a Release build, EF model check, 197 u
 Trade import and asset replacement verified on 2026-12-31 with a Release build, EF model check, 232 unit tests and 286 integration tests on disposable databases. No new migration.
 Exchange code removal and asset deletion verified on 2026-12-31 with a Release build, EF model check, 227 unit tests and 288 integration tests on disposable databases. `ReportInstrument` keeps an optional `ExchangeCode` only because the checksum of older saved reports covers it.
 Bulk NBU rate resolution verified on 2027-01-01 with a Release build, EF model check, 227 unit tests and 296 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
+Deposit and dividend import verified on 2027-01-01 with a Release build, EF model check, 272 unit tests and 301 integration tests on disposable databases. Migration `20270101121348_ImportCashOperations`.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 
@@ -448,7 +450,7 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`. Its upgrade stops if two assets share a symbol. Its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrade refuses to erase any saved revision.
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee.
 The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
 The model snapshot is not another migration. These upgrades preserve existing data.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade

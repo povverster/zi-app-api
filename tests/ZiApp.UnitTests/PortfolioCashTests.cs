@@ -37,4 +37,31 @@ public sealed class PortfolioCashTests
         });
         Assert.Equal(0.000000000001m, Assert.Single(result!.Movements).AmountUsd);
     }
+
+    [Theory]
+    [InlineData(CashMovementKind.Deposit, "98", "2", null, true)]
+    [InlineData(CashMovementKind.Deposit, "98", "2", "1 2", true)]
+    [InlineData(CashMovementKind.NetDividend, "-5", "-1", "1 2", true)]
+    [InlineData(CashMovementKind.NetDividend, "3", "-3", "1 2", true)]
+    [InlineData(CashMovementKind.Fee, "3", null, null, true)]
+    // Only an imported dividend can be negative.
+    [InlineData(CashMovementKind.NetDividend, "-5", null, null, false)]
+    [InlineData(CashMovementKind.NetDividend, "3", "-3", null, false)]
+    [InlineData(CashMovementKind.Deposit, "-5", null, "1", false)]
+    [InlineData(CashMovementKind.Deposit, "5", "-1", "1", false)]
+    [InlineData(CashMovementKind.NetDividend, "-0", null, "1", false)]
+    [InlineData(CashMovementKind.NetDividend, "--5", null, "1", false)]
+    [InlineData(CashMovementKind.Fee, "3", "1", null, false)]
+    [InlineData(CashMovementKind.Withdrawal, "3", "1", null, false)]
+    [InlineData(CashMovementKind.Deposit, "3", null, " ", false)]
+    public void DeductedAmountsAndSignsFollowTheKind(CashMovementKind kind, string amount, string? deducted, string? numbers, bool valid)
+    {
+        var input = new CashStatementInput(0, Opening, "0", null, null, [new(kind, amount, Later, null, deducted, numbers)]);
+        var movement = CashStatementBuilder.Build(Guid.CreateVersion7(), input)?.Movements[0];
+
+        Assert.Equal(valid, movement is not null);
+        if (movement is null) { return; }
+        Assert.Equal((amount, deducted ?? "0", numbers), (movement.AmountUsd.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            movement.DeductedUsd.ToString(System.Globalization.CultureInfo.InvariantCulture), movement.BrokerOperationIds));
+    }
 }

@@ -514,7 +514,7 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
             using var request = new HttpRequestMessage(method, path);
             if (body is not null)
             {
-                request.Content = JsonContent.Create(body);
+                request.Content = body as HttpContent ?? JsonContent.Create(body);
             }
 
             request.Headers.Add("X-CSRF-TOKEN", csrfToken);
