@@ -39,7 +39,7 @@ public static class PeriodTaxReportBuilder
         var taxes = years.Select(year => Tax(year, sources.TaxRates[year], sales[year], payments[year],
             IsWhole(year, from, to) ? EarlierLoss(results, year) : null)).ToList();
         return new(new(from, to, now, Total(parts.SelectMany(part => part.Sales)), Total(parts.SelectMany(part => part.Payments)),
-            taxes, Money(taxes.Sum(tax => Amount(tax.TotalUah))), parts.Select(Details).ToList()), [], []);
+            taxes, sales.OrderBy(group => group.Key).Select(ByAsset).ToList(), Money(taxes.Sum(tax => Amount(tax.TotalUah))), parts.Select(Details).ToList()), [], []);
     }
 
     private static bool IsWhole(int year, DateOnly from, DateOnly to) => from <= new DateOnly(year, 1, 1) && to >= new DateOnly(year, 12, 31);
@@ -56,13 +56,26 @@ public static class PeriodTaxReportBuilder
             {
                 var sale = trades[Guid.Parse(item.Match.SaleId)];
                 var purchase = trades[Guid.Parse(item.Match.PurchaseLotId)];
-                return (sale.ExecutedAtUtc, Sale: new Sale(dates[sale.Id], item.Match, new(sale.Id, purchase.Id, sale.Instrument.Symbol,
+                return (sale.ExecutedAtUtc, Sale: new Sale(dates[sale.Id], sale.InstrumentId, item.Match, new(sale.Id, purchase.Id, sale.Instrument.Symbol,
                     sale.Instrument.Name, dates[sale.Id], LedgerDecimal.Format(sale.ExchangeRate!.RateToUah), dates[purchase.Id],
                     LedgerDecimal.Format(purchase.ExchangeRate!.RateToUah), LedgerDecimal.Format(item.Match.MatchedQuantity), Total([item.Match]))));
             })
             // The sort is stable, so the parts of one sale stay in the order of their purchases.
             .OrderBy(item => item.Sale.SoldOn).ThenBy(item => item.ExecutedAtUtc).Select(item => item.Sale).ToList();
     }
+
+    /// <summary>Rounds like the form: the amounts of an asset first, and then only whole hundredths are added.</summary>
+    private static PeriodAssetYear ByAsset(IGrouping<int, Sale> year)
+    {
+        var assets = year.GroupBy(sale => sale.InstrumentId).Select(sales => (sales.First().Row.Symbol, sales.First().Row.Name,
+                Proceeds: Hundredths(sales.Sum(sale => sale.Match.SaleProceedsUah)),
+                Cost: Hundredths(sales.Sum(sale => sale.Match.PurchaseCostUah + sale.Match.ExpensesUah))))
+            .OrderBy(asset => asset.Symbol, StringComparer.Ordinal).ToList();
+        return new(year.Key, assets.Select(asset => new PeriodAsset(asset.Symbol, asset.Name, Amounts(asset.Proceeds, asset.Cost))).ToList(),
+            Amounts(assets.Sum(asset => asset.Proceeds), assets.Sum(asset => asset.Cost)));
+    }
+
+    private static PeriodAssetAmounts Amounts(decimal proceeds, decimal cost) => new(Money(proceeds), Money(cost), Money(proceeds - cost));
 
     private static PeriodTaxYear Tax(int year, TaxSettingsRevision rates, IEnumerable<Sale> sales, IEnumerable<DividendPayment> payments, decimal? earlierLoss)
     {
@@ -109,11 +122,13 @@ public static class PeriodTaxReportBuilder
     // Sharing a fee between purchases leaves a remainder in the last of 28 digits. It must not move a tax across half a cent.
     private static decimal Exact(decimal value) => Math.Round(value, 10, MidpointRounding.AwayFromZero);
 
+    private static decimal Hundredths(decimal value) => Math.Round(Exact(value), 2, MidpointRounding.AwayFromZero);
+
     private static decimal Amount(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
 
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 
-    private sealed record Sale(DateOnly SoldOn, RealizedTaxLotMatch Match, PeriodSale Row);
+    private sealed record Sale(DateOnly SoldOn, Guid InstrumentId, RealizedTaxLotMatch Match, PeriodSale Row);
 
     private sealed record Part(PeriodSource Source, List<Sale> Sales, List<DividendPayment> Payments);
 }

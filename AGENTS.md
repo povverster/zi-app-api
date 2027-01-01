@@ -442,6 +442,8 @@ Dividend overview verified on 2027-01-01 with a Release build, EF model check, 2
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
+Sales by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 299 unit tests and 322 integration tests on disposable databases. No new migration.
+
 Tax report for any dates verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 321 integration tests on disposable databases. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
