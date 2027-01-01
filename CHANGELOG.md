@@ -33,6 +33,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- `GET /api/tax-report` calculates a [tax report for any dates](docs/reports/period-tax-report.md): every sale, every dividend and the tax on them, for one portfolio or all portfolios. A whole year also counts losses left from earlier years. Nothing is stored and no migration is needed. The saved drafts, tax reports and annual summaries are unchanged.
+
 - `GET /api/portfolios/{portfolioId}/dividends` shows the [dividends](docs/portfolios/dividends.md) of a portfolio with the received amounts and the withheld tax, in total, by year, by asset and for each payment. It reads the latest cash statement. No migration is needed.
 
 - [Holdings](docs/holdings/splits-and-holdings.md#holdings-response-and-cutoffs) include the time, side and rate of their trades and the time and ratio of their splits, so a client can name them without more requests. Existing fields are unchanged.

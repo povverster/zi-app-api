@@ -20,7 +20,7 @@ public sealed class TaxReportRepository(ApplicationDbContext db, TimeProvider cl
             DateTimeOffset now = clock.GetUtcNow();
             // PostgreSQL timestamps retain microseconds. Store exactly the same instant in JSON.
             var captured = new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero);
-            var ledger = await LoadAsync(ownerId, portfolioId, captured, cancellationToken);
+            var ledger = await db.LoadReportLedgerAsync(ownerId, portfolioId, captured, cancellationToken);
             if (ledger is null) { return new(null, ReportError.NotFound); }
             BuiltReport built;
             try { built = TaxReportBuilder.Build(ledger, year, captured); }
@@ -63,7 +63,7 @@ public sealed class TaxReportRepository(ApplicationDbContext db, TimeProvider cl
         bool currentVersion = run.CalculationVersion == FifoRealizedGainCalculator.HoldingsVersion;
         try
         {
-            var ledger = await LoadAsync(ownerId, portfolioId, clock.GetUtcNow(), cancellationToken);
+            var ledger = await db.LoadReportLedgerAsync(ownerId, portfolioId, clock.GetUtcNow(), cancellationToken);
             if (ledger is null) { return new(null, ReportError.NotFound); }
             var inputs = TaxReportBuilder.Prepare(ledger, run.TaxYear).Inputs;
             // An administrator can correct an asset's name, symbol, type or ISIN. No amount depends on them.
@@ -81,19 +81,4 @@ public sealed class TaxReportRepository(ApplicationDbContext db, TimeProvider cl
 
     private IQueryable<TaxCalculationRun> Owned(Guid ownerId, Guid portfolioId) => db.TaxCalculationRuns.AsNoTracking()
         .Where(r => r.PortfolioId == portfolioId && r.Portfolio.OwnerAccountId == ownerId);
-
-    private async Task<HoldingsLedger?> LoadAsync(Guid ownerId, Guid portfolioId, DateTimeOffset through, CancellationToken cancellationToken)
-    {
-        var portfolio = await db.Portfolios.AsNoTracking().SingleOrDefaultAsync(p => p.Id == portfolioId && p.OwnerAccountId == ownerId, cancellationToken);
-        if (portfolio is null) { return null; }
-        var trades = await db.InvestmentTransactions.AsNoTracking().Include(t => t.Instrument).Include(t => t.ExchangeRate)
-            .Where(t => t.PortfolioId == portfolioId && !t.IsSuperseded && t.ExecutedAtUtc <= through)
-            .OrderBy(t => t.Id).Take(ReportSnapshot.MaxTrades + 1).ToListAsync(cancellationToken);
-        if (trades.Count > ReportSnapshot.MaxTrades) { throw new ReportValidationException(ReportError.TooLarge); }
-        var ids = trades.Select(t => t.InstrumentId).Distinct().ToArray();
-        var splits = await db.StockSplits.AsNoTracking().Where(s => ids.Contains(s.InstrumentId) && !s.IsSuperseded && s.EffectiveAtUtc <= through)
-            .OrderBy(s => s.Id).Take(ReportSnapshot.MaxSplits + 1).ToListAsync(cancellationToken);
-        if (splits.Count > ReportSnapshot.MaxSplits) { throw new ReportValidationException(ReportError.TooLarge); }
-        return new(portfolio, trades, splits);
-    }
 }

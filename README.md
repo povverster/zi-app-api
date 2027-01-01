@@ -161,6 +161,12 @@ Split corrections preserve original inputs and saved reports. Historical cutoffs
 use current revisions, not the data known at that date. These calculations use
 `fifo-uah-v2-remaining-cost` and are not saved or filing-ready tax reports.
 
+## Tax report for any dates
+
+`GET /api/tax-report?from=2019-01-01&to=2019-12-31` returns every sale and dividend of those dates and the tax on them, for one
+portfolio or all portfolios. The web app uses this report. Nothing is stored. Read the
+[tax report guide](docs/reports/period-tax-report.md) for the calculation and its limits.
+
 ## Saved draft tax reports
 
 The [report guide](docs/reports/draft-tax-reports.md) describes saved reports for
@@ -221,7 +227,8 @@ The [configured-report guide](docs/reports/configured-tax-reports.md) documents
 private yearly rates and saved tax/loss reports based on the existing FIFO drafts.
 For example, enter income 18%, military 5% and dividend 9% for a chosen year.
 These are your settings, not automatic legal defaults; historical years keep
-their own rates. Dividend calculations are deferred; the rate is stored only.
+their own rates. Saved reports cover sales only. The [tax report for any dates](docs/reports/period-tax-report.md)
+also uses the dividend rate.
 
 1. POST `/api/tax-settings/{year}` with the three percentage strings.
 2. Save a portfolio draft for that year using `/api/portfolios/{id}/tax-reports`.
@@ -235,7 +242,7 @@ rewrite old reports. Official filing forms are not part of this workflow.
 
 Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
 No existing data reset is needed. This task did not migrate your local database.
-The [portfolio tax screens](../zi-app-web/docs/configured-tax-ui.md) use the same-origin proxy to port 5050. The [annual preparation screen](../zi-app-web/docs/annual-preparation-ui.md) uses the [annual summary API](docs/reports/annual-preparation-drafts.md) to combine saved FIFO results, capture coverage gaps and export the saved JSON.
+The web app saves the yearly rates here and uses them in the [tax report screens](../zi-app-web/docs/tax-report-ui.md). It no longer uses the saved reports and the [annual summary API](docs/reports/annual-preparation-drafts.md).
 
 Use ASP.NET Core 11.0.1 or a newer 11.0 patch. Identity, EF Core and the repository EF tool are pinned to 11.0.1. Refresh the base images when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 

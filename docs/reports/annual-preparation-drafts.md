@@ -12,7 +12,7 @@ user-approved 2025 Ukrainian personal foreign-broker stock/ETF-sales scope; it i
 still has open legal, FX, fee, FIFO, loss, rounding and form-version gates.
 Existing [one-portfolio reports](draft-tax-reports.md) remain independent and unchanged.
 
-The [preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) consumes this contract in all three languages. On 2026-12-11, the 34 annual-summary unit tests and 19 API/migration integration tests passed. Real browser acceptance also verified that a corrected sale and a new portfolio change the comparison while the saved JSON remains byte-identical.
+The web app used this contract until 2027-01-01. Its [tax report](../../../zi-app-web/docs/tax-report-ui.md) now uses [other figures that are not stored](period-tax-report.md). On 2026-12-11, the 34 annual-summary unit tests and 19 API/migration integration tests passed. Real browser acceptance also verified that a corrected sale and a new portfolio change the comparison while the saved JSON remains byte-identical.
 
 ## HTTP contract
 
