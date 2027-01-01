@@ -54,6 +54,13 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .HasConversion<string>()
             .HasMaxLength(32)
             .IsRequired();
+        builder.ComplexProperty(account => account.Personalization, personalization =>
+        {
+            personalization.ToJson("personalization");
+            personalization.Property(item => item.Mode).HasJsonPropertyName("mode").HasConversion<string>();
+            personalization.Property(item => item.Theme).HasJsonPropertyName("theme");
+            personalization.Property(item => item.Hue).HasJsonPropertyName("hue");
+        });
         builder.Property(account => account.IsActive)
             .HasColumnName("is_active")
             .IsRequired();

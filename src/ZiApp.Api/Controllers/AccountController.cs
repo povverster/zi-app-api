@@ -6,6 +6,7 @@ using ZiApp.Api.Accounts;
 using ZiApp.Api.Security;
 using ZiApp.Application.Accounts;
 using ZiApp.Application.Security;
+using ZiApp.Domain.Accounts;
 using ZiApp.Infrastructure.Identity;
 
 namespace ZiApp.Api.Controllers;
@@ -57,8 +58,24 @@ public sealed class AccountController(
             "password changed");
     }
 
+    [HttpPut("personalization")]
+    [ValidateAntiforgeryHeader]
+    public async Task<ActionResult<AccountResponse>> Personalize(
+        PersonalizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (await currentAccount.GetActiveAccountIdAsync(cancellationToken) is not Guid accountId)
+        {
+            return Unauthorized();
+        }
+
+        AccountResult<UserAccount> result = await accounts.PersonalizeOwnAsync(
+            accountId, new Personalization(request.Mode, request.Theme, request.Hue), cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(AccountResponse.From(result.Value));
+    }
+
     private async Task<ActionResult<AccountResponse>> FinishAsync(
-        AccountResult<AccountDetails> result,
+        AccountResult<UserAccount> result,
         string change)
     {
         if (result.Value is null)

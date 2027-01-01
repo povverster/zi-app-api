@@ -40,17 +40,23 @@ public sealed record AccountResult<T>(T? Value, AccountError? Error = null)
 public interface IAccountManagementService
 {
     /// <summary>The current password is needed only when the email changes.</summary>
-    Task<AccountResult<AccountDetails>> UpdateOwnAsync(
+    Task<AccountResult<UserAccount>> UpdateOwnAsync(
         Guid accountId,
         string displayName,
         string email,
         string? currentPassword,
         CancellationToken cancellationToken = default);
 
-    Task<AccountResult<AccountDetails>> ChangeOwnPasswordAsync(
+    Task<AccountResult<UserAccount>> ChangeOwnPasswordAsync(
         Guid accountId,
         string currentPassword,
         string newPassword,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces all personal settings. Administrators never see them in other accounts.</summary>
+    Task<AccountResult<UserAccount>> PersonalizeOwnAsync(
+        Guid accountId,
+        Personalization personalization,
         CancellationToken cancellationToken = default);
 
     /// <summary>Lists every account except the administrator's own. Never includes portfolio data.</summary>

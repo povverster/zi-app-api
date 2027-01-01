@@ -48,6 +48,10 @@ public sealed partial class PortfolioTests
             main.SaleRows.Select(row => (row.Symbol, row.Quantity, row.BoughtOn, row.PurchaseRate)));
         Assert.All(main.SaleRows, row => Assert.Equal((new DateOnly(2019, 3, 1), "26"), (row.SoldOn, row.SaleRate)));
         Assert.Equal(new PeriodSales("1600", "43800", "1950", "50700", "8", "213", "342", "6687"), report.Sales);
+        // The cost has both fees: 43800 + 213.
+        var byAsset = Assert.Single(report.AssetSales);
+        Assert.Equal((2019, new PeriodAssetAmounts("50700.00", "44013.00", "6687.00")), (byAsset.Year, byAsset.Total));
+        Assert.Equal([new(asset, "Invented asset", byAsset.Total)], byAsset.Assets);
         // The tax withheld abroad is part of the income: (8.5 + 1.5) × 26.5 and (4.25 + 0.75) × 24.
         Assert.Equal(
         [
@@ -67,6 +71,7 @@ public sealed partial class PortfolioTests
         Assert.Equal(["1538.01", "37.10", "0.00", "16.80"], parts.Select(part => part.TotalTaxUah));
         Assert.Equal(["6687", "0", "0", "0"], parts.Select(part => part.Sales.ProfitUah));
         Assert.Empty(parts[2].Years);
+        Assert.Equal([1, 0, 0, 0], parts.Select(part => part.AssetSales.Count));
 
         // The first and the last day belong to the period.
         var oneDay = (await TaxReportAsync(owner, $"from=2019-03-01&to=2019-03-01&portfolioId={portfolio.Id}")).Report!;
@@ -96,6 +101,44 @@ public sealed partial class PortfolioTests
             new(2020, "18", "9", "1.5", new("-392", "0", "0.00", "0.00", "0.00"), null, null, new("50", "50", "4.50", "0.75", "5.25"), "5.25"),
         ], report.Years);
         Assert.Equal("22.05", report.TotalTaxUah);
+
+        // Every year has its own list, because every year has its own tax return.
+        var all = (await TaxReportAsync(owner, $"from=2019-01-01&to=2020-12-31&portfolioId={portfolio.Id}")).Report!;
+        Assert.Equal([(2019, new("50700.00", "44013.00", "6687.00")), (2020, new PeriodAssetAmounts("16450.00", "16842.00", "-392.00"))],
+            all.AssetSales.Select(year => (year.Year, year.Total)));
+    }
+
+    [Fact]
+    public async Task TaxReportListsEachAssetOnceAndRoundsLikeTheForm()
+    {
+        using var owner = await CreateActorAsync();
+        var first = await CreatePortfolioAsync(owner, "First");
+        var second = await CreatePortfolioAsync(owner, "Second");
+        string unique = Guid.CreateVersion7().ToString("N")[..18];
+        var shared = new Instrument(Guid.CreateVersion7(), "PA" + unique, "Invented fund", InstrumentType.Etf, "USD");
+        var other = new Instrument(Guid.CreateVersion7(), "PB" + unique, "Invented company", InstrumentType.Stock, "USD");
+        // The other asset comes first here and last in the report.
+        await SeedTradesAsync(owner.AccountId, first.Id, other,
+            (TradeSide.Buy, "2011-03-07T12:00:00Z", 1m, 1.1m, 0.1m, 8.0045m), (TradeSide.Sell, "2011-04-05T12:00:00Z", 1m, 1.1m, 0.1m, 8.0155m));
+        foreach (var portfolio in new[] { first, second })
+        {
+            await SeedTradesAsync(owner.AccountId, portfolio.Id, shared,
+                (TradeSide.Buy, "2011-03-07T12:00:00Z", 1m, 1.2m, 0m, 8.0045m), (TradeSide.Sell, "2011-04-05T12:00:00Z", 1m, 2.1m, 0m, 8.0155m));
+        }
+
+        await SaveTaxRatesAsync(owner, 2011, "18", "5", "9");
+        var report = (await TaxReportAsync(owner, "from=2011-01-01&to=2011-12-31")).Report!;
+        var year = Assert.Single(report.AssetSales);
+        Assert.Equal(
+        [
+            // 2 × 2.1 × 8.0155 = 33.6651 and 2 × 1.2 × 8.0045 = 19.2108. The exact result would be 14.45.
+            new(shared.Symbol, "Invented fund", new("33.67", "19.21", "14.46")),
+            // 1.1 × 8.0155 = 8.81705 and 1.1 × 8.0045 + 0.1 × 8.0045 + 0.1 × 8.0155 = 10.40695
+            new(other.Symbol, "Invented company", new("8.82", "10.41", "-1.59")),
+        ], year.Assets);
+        // The form adds its rounded lines. The tax uses the exact result.
+        Assert.Equal(new PeriodAssetAmounts("42.49", "29.62", "12.87"), year.Total);
+        Assert.Equal("12.8644", report.Sales.ProfitUah);
     }
 
     [Fact]
@@ -255,7 +298,7 @@ public sealed partial class PortfolioTests
         await SeedRatesAsync(trades.Where(trade => trade.Rate is not null).Select(trade => (trade.At[..10], trade.Rate!.Value)).ToArray());
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        db.Instruments.Add(asset);
+        if (!await db.Instruments.AnyAsync(item => item.Id == asset.Id)) { db.Instruments.Add(asset); }
         foreach (var (side, at, quantity, price, fee, rate) in trades)
         {
             var trade = new InvestmentTransaction(Guid.CreateVersion7(), portfolioId, asset.Id, null, side,

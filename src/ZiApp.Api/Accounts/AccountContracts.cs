@@ -53,6 +53,23 @@ public sealed class UpdateOwnAccountRequest
     public string? CurrentPassword { get; init; }
 }
 
+/// <summary>Replaces all personal settings. A missing setting follows the device or the app.</summary>
+public sealed class PersonalizationRequest
+{
+    /// <summary>Without it the app is light or dark like the device.</summary>
+    [EnumDataType(typeof(ColorMode))]
+    public ColorMode? Mode { get; init; }
+
+    /// <summary>A color theme of the web app, such as blue.</summary>
+    [StringLength(Personalization.ThemeMaximumLength, MinimumLength = 1)]
+    [RegularExpression("[a-z]+")]
+    public string? Theme { get; init; }
+
+    /// <summary>The person's own color, in degrees on the color wheel.</summary>
+    [Range(0, Personalization.MaximumHue)]
+    public int? Hue { get; init; }
+}
+
 public sealed class ChangePasswordRequest
 {
     [Required]
@@ -110,7 +127,8 @@ public sealed record AccountResponse(
     string DisplayName,
     AccountRole Role,
     SupportedLanguage PreferredLanguage,
-    bool IsActive)
+    bool IsActive,
+    Personalization Personalization)
 {
     public static AccountResponse From(UserAccount account)
     {
@@ -122,20 +140,8 @@ public sealed record AccountResponse(
             account.DisplayName,
             account.Role,
             account.PreferredLanguage,
-            account.IsActive);
-    }
-
-    public static AccountResponse From(AccountDetails account)
-    {
-        ArgumentNullException.ThrowIfNull(account);
-
-        return new AccountResponse(
-            account.Id,
-            account.Email,
-            account.DisplayName,
-            account.Role,
-            account.PreferredLanguage,
-            account.IsActive);
+            account.IsActive,
+            account.Personalization ?? new(null, null, null));
     }
 
     public static AccountResponse From(ProvisionedAccount account)
@@ -148,6 +154,7 @@ public sealed record AccountResponse(
             account.DisplayName,
             account.Role,
             account.PreferredLanguage,
-            account.IsActive);
+            account.IsActive,
+            new(null, null, null));
     }
 }

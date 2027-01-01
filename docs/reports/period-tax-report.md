@@ -40,6 +40,18 @@ The report is never calculated with a guessed rate. `report` is null, and the re
 - A loss on sales is taxed as zero and never reduces the tax on dividends.
 - Each tax is rounded to two decimals, half away from zero. All other amounts keep ten decimals.
 
+### Sales by asset
+
+`assetSales` has a list for every year with sales. Each asset has one line with `proceedsUah`, `costUah` and `profitUah`, added up over all
+portfolios in the report. Appendix Ф1 of the tax return needs exactly these lines:
+
+- `proceedsUah` is the full sale amount.
+- `costUah` is the purchase cost with the fees of the purchase and the sale.
+- `profitUah` is the difference.
+
+The form rounds every line to hundredths and adds the rounded lines, so `assetSales` does the same. Its total can differ from `incomeUah` by
+some hundredths. The tax in `years` uses the exact amounts.
+
 ### Losses of earlier years
 
 A negative result of a year reduces the results of the following years until it is used up

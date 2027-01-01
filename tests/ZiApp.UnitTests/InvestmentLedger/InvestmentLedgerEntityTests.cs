@@ -24,6 +24,22 @@ public sealed class InvestmentLedgerEntityTests
     }
 
     [Fact]
+    public void PersonalSettingsAcceptOnlyKnownModesAndPlainThemeNames()
+    {
+        var saved = new Personalization(ColorMode.Dark, "blue", 359);
+        Assert.Equal((ColorMode.Dark, "blue", 359), (saved.Mode!.Value, saved.Theme, saved.Hue!.Value));
+        Assert.Equal(saved, new Personalization(ColorMode.Dark, "blue", 359));
+        Assert.NotEqual(saved, new Personalization(null, null, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Personalization((ColorMode)3, null, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Personalization(null, null, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Personalization(null, null, 360));
+        foreach (string theme in new[] { "", " ", "Blue", "blue\n", "a-b", "синя", new string('a', 33) })
+        {
+            Assert.Throws<ArgumentException>(() => new Personalization(null, theme, null));
+        }
+    }
+
+    [Fact]
     public void UserAccountChangesKeepIdentityLanguageAndCreationTime()
     {
         Guid id = Guid.CreateVersion7();

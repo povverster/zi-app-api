@@ -15,8 +15,10 @@ public sealed record PeriodTaxResult(PeriodTaxReport? Report, IReadOnlyList<Peri
 public sealed record PeriodMissingRates(Guid PortfolioId, string PortfolioName, bool IsArchived, int Trades, int Dividends);
 
 /// <param name="Years">The tax of every calendar year with income, oldest first.</param>
+/// <param name="AssetSales">The sales of every calendar year by asset, oldest first. Years without sales are left out.</param>
 public sealed record PeriodTaxReport(DateOnly From, DateOnly To, DateTimeOffset GeneratedAtUtc, PeriodSales Sales,
-    PeriodDividends Dividends, IReadOnlyList<PeriodTaxYear> Years, string TotalTaxUah, IReadOnlyList<PeriodPortfolio> Portfolios);
+    PeriodDividends Dividends, IReadOnlyList<PeriodTaxYear> Years, IReadOnlyList<PeriodAssetYear> AssetSales, string TotalTaxUah,
+    IReadOnlyList<PeriodPortfolio> Portfolios);
 
 /// <param name="FeesUah">The purchase fee at the purchase rate and the sale fee at the sale rate.</param>
 public sealed record PeriodSales(string CostUsd, string CostUah, string ProceedsUsd, string ProceedsUah, string FeesUsd, string FeesUah,
@@ -34,6 +36,17 @@ public sealed record PeriodTaxYear(int Year, string InvestmentIncomePercent, str
 /// <param name="IncomeUah">Negative for a loss, which is taxed as zero and never reduces the tax on dividends.</param>
 /// <param name="TaxableUah">The income after the loss of earlier years, never below zero.</param>
 public sealed record PeriodTax(string IncomeUah, string TaxableUah, string TaxUah, string MilitaryUah, string TotalUah);
+
+/// <summary>The sales of a year as appendix Ф1 of the tax return lists them. The form rounds every line and adds the rounded amounts,
+/// so this total can differ from the exact result of the year by some hundredths.</summary>
+public sealed record PeriodAssetYear(int Year, IReadOnlyList<PeriodAsset> Assets, PeriodAssetAmounts Total);
+
+/// <summary>All sales of one asset in the year, in all portfolios of the report.</summary>
+public sealed record PeriodAsset(string Symbol, string Name, PeriodAssetAmounts Amounts);
+
+/// <param name="CostUah">The purchase cost with the fees of the purchase and the sale.</param>
+/// <param name="ProfitUah">The two other amounts subtracted, negative for a loss.</param>
+public sealed record PeriodAssetAmounts(string ProceedsUah, string CostUah, string ProfitUah);
 
 /// <param name="DividendsFrom">Dividends up to this day may be missing. Null when the cash statement opens with nothing.</param>
 /// <param name="DividendsThrough">Dividends after this day may be missing. Null when none are confirmed.</param>
