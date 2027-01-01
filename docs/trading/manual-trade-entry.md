@@ -30,7 +30,7 @@ creation returns `403`. Responses have `Cache-Control: no-store`.
 | POST | `/api/instruments/import` | Admin-only `200`, adds, renames and deletes several instruments. See [asset import](../imports/asset-import.md) |
 | GET | `/api/instruments/usage` | Admin-only `200`, the whole catalog and which instruments are in use |
 | POST | `/api/instruments/delete` | Admin-only `200`, [deletes unused instruments](../imports/asset-import.md#deleting-assets) |
-| GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades |
+| GET | `/api/portfolios/{portfolioId}/trades` | `200`, current trades. See [sorting and filters](#trade-history) |
 | GET | `/api/portfolios/{portfolioId}/trades/{id}` | `200`, including a superseded original |
 | POST | `/api/portfolios/{portfolioId}/trades` | `201`, trade and Location |
 | POST | `/api/portfolios/{portfolioId}/trades/{id}/corrections` | `201`, replacement trade and Location |
@@ -44,9 +44,31 @@ Counts and page items are separate reads, not a snapshot across concurrent edits
 
 Catalog `search` is an optional literal, case-insensitive substring of symbol
 or name (maximum 100 characters); `%` and `_` are not wildcards.
-Catalog order is symbol. Trade order is execution instant,
-FIFO ordering ID, then record ID; audit order is creation instant then ID.
-Trade lists exclude superseded records unless `includeSuperseded=true`.
+Catalog order is symbol. Audit order is creation instant then ID.
+
+### Trade history
+
+The trade list takes these optional parameters. They cover all pages, not only the returned one:
+
+| Parameter | Meaning |
+| --- | --- |
+| `sort` | `Date` (default), `Symbol`, `Side`, `Quantity`, `Price`, `Amount`, `Fee` or `Rate` |
+| `descending` | `true` turns the order around. The default is `false`, so the oldest trade comes first |
+| `instrumentId` | Only this asset |
+| `side` | `Buy` or `Sell` |
+| `year` | The year of the calendar date that the broker recorded. Older trades without it use the stored UTC date |
+| `includeSuperseded` | `true` adds replaced and deleted trades |
+
+Dates sort by execution instant, FIFO ordering ID, then record ID. Trades that are equal in another column start with the
+newest. An unknown `sort` or `side` is `400`.
+
+Each item is the trade with three more fields:
+
+- `symbol` of the asset.
+- `amountUsd` is quantity times price in whole cents, without the fee. It is null only when the result is too large to calculate.
+- `rateToUah` is the attached NBU rate, or null while the trade has none. Check `rateStatus` before relying on it.
+
+`years` and `assets` (with `id` and `symbol`) list the choices for the filters. The filters do not shorten them.
 
 Create an instrument:
 

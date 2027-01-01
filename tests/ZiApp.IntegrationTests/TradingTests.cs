@@ -340,6 +340,83 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task HistorySortsAndFiltersAllPages()
+    {
+        using Actor owner = await ActorAsync();
+        Guid portfolio = await PortfolioAsync(owner);
+        // Invented trades. The late one is already in 2026 in UTC, but the broker recorded it in 2025.
+        Instrument fund = Instrument("A"), stock = Instrument("B");
+        var rate = new ExchangeRate(Guid.CreateVersion7(), "USD", new(2025, 3, 1), 41.5m, Guid.CreateVersion7().ToString(), DateTimeOffset.UtcNow);
+        InvestmentTransaction first = Trade(fund, TradeSide.Buy, "2024-05-01T10:00:00Z", 10m, 20m, 1m),
+            second = Trade(stock, TradeSide.Buy, "2025-03-01T10:00:00Z", 3m, 100.005m, 0.5m, rate.Id),
+            third = Trade(fund, TradeSide.Sell, "2025-07-01T10:00:00Z", 4m, 30m, 2m),
+            late = Trade(fund, TradeSide.Buy, "2025-12-31T23:00:00-05:00", 1m, 25m, 0m),
+            replaced = Trade(stock, TradeSide.Buy, "2023-01-05T10:00:00Z", 1m, 1m, 0m);
+        replaced.Supersede();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AddRange(fund, stock, rate, first, second, third, late, replaced);
+            await db.SaveChangesAsync();
+        }
+
+        var byDate = await ListAsync("sort=date&descending=true");
+        Assert.Equal([late.Id, third.Id, second.Id, first.Id], Ids(byDate));
+        Assert.Equal([2025, 2024], byDate.Years);
+        Assert.Equal([new(fund.Id, fund.Symbol), new(stock.Id, stock.Symbol)], byDate.Assets);
+        // 3 × 100.005 is rounded to whole cents, as the broker settles it.
+        Assert.Equal(new Row(second.Id, stock.Symbol, "300.02", "41.5", "LinkedUnverified"), byDate.Items[2]);
+        Assert.Equal(new Row(third.Id, fund.Symbol, "120", null, "Pending"), byDate.Items[1]);
+
+        // The default order has not changed, so an older web app keeps working.
+        Assert.Equal([first.Id, second.Id, third.Id, late.Id], Ids(await ListAsync("")));
+        foreach (var (query, expected) in new (string, InvestmentTransaction[])[]
+        {
+            ("sort=symbol", [late, third, first, second]), ("sort=symbol&descending=true", [second, late, third, first]),
+            ("sort=side&descending=true", [third, late, second, first]), ("sort=quantity&descending=true", [first, third, second, late]),
+            ("sort=price", [first, late, third, second]), ("sort=amount&descending=true", [second, first, third, late]),
+            ("sort=fee&descending=true", [third, first, second, late]), ("sort=rate", [second, late, third, first]),
+            ("side=Sell", [third]), ($"instrumentId={fund.Id}", [first, third, late]), ("year=2025", [second, third, late]), ("year=2026", []),
+            ($"year=2025&side=Buy&instrumentId={fund.Id}", [late]), ("sort=amount&pageSize=1&page=2", [third]),
+        })
+        {
+            Assert.Equal((query, string.Join(' ', expected.Select(item => item.Id))), (query, string.Join(' ', Ids(await ListAsync(query)))));
+        }
+
+        // Filters keep the choices, and the count covers all pages of the result.
+        var page = await ListAsync("side=Buy&pageSize=1");
+        Assert.Equal((1, 3, 2, 2), (page.Items.Count, page.TotalCount, page.Years.Count, page.Assets.Count));
+        var all = await ListAsync("includeSuperseded=true");
+        Assert.Equal(5, all.TotalCount);
+        Assert.Equal([2025, 2024, 2023], all.Years);
+
+        foreach (string query in new[] { "sort=99", "sort=color", "side=9", "side=Hold", "year=all", "instrumentId=1" })
+        {
+            using var response = await owner.Client.GetAsync(Path(portfolio) + "?" + query);
+            Assert.Equal((query, HttpStatusCode.BadRequest), (query, response.StatusCode));
+        }
+
+        using Actor stranger = await ActorAsync();
+        using var foreign = await stranger.Client.GetAsync(Path(portfolio) + "?sort=amount");
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+
+        static Instrument Instrument(string name) =>
+            new(Guid.CreateVersion7(), name + Guid.CreateVersion7().ToString("N")[..20], "Test " + name, InstrumentType.Stock, "USD");
+        InvestmentTransaction Trade(Instrument asset, TradeSide side, string time, decimal quantity, decimal price, decimal fee, Guid? rateId = null) =>
+            new(Guid.CreateVersion7(), portfolio, asset.Id, rateId, side,
+                DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture).ToUniversalTime(), quantity, price, fee, executedAtOriginal: time);
+        static IEnumerable<Guid> Ids(History history) => history.Items.Select(item => item.Id);
+        async Task<History> ListAsync(string query)
+        {
+            using var response = await owner.Client.GetAsync(Path(portfolio) + "?" + query);
+            return await ReadAsync<History>(response);
+        }
+    }
+
+    private sealed record Row(Guid Id, string Symbol, string AmountUsd, string? RateToUah, string RateStatus);
+    private sealed record History(List<Row> Items, int TotalCount, List<int> Years, List<TradeAsset> Assets);
+
+    [Fact]
     public async Task SwaggerDescribesTradingRoutes()
     {
         using var response = await fixture.Client.GetAsync("/swagger/v1/swagger.json");

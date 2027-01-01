@@ -32,12 +32,15 @@ public sealed class HoldingsService(ICurrentAccount account, IHoldingsRepository
         {
             var trades = group.ToDictionary(t => t.Id);
             var splits = ledger.Splits.Where(s => s.InstrumentId == group.Key).OrderBy(s => s.EffectiveAtUtc).ThenBy(s => s.FifoOrderId).ToList();
+            var splitIds = splits.Select(s => s.Id).ToList();
+            var splitDetails = splits.Select(PositionSplit.From).ToList();
+            var tradeDetails = group.OrderBy(t => t.ExecutedAtUtc).ThenBy(t => t.FifoOrderId).Select(PositionTrade.From).ToList();
             var blockers = group.Where(t => !TradeRatePolicy.HasVerifiedRate(t)).OrderBy(t => t.ExecutedAtUtc).ThenBy(t => t.FifoOrderId)
                 .Select(t => new RateBlocker(t.Id, t.ExchangeRateId is null ? "Pending" : "LinkedUnverified")).ToList();
             if (blockers.Count > 0)
             {
                 positions.Add(new(InstrumentDetails.From(group.First().Instrument), LedgerDecimal.Format(quantities[group.Key]),
-                    "PendingRates", blockers, splits.Select(s => s.Id).ToList(), null, null, null));
+                    "PendingRates", blockers, splitIds, splitDetails, tradeDetails, null, null, null));
                 continue;
             }
 
@@ -58,7 +61,7 @@ public sealed class HoldingsService(ICurrentAccount account, IHoldingsRepository
                 LedgerDecimal.Format(m.PurchaseFeeUah), LedgerDecimal.Format(m.SaleFeeUsd), LedgerDecimal.Format(m.SaleFeeUah),
                 LedgerDecimal.Format(m.ProfitUsd), LedgerDecimal.Format(m.ProfitUah))).ToList();
             positions.Add(new(InstrumentDetails.From(group.First().Instrument), LedgerDecimal.Format(quantities[group.Key]),
-                "Complete", blockers, splits.Select(s => s.Id).ToList(), lots, matches, GainTotals.From(result.Matches)));
+                "Complete", blockers, splitIds, splitDetails, tradeDetails, lots, matches, GainTotals.From(result.Matches)));
             allMatches.AddRange(result.Matches);
         }
         bool complete = positions.All(p => p.Status == "Complete");

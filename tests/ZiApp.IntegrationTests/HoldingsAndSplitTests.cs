@@ -61,6 +61,9 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Equal("839", match.ProfitUah);
         Assert.Equal(seed.BuyId, match.PurchaseTradeId);
         Assert.Equal(seed.SaleId, match.SaleTradeId);
+        Assert.Empty(position.Splits);
+        Assert.Equal([new(seed.BuyId, TradeSide.Buy, Time, "2025-01-01T12:00:00Z", "40"),
+            new(seed.SaleId!.Value, TradeSide.Sell, Time.AddDays(2), "2025-01-03T12:00:00Z", "41")], position.Trades);
         Assert.Equal("18", result.RealizedTotals!.ProfitUsd);
         Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
         using var history = await owner.Client.GetAsync(Holdings(seed) + "?asOf=2025-01-01T14%3A00%3A00%2B02%3A00");
@@ -88,6 +91,9 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Null(position.RealizedMatches);
         Assert.Null(position.OpenLots);
         Assert.Equal(legacy ? "LinkedUnverified" : "Pending", Assert.Single(position.RateBlockers).Status);
+        var trade = Assert.Single(position.Trades);
+        Assert.Equal(seed.BuyId, trade.Id);
+        Assert.Equal(legacy ? "40" : null, trade.RateToUah);
         await using var scope = fixture.Services.CreateAsyncScope();
         Assert.Null((await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().InvestmentTransactions.SingleAsync(t => t.Id == seed.BuyId)).ExchangeRatePolicy);
     }
@@ -170,7 +176,9 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         using var created = await admin.PostAsync(Splits(seed), Input());
         var original = await ReadAsync<SplitDetails>(created, HttpStatusCode.Created);
         using var projected = await owner.Client.GetAsync(Holdings(seed));
-        Assert.Equal("5", Assert.Single((await ReadAsync<HoldingsDetails>(projected)).Positions).Quantity);
+        var position = Assert.Single((await ReadAsync<HoldingsDetails>(projected)).Positions);
+        Assert.Equal("5", position.Quantity);
+        Assert.Equal(new PositionSplit(original.Id, original.EffectiveAtUtc, Input().EffectiveAt, "2", "1"), Assert.Single(position.Splits));
         using var corrected = await admin.PostAsync(Splits(seed) + $"/{original.Id}/corrections",
             new CorrectSplitInput(Input() with { Numerator = "3" }, "Corrected official ratio"));
         var replacement = await ReadAsync<SplitDetails>(corrected, HttpStatusCode.Created);
