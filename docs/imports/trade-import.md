@@ -44,6 +44,9 @@ A match by the second rule keeps the owner's correction. Only a replacement over
 Any other difference is an update. It is saved as an [audited correction](../trading/manual-trade-entry.md#audited-corrections)
 with the reason `Freedom24 import`, so it keeps the FIFO order and needs its NBU rate resolved again.
 
+Imported trades start without an NBU rate. The owner can then
+[resolve all of them together](../exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once).
+
 ## What stops an import
 
 - **Missing assets.** Nothing is compared until an administrator [adds them](asset-import.md).

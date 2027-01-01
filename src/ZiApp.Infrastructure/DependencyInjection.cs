@@ -70,6 +70,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<ITradeRateRepository, TradeRateRepository>();
+        services.AddScoped<IPendingTradeRateRepository, PendingTradeRateRepository>();
         services.AddHttpClient<INbuRateClient, NbuRateClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 

@@ -48,6 +48,7 @@ builder.Services.AddScoped<TradeImportService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<ExchangeRateService>();
 builder.Services.AddScoped<TradeRateService>();
+builder.Services.AddScoped<PendingTradeRateService>();
 builder.Services.AddScoped<SplitService>();
 builder.Services.AddScoped<HoldingsService>();
 builder.Services.AddScoped<PerformanceService>();

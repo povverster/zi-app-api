@@ -18,7 +18,8 @@ namespace ZiApp.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status409Conflict)]
 [ProducesResponseType(StatusCodes.Status502BadGateway)]
 [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
-public sealed class ExchangeRatesController(ExchangeRateService rates, TradeRateService trades) : ControllerBase
+public sealed class ExchangeRatesController(ExchangeRateService rates, TradeRateService trades,
+    PendingTradeRateService pending) : ControllerBase
 {
     [HttpGet("usd/{date}")]
     [ProducesResponseType<ExchangeRateDetails>(StatusCodes.Status200OK)]
@@ -51,6 +52,25 @@ public sealed class ExchangeRatesController(ExchangeRateService rates, TradeRate
     public async Task<ActionResult<TradeRateDetails>> Resolve(Guid portfolioId, Guid tradeId, CancellationToken cancellationToken)
     {
         var result = await trades.GetAsync(portfolioId, tradeId, true, cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(result.Value);
+    }
+
+    [HttpGet("/api/portfolios/{portfolioId:guid}/trades/exchange-rates/pending")]
+    [ProducesResponseType<PendingRateCount>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PendingRateCount>> Pending(Guid portfolioId, CancellationToken cancellationToken)
+    {
+        var result = await pending.CountAsync(portfolioId, cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(result.Value);
+    }
+
+    [HttpPost("/api/portfolios/{portfolioId:guid}/trades/exchange-rates/resolve-pending")]
+    [ProducesResponseType<ResolvePendingRatesResult>(StatusCodes.Status200OK)]
+    [ValidateAntiforgeryHeader]
+    public async Task<ActionResult<ResolvePendingRatesResult>> ResolvePending(Guid portfolioId,
+        ResolvePendingRatesInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var result = await pending.ResolveAsync(portfolioId, input.After, cancellationToken);
         return result.Value is null ? Failure(result.Error) : Ok(result.Value);
     }
 

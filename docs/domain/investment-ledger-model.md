@@ -150,7 +150,7 @@ has no delete or update operation. Source snapshots are never refreshed in place
 
 - broker import of deposits, withdrawals and dividends. [Trades](../imports/trade-import.md) are imported;
 - audited complete trade cancellation/voiding;
-- audited handling of future NBU revisions and optional batch rate resolution;
+- audited handling of future NBU revisions;
 - gross dividends, withholding taxes, and transfers. Net dividend credits, deposits and withdrawals for performance are held in [portfolio cash statements](../performance/portfolio-performance.md#portfolio-cash-statements);
 - official filing rules/forms, taxes payable, and filing/display rounding;
 - market prices, benchmarks, performance statistics, and S&P 500 comparison.
