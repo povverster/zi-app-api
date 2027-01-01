@@ -198,6 +198,7 @@ Keep all four checkouts separate.
 - [Trades from broker files](docs/imports/trade-import.md)
 - [Deposits and dividends from broker files](docs/imports/cash-import.md)
 - [Balance records and the S&P 500](docs/portfolios/balance-records.md)
+- [Dividends by year and by asset](docs/portfolios/dividends.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
@@ -403,6 +404,7 @@ one stage with relevant tests and a documented acceptance check before moving on
       The client repeats short calls until `nextAfter` is null.
     - [x] [Balance records](docs/portfolios/balance-records.md): date, account balance and S&P 500 level, one per day.
       They compare the account with the same money in the index, using the imported deposits.
+    - [x] [Dividends](docs/portfolios/dividends.md): received amounts and withheld tax in total, by year, by asset and per payment.
 
     Other later workflows: dividend tax reports, transfers preserving original lots,
     audited trade cancellation, and account recovery/lifecycle.
@@ -426,6 +428,7 @@ Trade import and asset replacement verified on 2026-12-31 with a Release build, 
 Exchange code removal and asset deletion verified on 2026-12-31 with a Release build, EF model check, 227 unit tests and 288 integration tests on disposable databases. `ReportInstrument` keeps an optional `ExchangeCode` only because the checksum of older saved reports covers it.
 Bulk NBU rate resolution verified on 2027-01-01 with a Release build, EF model check, 227 unit tests and 296 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Deposit and dividend import verified on 2027-01-01 with a Release build, EF model check, 272 unit tests and 301 integration tests on disposable databases. Migration `20270101121348_ImportCashOperations`.
+Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

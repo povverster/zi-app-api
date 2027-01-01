@@ -40,6 +40,9 @@ public interface IPortfolioCashRepository
 {
     Task<CashResult> GetAsync(Guid owner, Guid portfolioId, int? revision, CancellationToken cancellationToken);
     Task<CashResult> SaveAsync(Guid owner, Guid portfolioId, CashStatementInput input, CancellationToken cancellationToken);
+
+    /// <summary>Returns null when the owner has no such portfolio.</summary>
+    Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken);
 }
 
 public static class CashStatementBuilder

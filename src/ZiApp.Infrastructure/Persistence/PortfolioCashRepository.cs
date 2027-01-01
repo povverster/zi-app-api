@@ -58,6 +58,16 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
         return await NamedAsync(details, cancellationToken);
     }
 
+    public async Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken)
+    {
+        if (!await db.Portfolios.AnyAsync(x => x.Id == portfolioId && x.OwnerAccountId == owner, cancellationToken)) { return null; }
+        var statement = await Statements(portfolioId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(cancellationToken);
+        Guid[] ids = (statement?.Movements ?? []).Select(x => x.InstrumentId).OfType<Guid>().Distinct().ToArray();
+        var names = await db.Instruments.Where(x => ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => new DividendAssetName(x.Symbol, x.Name), cancellationToken);
+        return DividendOverview.From(statement, names);
+    }
+
     private async Task<CashResult> NamedAsync(CashStatementDetails details, CancellationToken cancellationToken)
     {
         Guid[] ids = details.Movements.Select(x => x.InstrumentId).OfType<Guid>().Distinct().ToArray();
