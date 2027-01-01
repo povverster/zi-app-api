@@ -32,6 +32,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Users can record their [account balance and the S&P 500 level](docs/portfolios/balance-records.md) of a day. `/api/portfolios/{portfolioId}/balances` compares the account with the same money in the S&P 500, using the deposits of the cash statement. Migration `AddPortfolioBalances` adds one table.
+
 - Users can [import deposits and dividends](docs/imports/cash-import.md) from the Freedom24 cash flow and Trades files into the cash statement. Deposits are saved after their fee, euros as the dollars received, and dividends after the withheld tax. The broker's operation numbers are kept, so the same files never add anything twice. The preview shows the calculated cash to compare with the broker. A separate replacement deletes movements that are not in the files. Migration `ImportCashOperations` adds two columns and the movement kind `Fee`. Saved statements are unchanged.
 
 - Users can [get the NBU rates of all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once) with `POST /api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending`. `GET .../exchange-rates/pending` counts the trades without a rate. The date rules and the stored proof of each rate are the same as for a single trade. No migration is needed.

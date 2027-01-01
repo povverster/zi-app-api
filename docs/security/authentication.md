@@ -63,8 +63,8 @@ role, language, status and creation date, and never anything about portfolios.
 
 - Disabling keeps the portfolios, trades and reports in the database, and the email address
   stays occupied.
-- Deleting removes the account together with its portfolios, trades, cash records, tax settings
-  and tax reports, in one transaction. It cannot be undone; only a database backup made earlier
+- Deleting removes the account together with its portfolios, trades, cash and balance records, tax
+  settings and tax reports, in one transaction. It cannot be undone; only a database backup made earlier
   still has the records. The email address becomes free.
 - `confirmName` must be the account's current name, with the same upper and lower case. Extra
   spaces do not matter.

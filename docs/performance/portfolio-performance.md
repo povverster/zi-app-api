@@ -1,5 +1,7 @@
 # Portfolio performance and S&P 500 comparison
 
+This page covers daily results, which need market prices. Until a price source is chosen, users compare [balance records](../portfolios/balance-records.md) with the S&P 500.
+
 ## Scope and decision status
 
 The worked baseline measures one owner's USD portfolio, including idle cash, trading fees and dividends actually credited. Its comparison series is the official S&P 500 **USD gross total return** index. The daily API implements this basis with synthetic observations. Live market data licensing remains open. The existing holdings API can supply split-aware quantities at an instant. Owners can now supply the cash inputs through the performance cash API. The trade ledger alone cannot establish opening cash or coverage.

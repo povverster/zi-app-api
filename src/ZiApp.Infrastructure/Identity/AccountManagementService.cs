@@ -211,6 +211,9 @@ public sealed class AccountManagementService(
         await dbContext.Set<PortfolioCashStatement>()
             .Where(statement => portfolios.Contains(statement.PortfolioId))
             .ExecuteDeleteAsync(cancellationToken);
+        await dbContext.Set<PortfolioBalance>()
+            .Where(balance => portfolios.Contains(balance.PortfolioId))
+            .ExecuteDeleteAsync(cancellationToken);
         await dbContext.TradeCorrections
             .Where(correction => trades.Contains(correction.OriginalTradeId))
             .ExecuteDeleteAsync(cancellationToken);

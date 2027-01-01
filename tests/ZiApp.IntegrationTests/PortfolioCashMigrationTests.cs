@@ -92,4 +92,29 @@ public sealed class PortfolioCashMigrationTests
         Assert.Contains("erase imported cash operations", guard.MessageText);
         Assert.Equal(2, await db.Set<PortfolioCashMovement>().CountAsync());
     }
+
+    [Fact]
+    public async Task BalanceRecordsStopADowngrade()
+    {
+        await using var database = new PostgreSqlBuilder(ApiFixture.PostgresImage).Build();
+        await database.StartAsync();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(database.GetConnectionString()).Options;
+        await using var db = new ApplicationDbContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20270101121348_ImportCashOperations";
+        await migrator.MigrateAsync(previous);
+        var now = DateTimeOffset.UtcNow;
+        var owner = new UserAccount(Guid.CreateVersion7(), "balance@example.test", "Owner", AccountRole.User, SupportedLanguage.English, now);
+        var portfolio = new Portfolio(Guid.CreateVersion7(), owner.Id, "Existing portfolio", "USD", now);
+        db.AddRange(owner, portfolio);
+        await db.SaveChangesAsync();
+        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(previous);
+        await migrator.MigrateAsync();
+        db.Add(new PortfolioBalance { PortfolioId = portfolio.Id, Date = new(2025, 1, 1), BalanceUsd = 1000m, IndexLevel = 5000m });
+        await db.SaveChangesAsync();
+        var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
+        Assert.Contains("erase recorded balances", error.MessageText);
+        Assert.Equal(1, await db.Set<PortfolioBalance>().CountAsync());
+    }
 }
