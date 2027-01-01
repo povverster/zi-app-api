@@ -11,7 +11,11 @@ namespace ZiApp.Application.Reports;
 
 public static class TaxReportBuilder
 {
-    public static PreparedReport Prepare(HoldingsLedger ledger, int year)
+    public static PreparedReport Prepare(HoldingsLedger ledger, int year) => Prepare(ledger, new(year, 1, 1), new(year, 12, 31));
+
+    /// <param name="from">The first broker calendar date of the sales.</param>
+    /// <param name="to">The last one.</param>
+    public static PreparedReport Prepare(HoldingsLedger ledger, DateOnly from, DateOnly to)
     {
         ArgumentNullException.ThrowIfNull(ledger);
         if (ledger.Trades.Count > ReportSnapshot.MaxTrades || ledger.Splits.Count > ReportSnapshot.MaxSplits)
@@ -20,9 +24,9 @@ public static class TaxReportBuilder
         var current = ledger.Trades.Where(t => !t.IsSuperseded).ToList();
         var dates = current.ToDictionary(t => t.Id, t => TradeRatePolicy.SelectDate(t)
             ?? throw new ReportValidationException(ReportError.InvalidLedger));
-        // Only instruments sold in this broker calendar year matter. Include their entire
-        // preceding instant-ordered history, not just purchases made during the report year.
-        var cutoffs = current.Where(t => t.Side == TradeSide.Sell && dates[t.Id].Year == year)
+        // Only instruments sold in this period matter. Include their entire
+        // preceding instant-ordered history, not just purchases made during the period.
+        var cutoffs = current.Where(t => t.Side == TradeSide.Sell && dates[t.Id] >= from && dates[t.Id] <= to)
             .GroupBy(t => t.InstrumentId).ToDictionary(g => g.Key, g => g.Max(t => t.ExecutedAtUtc));
         var trades = current.Where(t => cutoffs.TryGetValue(t.InstrumentId, out var cutoff) && t.ExecutedAtUtc <= cutoff)
             .OrderBy(t => t.ExecutedAtUtc).ThenBy(t => t.FifoOrderId.ToString("D"), StringComparer.Ordinal)
@@ -54,30 +58,18 @@ public static class TaxReportBuilder
         var rows = new List<TaxLotMatchSnapshot>();
         var selectedMatches = new List<RealizedTaxLotMatch>();
         var source = prepared.Inputs.Trades.ToDictionary(t => t.Id);
-        foreach (var group in prepared.Trades.GroupBy(t => t.InstrumentId).OrderBy(g => g.Key))
+        foreach (var (instrumentId, match) in Matches(ledger, prepared, new(year, 1, 1), new(year, 12, 31)))
         {
-            DateTimeOffset through = group.Max(t => t.ExecutedAtUtc);
-            var purchases = group.Where(t => t.Side == TradeSide.Buy).Select(t => new PurchaseTaxLot(t.Id.ToString("D"),
-                t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
-            var sales = group.Where(t => t.Side == TradeSide.Sell).Select(t => new SaleTaxTransaction(t.Id.ToString("D"),
-                t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
-            var splits = ledger.Splits.Where(s => !s.IsSuperseded && s.InstrumentId == group.Key && s.EffectiveAtUtc <= through)
-                .Select(s => new StockSplitEvent(s.Id.ToString("D"), s.EffectiveAtUtc, s.Numerator, s.Denominator, s.FifoOrderId.ToString("D")));
-            var result = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales, splits);
-            foreach (var match in result.Matches)
-            {
-                Guid buy = Guid.Parse(match.PurchaseLotId), sale = Guid.Parse(match.SaleId);
-                if (source[sale].BrokerDate.Year != year) { continue; }
-                rows.Add(new(Guid.CreateVersion7(), runId, buy, sale, match));
-                selectedMatches.Add(match);
-                matches.Add(new(group.Key, new(buy, sale, source[buy].ExchangeRateId!.Value, source[sale].ExchangeRateId!.Value,
-                    LedgerDecimal.Format(match.MatchedQuantity), LedgerDecimal.Format(match.PurchaseCostUsd),
-                    LedgerDecimal.Format(match.PurchaseCostUah), LedgerDecimal.Format(match.SaleProceedsUsd),
-                    LedgerDecimal.Format(match.SaleProceedsUah), LedgerDecimal.Format(match.PurchaseFeeUsd),
-                    LedgerDecimal.Format(match.PurchaseFeeUah), LedgerDecimal.Format(match.SaleFeeUsd),
-                    LedgerDecimal.Format(match.SaleFeeUah), LedgerDecimal.Format(match.ProfitUsd),
-                    LedgerDecimal.Format(match.ProfitUah)), GainTotals.From([match])));
-            }
+            Guid buy = Guid.Parse(match.PurchaseLotId), sale = Guid.Parse(match.SaleId);
+            rows.Add(new(Guid.CreateVersion7(), runId, buy, sale, match));
+            selectedMatches.Add(match);
+            matches.Add(new(instrumentId, new(buy, sale, source[buy].ExchangeRateId!.Value, source[sale].ExchangeRateId!.Value,
+                LedgerDecimal.Format(match.MatchedQuantity), LedgerDecimal.Format(match.PurchaseCostUsd),
+                LedgerDecimal.Format(match.PurchaseCostUah), LedgerDecimal.Format(match.SaleProceedsUsd),
+                LedgerDecimal.Format(match.SaleProceedsUah), LedgerDecimal.Format(match.PurchaseFeeUsd),
+                LedgerDecimal.Format(match.PurchaseFeeUah), LedgerDecimal.Format(match.SaleFeeUsd),
+                LedgerDecimal.Format(match.SaleFeeUah), LedgerDecimal.Format(match.ProfitUsd),
+                LedgerDecimal.Format(match.ProfitUah)), GainTotals.From([match])));
         }
         string inputHash = ReportSnapshot.InputHash(prepared.Inputs);
         var document = new TaxReportDocument(runId, ledger.Portfolio.Id, year, capturedAtUtc,
@@ -90,5 +82,30 @@ public static class TaxReportBuilder
         var run = new TaxCalculationRun(runId, ledger.Portfolio.Id, year, document.CalculationVersion, capturedAtUtc);
         run.SealDraftSnapshot(ReportSnapshot.SchemaVersion, inputHash, ReportSnapshot.Hash(json), json);
         return new(run, rows, document);
+    }
+
+    /// <summary>Matches the whole history and returns the sales of the period. Every trade needs its rate.</summary>
+    public static IEnumerable<(Guid InstrumentId, RealizedTaxLotMatch Match)> Matches(HoldingsLedger ledger, PreparedReport prepared,
+        DateOnly from, DateOnly to)
+    {
+        ArgumentNullException.ThrowIfNull(ledger);
+        ArgumentNullException.ThrowIfNull(prepared);
+        var dates = prepared.Inputs.Trades.ToDictionary(t => t.Id, t => t.BrokerDate);
+        foreach (var group in prepared.Trades.GroupBy(t => t.InstrumentId).OrderBy(g => g.Key))
+        {
+            DateTimeOffset through = group.Max(t => t.ExecutedAtUtc);
+            var purchases = group.Where(t => t.Side == TradeSide.Buy).Select(t => new PurchaseTaxLot(t.Id.ToString("D"),
+                t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
+            var sales = group.Where(t => t.Side == TradeSide.Sell).Select(t => new SaleTaxTransaction(t.Id.ToString("D"),
+                t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
+            var splits = ledger.Splits.Where(s => !s.IsSuperseded && s.InstrumentId == group.Key && s.EffectiveAtUtc <= through)
+                .Select(s => new StockSplitEvent(s.Id.ToString("D"), s.EffectiveAtUtc, s.Numerator, s.Denominator, s.FifoOrderId.ToString("D")));
+            var result = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales, splits);
+            foreach (var match in result.Matches)
+            {
+                var sold = dates[Guid.Parse(match.SaleId)];
+                if (sold >= from && sold <= to) { yield return (group.Key, match); }
+            }
+        }
     }
 }

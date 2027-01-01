@@ -1,5 +1,8 @@
 # Year-specific, user-configured tax reports
 
+The web app now uses the [tax report for any dates](period-tax-report.md), which reads the same yearly rates and stores nothing.
+The saved reports below still work.
+
 Implemented 2026-10-04. This is the current product direction, following the
 user's clarification: use the spreadsheet/FIFO calculation and user-entered
 yearly rates to generate useful tax reports. A specialist review is **not a
@@ -206,7 +209,8 @@ See the [synthetic examples](../domain/synthetic-examples.md) for the independen
 2. This product clarification supersedes the earlier blocking specialist-review
    step and review-package request. Do not reopen that blocker for user-configured
    reports. Keep the old research as optional official-filing background.
-3. The [configured tax screens](../../../zi-app-web/docs/configured-tax-ui.md) use this contract. The separate [annual preparation screen](../../../zi-app-web/docs/annual-preparation-ui.md) selects annual FIFO draft IDs and has its own signed subtotals and review issues.
+3. The web app uses the yearly rates of this contract in its [tax report](../../../zi-app-web/docs/tax-report-ui.md). It no longer
+   uses the saved reports.
 4. Dividends are still deferred by explicit user choice. The saved 9% example
    rate is not an implemented dividend ledger or withholding calculation.
 5. Preserve one-portfolio drafts, the separate annual preparation API,

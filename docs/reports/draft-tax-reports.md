@@ -177,7 +177,7 @@ JSON retains original text unchanged.
 Financial digits in the CSV are not rounded, but spreadsheet programs may infer
 numeric cells and truncate their own precision on opening. Import financial
 columns **as text** to preserve every digit. Use JSON for an authoritative
-machine-readable copy. The [annual report screens](../../../zi-app-web/docs/annual-report-ui.md) provide localized history, snapshot detail, input comparison and downloads in English, Ukrainian and Russian.
+machine-readable copy. The web app no longer uses these drafts. Its [tax report](../../../zi-app-web/docs/tax-report-ui.md) downloads an Excel file.
 
 ## Errors and bounded scope
 

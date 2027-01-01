@@ -165,6 +165,10 @@ Keep all four checkouts separate.
   coverage/overlap review; unknown amounts stay null and readiness stays false.
   Preserve immutable snapshots and keep current-source status separate. Follow
   the annual contract; legal validation remains a later explicitly confirmed stage.
+- The [tax report for any dates](docs/reports/period-tax-report.md) is what the web app uses. The user decided: one button,
+  one portfolio or all of them, a year, a quarter or own dates, and nothing saved. Dividends are taxed with the saved dividend
+  rate and the military levy. Tax withheld abroad never reduces them. A loss reduces the sales of later whole years.
+- The saved workflows below (drafts, configured reports, annual summaries) are kept in the API but the web app no longer uses them.
 - User-configured tax reports select an owned portfolio draft and an owned
   same-year settings revision. Years 2000 through current UTC year are supported;
   no implicit current-rate fallback for historical years. Settings are private,
@@ -204,6 +208,7 @@ Keep all four checkouts separate.
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
 - [Annual preparation drafts, coverage, exact sums and migration](docs/reports/annual-preparation-drafts.md)
+- [Tax report for any dates, dividends and earlier losses](docs/reports/period-tax-report.md)
 - [User-configured yearly tax settings, signed losses, reports and continuation](docs/reports/configured-tax-reports.md)
 - [2025 filing research and open review gates](docs/reports/ua-2025-filing-readiness.md)
 - [Synthetic FIFO examples](docs/domain/synthetic-examples.md)
@@ -323,7 +328,7 @@ and protected migration downgrade. All 35 changed source/document files use LF,
 in each repository. Only API source/tests/migrations and project documentation
 changed; no frontend scaffolding, service restart, user DB migration or commit.
 
-The [saved FIFO drafts](../zi-app-web/docs/annual-report-ui.md), [year-specific tax reports](../zi-app-web/docs/configured-tax-ui.md) and [annual preparation summaries](../zi-app-web/docs/annual-preparation-ui.md) each use their existing API contract. The annual browser fixture exercises a gain and loss, an archived source, an omission, external coverage, prior claims, a correction and cross-account denial.
+On 2027-01-01 the web app replaced its screens for saved FIFO drafts, configured tax reports and annual preparation summaries with the [tax report](../zi-app-web/docs/tax-report-ui.md). Integration tests still cover the old endpoints.
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
@@ -387,7 +392,8 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
    - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
    - [x] Year-specific settings and configured tax report screens, including loss and gain examples and snapshot comparisons.
-   - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md) and [web handoff](../zi-app-web/docs/annual-preparation-ui.md).
+   - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md).
+   - [x] These three screens were replaced by one [tax report](../zi-app-web/docs/tax-report-ui.md) on 2027-01-01.
 9. [x] Portfolio statistics and synthetic S&P 500 comparison.
    - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
    - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
@@ -408,13 +414,15 @@ one stage with relevant tests and a documented acceptance check before moving on
     - [x] [Dividends](docs/portfolios/dividends.md): received amounts and withheld tax in total, by year, by asset and per payment.
       The amount before tax is also in hryvnia, at the NBU rate of the payment's day. Nothing is stored except the shared rates.
 
-    Other later workflows: dividend tax reports, transfers preserving original lots,
+    - [x] [Tax report for any dates](docs/reports/period-tax-report.md): sales, dividends and their tax for one or all portfolios, not stored.
+
+    Other later workflows: transfers preserving original lots,
     audited trade cancellation, and account recovery/lifecycle.
     Refine their priority when needed by reporting or performance work.
 11. [ ] Production readiness with deploy/web: persistent Data Protection keys,
    operational logging, authentication abuse controls, migration/deployment
    procedure, backups/restore, and an end-to-end acceptance test.
-    The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, configured taxes, the 2025 preparation summary and downloads through the browser. Run them with disposable PostgreSQL. Local packaged HTTPS and login passed. Repeat authentication and report acceptance through the actual staging hostname after provisioning the VM.
+    The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, dividends, the tax report and its Excel file through the browser. Run them with disposable PostgreSQL. Local packaged HTTPS and login passed. Repeat authentication and report acceptance through the actual staging hostname after provisioning the VM.
 12. [ ] Optional official filing support, only when requested: close the documented
     legal/form gates and implement a separately versioned statutory policy/form
     with reviewed fixtures. Do not relabel user-configured reports as official.
@@ -434,6 +442,7 @@ Dividend overview verified on 2027-01-01 with a Release build, EF model check, 2
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
+Tax report for any dates verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 321 integration tests on disposable databases. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

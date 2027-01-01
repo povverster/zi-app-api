@@ -61,5 +61,5 @@ failures as those for [all pending trades](../exchange-rates/nbu-exchange-rates.
 
 They only store public rates and never change the portfolio, so they also work for an archived one.
 
-This is not a tax report. It calculates no tax, and the withheld tax has no hryvnia amount. Dividend tax reporting is still a
-later stage.
+This is not a tax report, and the withheld tax has no hryvnia amount. The [tax report](../reports/period-tax-report.md) calculates
+the tax on dividends.
