@@ -42,7 +42,10 @@ public interface IPortfolioCashRepository
     Task<CashResult> SaveAsync(Guid owner, Guid portfolioId, CashStatementInput input, CancellationToken cancellationToken);
 
     /// <summary>Returns null when the owner has no such portfolio.</summary>
-    Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken);
+    Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, int? year, CancellationToken cancellationToken);
+
+    /// <summary>One entry per dividend whose NBU rate is not stored yet. Returns null when the owner has no such portfolio.</summary>
+    Task<IReadOnlyList<DateOnly>?> GetDividendDaysWithoutRateAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken);
 }
 
 public static class CashStatementBuilder

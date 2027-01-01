@@ -42,10 +42,15 @@ public sealed partial class PortfolioTests
         using var response = await owner.Client.GetAsync(path);
         Assert.True(response.Headers.CacheControl!.NoStore);
         var result = (await response.Content.ReadFromJsonAsync<DividendOverview>())!;
-        Assert.Equal((null, new DateOnly(2025, 7, 1), new DividendTotal("12.75", "2.25")), (result.KnownFrom, result.KnownThrough, result.Total));
-        Assert.Equal([new(2025, "8.5", "1.5"), new(2024, "4.25", "0.75")], result.Years);
-        Assert.Equal([new(fund.Symbol, "Invented fund", "12.75", "2.25")], result.Assets);
+        Assert.Equal((null, new DateOnly(2025, 7, 1), new DividendTotal("12.75", "2.25", "15", null)), (result.KnownFrom, result.KnownThrough, result.Total));
+        Assert.Equal([new(2025, "8.5", "1.5", "10", null), new(2024, "4.25", "0.75", "5", null)], result.Years);
+        Assert.Equal([new(fund.Symbol, "Invented fund", "12.75", "2.25", "15", null)], result.Assets);
         Assert.Equal([new(2025, 6, 2), new(2024, 12, 20)], result.Payments.Select(item => item.Date));
+
+        var year = (await owner.Client.GetFromJsonAsync<DividendOverview>(path + "?year=2024"))!;
+        Assert.Equal(("4.25", 2, 1), (year.Total.ReceivedUsd, year.Years.Count, year.Payments.Count));
+        using var wrong = await owner.Client.GetAsync(path + "?year=all");
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
 
         // A removed dividend is gone from the totals.
         using var changed = await owner.SendAsync(HttpMethod.Put, cash, input with { ExpectedRevision = 1, Movements = [.. input.Movements.Take(2)] });

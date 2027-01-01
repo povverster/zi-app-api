@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using ZiApp.Application.Accounts;
 using ZiApp.Application.ExchangeRates;
+using ZiApp.Application.Portfolios;
 using ZiApp.Application.Trading;
 using ZiApp.Domain.Accounts;
 using ZiApp.Domain.ExchangeRates;
@@ -38,6 +39,8 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
     [InlineData("POST", "/api/portfolios/00000000-0000-0000-0000-000000000001/trades/00000000-0000-0000-0000-000000000002/exchange-rate/resolve")]
     [InlineData("GET", "/api/portfolios/00000000-0000-0000-0000-000000000001/trades/exchange-rates/pending")]
     [InlineData("POST", "/api/portfolios/00000000-0000-0000-0000-000000000001/trades/exchange-rates/resolve-pending")]
+    [InlineData("GET", "/api/portfolios/00000000-0000-0000-0000-000000000001/dividends/exchange-rates/pending")]
+    [InlineData("POST", "/api/portfolios/00000000-0000-0000-0000-000000000001/dividends/exchange-rates/resolve-pending")]
     public async Task AnonymousRequestsAreRejected(string method, string path)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
@@ -379,7 +382,7 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
         using Actor actor = await ActorAsync(app);
         DateOnly day = BulkDays(app);
         var seed = await SeedAsync(actor, day);
-        for (int offset = 1; offset <= PendingTradeRateService.DatesPerCall; offset++)
+        for (int offset = 1; offset <= ExchangeRateService.DatesPerCall; offset++)
         {
             await AddTradeAsync(seed, day.AddDays(offset));
         }
@@ -388,13 +391,13 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
         app.Handler.Reply = request => Task.FromResult(NbuRateClientTests.Response(
             Requested(request) == day ? "not json" : NbuRateClientTests.Payload(Requested(request))));
         var first = await ResolvePendingAsync(actor, seed.PortfolioId, null);
-        DateOnly last = day.AddDays(PendingTradeRateService.DatesPerCall - 1);
-        Assert.Equal((PendingTradeRateService.DatesPerCall - 1, 2, (DateOnly?)last), (first.Resolved, first.Pending, first.NextAfter));
+        DateOnly last = day.AddDays(ExchangeRateService.DatesPerCall - 1);
+        Assert.Equal((ExchangeRateService.DatesPerCall - 1, 2, (DateOnly?)last), (first.Resolved, first.Pending, first.NextAfter));
         Assert.Equal([day], first.MissingDates);
         var second = await ResolvePendingAsync(actor, seed.PortfolioId, first.NextAfter);
         Assert.Equal((1, 1, (DateOnly?)null), (second.Resolved, second.Pending, second.NextAfter));
         Assert.Empty(second.MissingDates);
-        Assert.Equal(PendingTradeRateService.DatesPerCall + 1, app.Handler.Calls);
+        Assert.Equal(ExchangeRateService.DatesPerCall + 1, app.Handler.Calls);
     }
 
     [Fact]
@@ -468,6 +471,86 @@ public sealed class ExchangeRateTests(ApiFixture fixture) : IClassFixture<ApiFix
         }
 
         Assert.Equal("Pending", (await RateAsync(actor, seed)).Status);
+    }
+
+    [Fact]
+    public async Task DividendsGetTheRatesOfTheirDaysInSteps()
+    {
+        using TestApp app = App();
+        using Actor actor = await ActorAsync(app);
+        using Actor stranger = await ActorAsync(app);
+        DateOnly day = BulkDays(app);
+        // More days than one call handles. Two dividends share the first day, and NBU has no rate for the second.
+        Guid portfolio = await SeedDividendsAsync(actor, [day, .. Enumerable.Range(0, ExchangeRateService.DatesPerCall + 1).Select(day.AddDays)]);
+        app.Handler.Reply = request => Task.FromResult(NbuRateClientTests.Response(
+            Requested(request) == day.AddDays(1) ? "[]" : NbuRateClientTests.Payload(Requested(request))));
+        string path = $"/api/portfolios/{portfolio}/dividends", rates = path + "/exchange-rates/";
+        const int total = ExchangeRateService.DatesPerCall + 2;
+        using var count = await actor.Client.GetAsync(rates + "pending");
+        Assert.Equal(total, (await ReadAsync<PendingRateCount>(count)).Pending);
+        Assert.Equal(0, app.Handler.Calls);
+
+        using var first = await actor.PostAsync(rates + "resolve-pending", new { after = (DateOnly?)null });
+        var step = await ReadAsync<ResolvePendingRatesResult>(first);
+        Assert.Equal((total - 2, 2, (DateOnly?)day.AddDays(ExchangeRateService.DatesPerCall - 1)), (step.Resolved, step.Pending, step.NextAfter));
+        Assert.Equal([day.AddDays(1)], step.MissingDates);
+        using var second = await actor.PostAsync(rates + "resolve-pending", new { after = step.NextAfter });
+        step = await ReadAsync<ResolvePendingRatesResult>(second);
+        Assert.Equal((1, 1, (DateOnly?)null), (step.Resolved, step.Pending, step.NextAfter));
+
+        using var response = await actor.Client.GetAsync(path);
+        var dividends = await ReadAsync<DividendOverview>(response);
+        Assert.Null(dividends.Total.BeforeTaxUah);
+        // 10 before tax at 42.0385.
+        Assert.Equal(("42.0385", "420.385"), (dividends.Payments[0].RateToUah, dividends.Payments[0].BeforeTaxUah));
+
+        using var foreign = await stranger.PostAsync(rates + "resolve-pending", new { });
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        using var foreignCount = await stranger.Client.GetAsync(rates + "pending");
+        Assert.Equal(HttpStatusCode.NotFound, foreignCount.StatusCode);
+        using var unprotected = await actor.PostAsync(rates + "resolve-pending", new { }, string.Empty);
+        Assert.Equal(HttpStatusCode.BadRequest, unprotected.StatusCode);
+    }
+
+    [Fact]
+    public async Task DividendRatesAreAlsoAvailableForAnArchivedPortfolioAndAfterAnOutage()
+    {
+        using TestApp app = App();
+        using Actor actor = await ActorAsync(app);
+        Guid portfolio = await SeedDividendsAsync(actor, [app.Day]);
+        using var archive = await actor.PostAsync($"/api/portfolios/{portfolio}/archive");
+        archive.EnsureSuccessStatusCode();
+        string path = $"/api/portfolios/{portfolio}/dividends/exchange-rates/resolve-pending";
+        var reply = app.Handler.Reply;
+        app.Handler.Reply = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+        using var outage = await actor.PostAsync(path, new { });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, outage.StatusCode);
+        app.Handler.Reply = reply;
+        using var resolved = await actor.PostAsync(path, new { });
+        var result = await ReadAsync<ResolvePendingRatesResult>(resolved);
+        Assert.Equal((1, 0), (result.Resolved, result.Pending));
+    }
+
+    private async Task<Guid> SeedDividendsAsync(Actor actor, IReadOnlyList<DateOnly> days)
+    {
+        var portfolio = new Portfolio(Guid.CreateVersion7(), actor.Id, Guid.CreateVersion7().ToString(), "USD", DateTimeOffset.UtcNow);
+        var statement = new PortfolioCashStatement { PortfolioId = portfolio.Id, Revision = 1, OpeningUsd = 0m, OpeningAtUtc = new(days[0].AddDays(-1).ToDateTime(default), TimeSpan.Zero) };
+        foreach (var day in days)
+        {
+            // Late in the evening of a broker in New York, so the UTC day is already the next one.
+            string original = string.Create(CultureInfo.InvariantCulture, $"{day:yyyy-MM-dd}T23:30:00-05:00");
+            statement.Movements.Add(new()
+            {
+                StatementId = statement.Id, Line = statement.Movements.Count + 1, Kind = CashMovementKind.NetDividend, AmountUsd = 8.5m, DeductedUsd = 1.5m,
+                EffectiveAtOriginal = original, EffectiveAtUtc = DateTimeOffset.Parse(original, CultureInfo.InvariantCulture).ToUniversalTime(),
+            });
+        }
+
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.AddRange(portfolio, statement);
+        await db.SaveChangesAsync();
+        return portfolio.Id;
     }
 
     // Each bulk test owns a separate range of dates, away from the single-date tests.

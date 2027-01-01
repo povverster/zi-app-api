@@ -1,13 +1,17 @@
 # Dividends
 
-A user can see the dividends of a portfolio with totals by year and by asset. They come from the latest
+A user can see the dividends of a portfolio in dollars and hryvnia, with totals by year and by asset. They come from the latest
 [cash statement](../performance/portfolio-performance.md#portfolio-cash-statements), which the
-[broker import](../imports/cash-import.md) fills. Nothing is stored or changed here, so no migration is needed.
+[broker import](../imports/cash-import.md) fills. The hryvnia amounts use the stored
+[NBU rates](../exchange-rates/nbu-exchange-rates.md). Both are read together, so no migration is needed.
 
 ## Endpoint
 
 `GET /api/portfolios/{portfolioId}/dividends` needs a signed-in user and their own portfolio. Another user's portfolio is
 `404`. An archived portfolio stays readable. The response is `no-store`.
+
+`?year=2025` limits `total`, `assets` and `payments` to one year. `years` always lists every year with dividends. A year without
+dividends returns zero totals and empty lists.
 
 An invented example:
 
@@ -15,27 +19,47 @@ An invented example:
 {
   "knownFrom": null,
   "knownThrough": "2025-07-01",
-  "total": { "receivedUsd": "12.75", "withheldUsd": "2.25" },
+  "total": { "receivedUsd": "12.75", "withheldUsd": "2.25", "beforeTaxUsd": "15", "beforeTaxUah": "627.5" },
   "years": [
-    { "year": 2025, "receivedUsd": "8.5", "withheldUsd": "1.5" },
-    { "year": 2024, "receivedUsd": "4.25", "withheldUsd": "0.75" }
+    { "year": 2025, "receivedUsd": "8.5", "withheldUsd": "1.5", "beforeTaxUsd": "10", "beforeTaxUah": "415" },
+    { "year": 2024, "receivedUsd": "4.25", "withheldUsd": "0.75", "beforeTaxUsd": "5", "beforeTaxUah": "212.5" }
   ],
-  "assets": [{ "symbol": "DEMO", "name": "Invented fund", "receivedUsd": "12.75", "withheldUsd": "2.25" }],
+  "assets": [
+    { "symbol": "DEMO", "name": "Invented fund", "receivedUsd": "12.75", "withheldUsd": "2.25", "beforeTaxUsd": "15", "beforeTaxUah": "627.5" }
+  ],
   "payments": [
-    { "date": "2025-06-02", "symbol": "DEMO", "receivedUsd": "8.5", "withheldUsd": "1.5" },
-    { "date": "2024-12-20", "symbol": "DEMO", "receivedUsd": "4.25", "withheldUsd": "0.75" }
+    { "date": "2025-06-02", "symbol": "DEMO", "receivedUsd": "8.5", "withheldUsd": "1.5", "beforeTaxUsd": "10", "rateToUah": "41.5", "beforeTaxUah": "415" },
+    { "date": "2024-12-20", "symbol": "DEMO", "receivedUsd": "4.25", "withheldUsd": "0.75", "beforeTaxUsd": "5", "rateToUah": "42.5", "beforeTaxUah": "212.5" }
   ]
 }
 ```
 
-- `receivedUsd` is what the account received, after the withheld tax. `withheldUsd` is that tax. Their sum is the dividend before tax.
+- `receivedUsd` is what the account received, after the withheld tax. `withheldUsd` is that tax. `beforeTaxUsd` is their sum.
+- `beforeTaxUah` of a payment is `beforeTaxUsd` at the NBU rate of its day, `rateToUah`. The other hryvnia amounts add these up.
+- `rateToUah` is null while the rate of the day is not stored. Every hryvnia amount that needs it is then null too, so a sum is
+  never too small.
 - All amounts are exact sums. Nothing is rounded.
-- Days and years are in UTC.
-- A cancelled dividend is negative in both fields. A tax refund has a positive `receivedUsd` and the same amount as a negative
-  `withheldUsd`. Both count in the year in which they happened.
+- A day is the calendar date that the broker recorded, the [same rule as for trades](../exchange-rates/nbu-exchange-rates.md#agreed-broker-date-policy).
+  The broker import stores its times in UTC, so imported dividends use the UTC date.
+- A cancelled dividend is negative in every amount and uses the rate of the day on which it was cancelled. A tax refund has a
+  positive `receivedUsd` and the same amount as a negative `withheldUsd`. It has nothing before tax, so it is 0 UAH and needs no
+  rate. Both count in the year in which they happened.
 - `symbol` and `name` are null for dividends entered by hand without an asset.
-- Years and payments start with the newest. Assets start with the largest received amount.
+- Years and payments start with the newest. Assets start with the largest amount before tax.
 - `knownThrough` is the last confirmed day of dividends, or null when none are confirmed. `knownFrom` is the day of the opening
   balance, because earlier dividends are missing. It is null when the statement opens with 0 USD.
 
-This is not a tax report. It has no hryvnia amounts, NBU rates or tax rates. Dividend tax reporting is still a later stage.
+## Missing NBU rates
+
+Reading dividends never downloads a rate. Two endpoints count and get the missing ones. They have the same bodies, steps and
+failures as those for [all pending trades](../exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once):
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/api/portfolios/{portfolioId}/dividends/exchange-rates/pending` | Count dividends whose day has no stored rate |
+| POST | `/api/portfolios/{portfolioId}/dividends/exchange-rates/resolve-pending` | Get the missing rates, a few dates per call |
+
+They only store public rates and never change the portfolio, so they also work for an archived one.
+
+This is not a tax report. It calculates no tax, and the withheld tax has no hryvnia amount. Dividend tax reporting is still a
+later stage.
