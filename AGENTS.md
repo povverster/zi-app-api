@@ -197,6 +197,7 @@ Keep all four checkouts separate.
 - [Catalog assets from broker files](docs/imports/asset-import.md)
 - [Trades from broker files](docs/imports/trade-import.md)
 - [Deposits and dividends from broker files](docs/imports/cash-import.md)
+- [Balance records and the S&P 500](docs/portfolios/balance-records.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
 - [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
@@ -391,7 +392,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
    - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
    - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
-10. [ ] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
+10. [x] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
     - [x] [Catalog assets from exports](docs/imports/asset-import.md), for super administrators.
     - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
       The danger zone replacement also deletes trades that are not in the file.
@@ -400,7 +401,8 @@ one stage with relevant tests and a documented acceptance check before moving on
       A EUR deposit counts as the USD received. Outgoing transfers stop the import until an export shows their format.
     - [x] [NBU rates for all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once).
       The client repeats short calls until `nextAfter` is null.
-    - [ ] Balance records (date, account balance, S&P 500 level) after the import is finished.
+    - [x] [Balance records](docs/portfolios/balance-records.md): date, account balance and S&P 500 level, one per day.
+      They compare the account with the same money in the index, using the imported deposits.
 
     Other later workflows: dividend tax reports, transfers preserving original lots,
     audited trade cancellation, and account recovery/lifecycle.
@@ -450,7 +452,7 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee.
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
 The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
 The model snapshot is not another migration. These upgrades preserve existing data.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade

@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270101121348_ImportCashOperations";
+    public override string LastMigrationId => "20270101134049_AddPortfolioBalances";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -592,6 +592,34 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ux_portfolios_owner_account_id_name");
 
                 b.ToTable("portfolios");
+            });
+
+        modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioBalance", b =>
+            {
+                b.Property<Guid>("PortfolioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("portfolio_id");
+
+                b.Property<DateOnly>("Date")
+                    .HasColumnType("date")
+                    .HasColumnName("date");
+
+                b.Property<decimal>("BalanceUsd")
+                    .HasPrecision(15, 2)
+                    .HasColumnType("numeric(15,2)")
+                    .HasColumnName("balance_usd");
+
+                b.Property<decimal>("IndexLevel")
+                    .HasPrecision(11, 4)
+                    .HasColumnType("numeric(11,4)")
+                    .HasColumnName("index_level");
+
+                b.HasKey("PortfolioId", "Date");
+
+                b.ToTable("portfolio_balances", t =>
+                    {
+                        t.HasCheckConstraint("ck_portfolio_balance_values", "balance_usd >= 0 AND balance_usd <> 'NaN'::numeric AND index_level >= 1 AND index_level <> 'NaN'::numeric");
+                    });
             });
 
         modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashMovement", b =>
@@ -1348,6 +1376,15 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_portfolios_user_accounts_owner_account_id");
 
                 b.Navigation("OwnerAccount");
+            });
+
+        modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioBalance", b =>
+            {
+                b.HasOne("ZiApp.Domain.Portfolios.Portfolio", null)
+                    .WithMany()
+                    .HasForeignKey("PortfolioId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("ZiApp.Domain.Portfolios.PortfolioCashMovement", b =>

@@ -517,10 +517,11 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
             EffectiveAtOriginal = "2024-01-02T12:00:00Z",
             EffectiveAtUtc = time,
         };
+        var balance = new PortfolioBalance { PortfolioId = portfolioId, Date = new(2024, 1, 2), BalanceUsd = 110m, IndexLevel = 100m };
         var run = new TaxCalculationRun(Guid.CreateVersion7(), portfolioId, 2025, "test", time);
         var settings = new TaxSettingsRevision(Guid.CreateVersion7(), ownerId, 2025, 1m, 2m, 3m, time);
         string hash = new('A', 64);
-        await SaveAsync(new Portfolio(portfolioId, ownerId, "Portfolio", "USD", time), wrong, buy, sale, statement, movement, run, settings);
+        await SaveAsync(new Portfolio(portfolioId, ownerId, "Portfolio", "USD", time), wrong, buy, sale, statement, movement, balance, run, settings);
         await SaveAsync(
             new TradeCorrection(Guid.CreateVersion7(), wrong.Id, buy.Id, ownerId, "Wrong price", time),
             new TaxLotMatchSnapshot(Guid.CreateVersion7(), run.Id, buy.Id, sale.Id,
