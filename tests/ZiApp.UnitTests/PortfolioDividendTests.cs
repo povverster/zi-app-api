@@ -11,56 +11,103 @@ public sealed class PortfolioDividendTests
         [Fund] = new("FUND", "Invented fund"), [Stock] = new("STCK", "Invented stock"),
     };
 
+    // Invented figures, not in the order of their dates.
+    private static readonly PortfolioCashStatement TwoYears = Cash(0m,
+        (CashMovementKind.NetDividend, 8.5m, 1.5m, "2025-06-02T10:00:00Z", Fund),
+        (CashMovementKind.NetDividend, 20m, 0m, "2024-03-01T10:00:00Z", Stock),
+        (CashMovementKind.Deposit, 1000m, 2m, "2025-06-02T10:00:00Z", null),
+        (CashMovementKind.Fee, 3m, 0m, "2025-06-02T10:00:00Z", null),
+        (CashMovementKind.NetDividend, 4.25m, 0.75m, "2024-12-31T23:59:59Z", Fund),
+        (CashMovementKind.NetDividend, 1m, 0m, "2025-01-01T00:00:00Z", null));
+    private static readonly Dictionary<DateOnly, decimal> Rates = new()
+    {
+        [new(2025, 6, 2)] = 41.5001m, [new(2025, 1, 1)] = 42m, [new(2024, 12, 31)] = 42.5m, [new(2024, 3, 1)] = 38m,
+    };
+
     [Fact]
     public void DividendsAreTotalledByYearAndByAsset()
     {
-        // Invented figures, not in the order of their dates.
-        var cash = Cash(0m,
-            (CashMovementKind.NetDividend, 8.5m, 1.5m, "2025-06-02T10:00:00Z", Fund),
-            (CashMovementKind.NetDividend, 20m, 0m, "2024-03-01T10:00:00Z", Stock),
-            (CashMovementKind.Deposit, 1000m, 2m, "2025-06-02T10:00:00Z", null),
-            (CashMovementKind.Fee, 3m, 0m, "2025-06-02T10:00:00Z", null),
-            (CashMovementKind.NetDividend, 4.25m, 0.75m, "2024-12-31T23:59:59Z", Fund),
-            // 2024 in New York, but already 2025 in UTC.
-            (CashMovementKind.NetDividend, 1m, 0m, "2025-01-01T00:00:00Z", null));
-        var result = DividendOverview.From(cash, Names);
+        var result = DividendOverview.From(TwoYears, Names, Rates);
 
-        Assert.Equal(new DividendTotal("33.75", "2.25"), result.Total);
-        Assert.Equal([new(2025, "9.5", "1.5"), new(2024, "24.25", "0.75")], result.Years);
-        Assert.Equal([new("STCK", "Invented stock", "20", "0"), new("FUND", "Invented fund", "12.75", "2.25"), new(null, null, "1", "0")], result.Assets);
+        // 10 × 41.5001 + 1 × 42 in 2025, and 5 × 42.5 + 20 × 38 in 2024. Nothing is rounded.
+        Assert.Equal(new DividendTotal("33.75", "2.25", "36", "1429.501"), result.Total);
+        Assert.Equal([new(2025, "9.5", "1.5", "11", "457.001"), new(2024, "24.25", "0.75", "25", "972.5")], result.Years);
+        Assert.Equal([new("STCK", "Invented stock", "20", "0", "20", "760"), new("FUND", "Invented fund", "12.75", "2.25", "15", "627.501"),
+            new(null, null, "1", "0", "1", "42")], result.Assets);
         Assert.Equal(
         [
-            new(new(2025, 6, 2), "FUND", "8.5", "1.5"), new(new(2025, 1, 1), null, "1", "0"),
-            new(new(2024, 12, 31), "FUND", "4.25", "0.75"), new(new(2024, 3, 1), "STCK", "20", "0"),
+            new(new(2025, 6, 2), "FUND", "8.5", "1.5", "10", "41.5001", "415.001"), new(new(2025, 1, 1), null, "1", "0", "1", "42", "42"),
+            new(new(2024, 12, 31), "FUND", "4.25", "0.75", "5", "42.5", "212.5"), new(new(2024, 3, 1), "STCK", "20", "0", "20", "38", "760"),
         ], result.Payments);
+    }
+
+    [Fact]
+    public void OneYearKeepsTheListOfAllYears()
+    {
+        var result = DividendOverview.From(TwoYears, Names, Rates, 2024);
+        Assert.Equal(new DividendTotal("24.25", "0.75", "25", "972.5"), result.Total);
+        Assert.Equal([2025, 2024], result.Years.Select(item => item.Year));
+        Assert.Equal(["STCK", "FUND"], result.Assets.Select(item => item.Symbol));
+        Assert.Equal(["212.5", "760"], result.Payments.Select(item => item.BeforeTaxUah));
+
+        var none = DividendOverview.From(TwoYears, Names, Rates, 2023);
+        Assert.Equal((new DividendTotal("0", "0", "0", "0"), 2), (none.Total, none.Years.Count));
+        Assert.Empty(none.Payments);
+    }
+
+    [Fact]
+    public void AMissingRateLeavesTheSumsThatNeedItUnknown()
+    {
+        var rates = new Dictionary<DateOnly, decimal>(Rates);
+        rates.Remove(new(2024, 3, 1));
+        var result = DividendOverview.From(TwoYears, Names, rates);
+        Assert.Equal(("36", null), (result.Total.BeforeTaxUsd, result.Total.BeforeTaxUah));
+        Assert.Equal(["457.001", null], result.Years.Select(item => item.BeforeTaxUah));
+        Assert.Equal([null, "627.501", "42"], result.Assets.Select(item => item.BeforeTaxUah));
+        Assert.Equal((null, null), (result.Payments[3].RateToUah, result.Payments[3].BeforeTaxUah));
+    }
+
+    [Fact]
+    public void TheDayIsTheCalendarDateOfTheBroker()
+    {
+        // It is already 2025 in UTC.
+        var cash = Cash(0m, (CashMovementKind.NetDividend, 2m, 0m, "2024-12-31T20:00:00-05:00", Fund));
+        Assert.Equal([new(2024, 12, 31)], DividendOverview.RateDays(cash));
+        var payment = Assert.Single(DividendOverview.From(cash, Names, Rates, 2024).Payments);
+        Assert.Equal((new DateOnly(2024, 12, 31), "42.5", "85"), (payment.Date, payment.RateToUah, payment.BeforeTaxUah));
     }
 
     [Fact]
     public void ACancelledDividendAndATaxRefundLowerTheTotals()
     {
-        var result = DividendOverview.From(Cash(0m,
+        var cash = Cash(0m,
             (CashMovementKind.NetDividend, 8.5m, 1.5m, "2025-06-02T10:00:00Z", Fund),
             (CashMovementKind.NetDividend, -8.5m, -1.5m, "2025-06-03T10:00:00Z", Fund),
             (CashMovementKind.NetDividend, 9m, 1m, "2025-06-04T10:00:00Z", Fund),
-            (CashMovementKind.NetDividend, 0.4m, -0.4m, "2025-06-05T10:00:00Z", Fund)), Names);
+            (CashMovementKind.NetDividend, 0.4m, -0.4m, "2025-06-05T10:00:00Z", Fund));
+        var rates = new Dictionary<DateOnly, decimal> { [new(2025, 6, 2)] = 40m, [new(2025, 6, 3)] = 41m, [new(2025, 6, 4)] = 42m };
+        var result = DividendOverview.From(cash, Names, rates);
 
-        Assert.Equal(new DividendTotal("9.4", "0.6"), result.Total);
-        Assert.Equal(new DividendYear(2025, "9.4", "0.6"), Assert.Single(result.Years));
-        Assert.Equal(new DividendPayment(new(2025, 6, 3), "FUND", "-8.5", "-1.5"), result.Payments[2]);
+        // 400 - 410 + 420. The refund has nothing before tax, so it needs no rate.
+        Assert.Equal(new DividendTotal("9.4", "0.6", "10", "410"), result.Total);
+        Assert.Equal(new DividendYear(2025, "9.4", "0.6", "10", "410"), Assert.Single(result.Years));
+        Assert.Equal(new DividendPayment(new(2025, 6, 3), "FUND", "-8.5", "-1.5", "-10", "41", "-410"), result.Payments[2]);
+        Assert.Equal(new DividendPayment(new(2025, 6, 5), "FUND", "0.4", "-0.4", "0", null, "0"), result.Payments[0]);
+        Assert.Equal(3, DividendOverview.RateDays(cash).Count);
     }
 
     [Fact]
     public void TheKnownDaysComeFromTheCashStatement()
     {
-        var none = DividendOverview.From(null, Names);
-        Assert.Equal((null, null, new DividendTotal("0", "0")), (none.KnownFrom, none.KnownThrough, none.Total));
+        var none = DividendOverview.From(null, Names, Rates);
+        Assert.Equal((null, null, new DividendTotal("0", "0", "0", "0")), (none.KnownFrom, none.KnownThrough, none.Total));
         Assert.Empty(none.Years);
         Assert.Empty(none.Assets);
         Assert.Empty(none.Payments);
         // An account that opens with nothing has no earlier dividends.
-        var empty = DividendOverview.From(Cash(0m), Names);
+        var empty = DividendOverview.From(Cash(0m), Names, Rates);
         Assert.Equal((null, new DateOnly(2025, 7, 1)), (empty.KnownFrom, empty.KnownThrough));
-        Assert.Equal(new DateOnly(2023, 12, 1), DividendOverview.From(Cash(5m), Names).KnownFrom);
+        Assert.Equal(new DateOnly(2023, 12, 1), DividendOverview.From(Cash(5m), Names, Rates).KnownFrom);
     }
 
     private static PortfolioCashStatement Cash(decimal opening,

@@ -208,7 +208,7 @@ The [portfolio performance methodology](docs/performance/portfolio-performance.m
 
 [Balance records](docs/portfolios/balance-records.md) compare an account with the S&P 500 without any market prices. They require the migration `20270101134049_AddPortfolioBalances`.
 
-[Dividends](docs/portfolios/dividends.md) of the cash statement are available with totals by year and by asset.
+[Dividends](docs/portfolios/dividends.md) of the cash statement are available in USD and UAH with totals by year and by asset.
 
 The [daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing tables at `GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06`. Synthetic observations drive the worked comparison. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` with Docker to reproduce the example. The [web performance guide](../zi-app-web/docs/performance-ui.md) covers the cash editor, interactive charts, comparison tables and disposable browser example.
 

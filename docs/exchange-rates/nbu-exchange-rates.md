@@ -74,6 +74,7 @@ They do not accept a chosen rate, date, or owner for a trade. Only `resolve-pend
 | POST | `/api/portfolios/{portfolioId}/trades/{tradeId}/exchange-rate/resolve` | Select broker date, fetch/cache, and attach once with resolution audit |
 | GET | `/api/portfolios/{portfolioId}/trades/exchange-rates/pending` | Count current trades without a rate: `{ "pending": 138 }` |
 | POST | `/api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending` | Resolve [all pending trades](#all-pending-trades-at-once), a few dates per call |
+| GET, POST | `/api/portfolios/{portfolioId}/dividends/exchange-rates/…` | The same for [dividends](../portfolios/dividends.md#missing-nbu-rates) |
 
 Successful calls return 200. Dates in URLs use `yyyy-MM-dd`. Official rates are
 shared public data; trade details remain owner-only. Super administrators get 403.

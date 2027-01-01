@@ -19,7 +19,7 @@ namespace ZiApp.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status502BadGateway)]
 [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 public sealed class ExchangeRatesController(ExchangeRateService rates, TradeRateService trades,
-    PendingTradeRateService pending) : ControllerBase
+    PendingTradeRateService pending, DividendRateService dividends) : ControllerBase
 {
     [HttpGet("usd/{date}")]
     [ProducesResponseType<ExchangeRateDetails>(StatusCodes.Status200OK)]
@@ -71,6 +71,25 @@ public sealed class ExchangeRatesController(ExchangeRateService rates, TradeRate
     {
         ArgumentNullException.ThrowIfNull(input);
         var result = await pending.ResolveAsync(portfolioId, input.After, cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(result.Value);
+    }
+
+    [HttpGet("/api/portfolios/{portfolioId:guid}/dividends/exchange-rates/pending")]
+    [ProducesResponseType<PendingRateCount>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PendingRateCount>> PendingDividends(Guid portfolioId, CancellationToken cancellationToken)
+    {
+        var result = await dividends.CountAsync(portfolioId, cancellationToken);
+        return result.Value is null ? Failure(result.Error) : Ok(result.Value);
+    }
+
+    [HttpPost("/api/portfolios/{portfolioId:guid}/dividends/exchange-rates/resolve-pending")]
+    [ProducesResponseType<ResolvePendingRatesResult>(StatusCodes.Status200OK)]
+    [ValidateAntiforgeryHeader]
+    public async Task<ActionResult<ResolvePendingRatesResult>> ResolvePendingDividends(Guid portfolioId,
+        ResolvePendingRatesInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var result = await dividends.ResolveAsync(portfolioId, input.After, cancellationToken);
         return result.Value is null ? Failure(result.Error) : Ok(result.Value);
     }
 

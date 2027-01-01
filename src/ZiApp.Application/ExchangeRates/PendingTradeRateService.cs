@@ -27,10 +27,6 @@ public interface IPendingTradeRateRepository
 public sealed class PendingTradeRateService(ICurrentAccount account, IPendingTradeRateRepository repository,
     ExchangeRateService rates, TimeProvider timeProvider)
 {
-    // One call stays short, so a browser can show progress and repeat it until NextAfter is null.
-    public const int DatesPerCall = 10;
-    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(5);
-
     public async Task<RateResult<PendingRateCount>> CountAsync(Guid portfolioId, CancellationToken cancellationToken)
     {
         Guid? ownerId = await account.GetActiveAccountIdAsync(cancellationToken);
@@ -49,34 +45,15 @@ public sealed class PendingTradeRateService(ICurrentAccount account, IPendingTra
         if (found.IsArchived) { return new(null, RateError.Archived); }
 
         // A trade without a usable broker date has no date here and stays pending.
-        var dates = found.Trades.Select(TradeRatePolicy.SelectDate).OfType<DateOnly>()
-            .Where(date => after is null || date > after).Distinct().Order().ToList();
-        List<Guid> rateIds = [];
-        List<DateOnly> missing = [];
-        int tried = 0;
-        long started = timeProvider.GetTimestamp();
+        var dates = found.Trades.Select(TradeRatePolicy.SelectDate).OfType<DateOnly>();
         // Never hold a portfolio lock while waiting for an external network call.
-        while (tried < Math.Min(dates.Count, DatesPerCall)
-            && (tried == 0 || timeProvider.GetElapsedTime(started) < TimeLimit))
-        {
-            var rate = await rates.GetOrFetchAsync(dates[tried], true, cancellationToken);
-            if (rate.Error == RateError.UpstreamUnavailable)
-            {
-                // Keep the dates already found. The next call starts here and reports the failure.
-                if (tried == 0) { return new(null, rate.Error); }
-                break;
-            }
+        var fetched = await rates.FetchDatesAsync(dates, after, cancellationToken);
+        if (fetched.Value is null) { return new(null, fetched.Error); }
 
-            // One date that NBU cannot answer must not block all later dates.
-            if (rate.Value is null) { missing.Add(dates[tried]); }
-            else { rateIds.Add(rate.Value.Id); }
-            tried++;
-        }
-
-        var attached = await repository.AttachAsync(ownerId.Value, portfolioId, rateIds,
+        var attached = await repository.AttachAsync(ownerId.Value, portfolioId, fetched.Value.RateIds,
             timeProvider.GetUtcNow(), cancellationToken);
         return attached.Value is null ? new(null, attached.Error)
             : new(new ResolvePendingRatesResult(attached.Value.Resolved, attached.Value.Pending,
-                tried < dates.Count ? dates[tried - 1] : null, missing));
+                fetched.Value.NextAfter, fetched.Value.MissingDates));
     }
 }

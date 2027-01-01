@@ -17,10 +17,11 @@ namespace ZiApp.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 public sealed class PortfolioDividendsController(ICurrentAccount account, IPortfolioCashRepository repository) : ControllerBase
 {
+    /// <param name="year">Limits the total, the assets and the payments to one year.</param>
     [HttpGet]
-    public async Task<ActionResult<DividendOverview>> Get(Guid portfolioId, CancellationToken cancellationToken)
+    public async Task<ActionResult<DividendOverview>> Get(Guid portfolioId, [FromQuery] int? year, CancellationToken cancellationToken)
     {
         if (await account.GetActiveAccountIdAsync(cancellationToken) is not { } owner) { return Unauthorized(); }
-        return await repository.GetDividendsAsync(owner, portfolioId, cancellationToken) is { } dividends ? Ok(dividends) : NotFound();
+        return await repository.GetDividendsAsync(owner, portfolioId, year, cancellationToken) is { } dividends ? Ok(dividends) : NotFound();
     }
 }

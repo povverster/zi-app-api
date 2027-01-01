@@ -405,6 +405,7 @@ one stage with relevant tests and a documented acceptance check before moving on
     - [x] [Balance records](docs/portfolios/balance-records.md): date, account balance and S&P 500 level, one per day.
       They compare the account with the same money in the index, using the imported deposits.
     - [x] [Dividends](docs/portfolios/dividends.md): received amounts and withheld tax in total, by year, by asset and per payment.
+      The amount before tax is also in hryvnia, at the NBU rate of the payment's day. Nothing is stored except the shared rates.
 
     Other later workflows: dividend tax reports, transfers preserving original lots,
     audited trade cancellation, and account recovery/lifecycle.
@@ -429,6 +430,7 @@ Exchange code removal and asset deletion verified on 2026-12-31 with a Release b
 Bulk NBU rate resolution verified on 2027-01-01 with a Release build, EF model check, 227 unit tests and 296 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Deposit and dividend import verified on 2027-01-01 with a Release build, EF model check, 272 unit tests and 301 integration tests on disposable databases. Migration `20270101121348_ImportCashOperations`.
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
+Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 The web's `npm run test:api:real` covers Identity, CSRF, portfolio ownership,
 trades, split revisions, verified-rate FIFO and historical results in a disposable database.
 

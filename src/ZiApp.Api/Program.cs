@@ -50,6 +50,7 @@ builder.Services.AddScoped<TradeService>();
 builder.Services.AddScoped<ExchangeRateService>();
 builder.Services.AddScoped<TradeRateService>();
 builder.Services.AddScoped<PendingTradeRateService>();
+builder.Services.AddScoped<DividendRateService>();
 builder.Services.AddScoped<SplitService>();
 builder.Services.AddScoped<HoldingsService>();
 builder.Services.AddScoped<PerformanceService>();

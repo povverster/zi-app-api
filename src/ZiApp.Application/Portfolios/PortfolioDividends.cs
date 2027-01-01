@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using ZiApp.Application.Ledger;
 using ZiApp.Domain.Portfolios;
 
@@ -7,49 +9,85 @@ public sealed record DividendAssetName(string Symbol, string Name);
 
 /// <param name="ReceivedUsd">What the account received, after the withheld tax.</param>
 /// <param name="WithheldUsd">The withheld tax less tax that was paid back.</param>
-public sealed record DividendTotal(string ReceivedUsd, string WithheldUsd);
+/// <param name="BeforeTaxUah">Every payment at the NBU rate of its day. Null while one of these rates is missing.</param>
+public sealed record DividendTotal(string ReceivedUsd, string WithheldUsd, string BeforeTaxUsd, string? BeforeTaxUah);
 
-public sealed record DividendYear(int Year, string ReceivedUsd, string WithheldUsd);
+public sealed record DividendYear(int Year, string ReceivedUsd, string WithheldUsd, string BeforeTaxUsd, string? BeforeTaxUah);
 
 /// <param name="Symbol">Null for dividends entered by hand without an asset.</param>
-public sealed record DividendAsset(string? Symbol, string? Name, string ReceivedUsd, string WithheldUsd);
+public sealed record DividendAsset(string? Symbol, string? Name, string ReceivedUsd, string WithheldUsd, string BeforeTaxUsd,
+    string? BeforeTaxUah);
 
 /// <param name="ReceivedUsd">Negative when the broker cancelled the dividend.</param>
 /// <param name="WithheldUsd">Negative when tax was paid back.</param>
-public sealed record DividendPayment(DateOnly Date, string? Symbol, string ReceivedUsd, string WithheldUsd);
+/// <param name="RateToUah">The NBU rate of this day. Null while ZiApp does not have it.</param>
+public sealed record DividendPayment(DateOnly Date, string? Symbol, string ReceivedUsd, string WithheldUsd, string BeforeTaxUsd,
+    string? RateToUah, string? BeforeTaxUah);
 
 /// <param name="KnownFrom">Dividends up to this day may be missing. Null when the cash statement opens with nothing.</param>
 /// <param name="KnownThrough">Dividends after this day may be missing. Null when none are confirmed.</param>
-/// <param name="Years">Newest first.</param>
-/// <param name="Assets">The largest received amount first.</param>
+/// <param name="Years">Every year with dividends, newest first.</param>
+/// <param name="Assets">The largest amount before tax first.</param>
 /// <param name="Payments">Newest first.</param>
 public sealed record DividendOverview(DateOnly? KnownFrom, DateOnly? KnownThrough, DividendTotal Total,
     IReadOnlyList<DividendYear> Years, IReadOnlyList<DividendAsset> Assets, IReadOnlyList<DividendPayment> Payments)
 {
-    public static DividendOverview From(PortfolioCashStatement? cash, IReadOnlyDictionary<Guid, DividendAssetName> names)
+    /// <param name="year">Limits everything except <see cref="Years"/> to one year.</param>
+    public static DividendOverview From(PortfolioCashStatement? cash, IReadOnlyDictionary<Guid, DividendAssetName> names,
+        IReadOnlyDictionary<DateOnly, decimal> rates, int? year = null)
     {
         ArgumentNullException.ThrowIfNull(names);
-        var movements = (cash?.Movements ?? []).Where(item => item.Kind == CashMovementKind.NetDividend)
-            .OrderByDescending(item => item.EffectiveAtUtc).ThenByDescending(item => item.Line).ToList();
-        var total = Sum(movements);
-        return new(cash is { OpeningUsd: not 0m } ? Day(cash.OpeningAtUtc) : null,
-            cash?.DividendsConfirmedThroughUtc is { } through ? Day(through) : null,
-            new(Text(total.Received), Text(total.Withheld)),
-            movements.GroupBy(item => Day(item.EffectiveAtUtc).Year).Select(group => (group.Key, Sum: Sum(group)))
-                .Select(year => new DividendYear(year.Key, Text(year.Sum.Received), Text(year.Sum.Withheld))).ToList(),
-            movements.GroupBy(item => item.InstrumentId).Select(group => (Asset: Name(group.Key), Sum: Sum(group)))
-                .OrderByDescending(asset => asset.Sum.Received).ThenBy(asset => asset.Asset?.Symbol, StringComparer.Ordinal)
-                .Select(asset => new DividendAsset(asset.Asset?.Symbol, asset.Asset?.Name, Text(asset.Sum.Received), Text(asset.Sum.Withheld))).ToList(),
-            movements.Select(item => new DividendPayment(Day(item.EffectiveAtUtc), Name(item.InstrumentId)?.Symbol,
-                Text(item.AmountUsd), Text(item.DeductedUsd))).ToList());
-
-        DividendAssetName? Name(Guid? id) => id is { } known ? names[known] : null;
+        ArgumentNullException.ThrowIfNull(rates);
+        var all = Of(cash).Select(item => (Item: item, Day: Day(item)))
+            .OrderByDescending(row => row.Day).ThenByDescending(row => row.Item.EffectiveAtUtc).ThenByDescending(row => row.Item.Line)
+            .Select(row => new Payment(row.Day, row.Item.InstrumentId is { } id ? names[id] : null, row.Item.AmountUsd, row.Item.DeductedUsd,
+                rates.TryGetValue(row.Day, out decimal rate) ? rate : null)).ToList();
+        var shown = year is null ? all : all.Where(item => item.Day.Year == year).ToList();
+        var total = Amounts.Sum(shown);
+        return new(cash is { OpeningUsd: not 0m } ? UtcDay(cash.OpeningAtUtc) : null,
+            cash?.DividendsConfirmedThroughUtc is { } through ? UtcDay(through) : null,
+            new(Text(total.Received), Text(total.Withheld), Text(total.BeforeTax), Text(total.Uah)),
+            all.GroupBy(item => item.Day.Year).Select(group => (Year: group.Key, Sum: Amounts.Sum(group)))
+                .Select(item => new DividendYear(item.Year, Text(item.Sum.Received), Text(item.Sum.Withheld), Text(item.Sum.BeforeTax), Text(item.Sum.Uah))).ToList(),
+            shown.GroupBy(item => item.Asset).Select(group => (Asset: group.Key, Sum: Amounts.Sum(group)))
+                .OrderByDescending(item => item.Sum.BeforeTax).ThenBy(item => item.Asset?.Symbol, StringComparer.Ordinal)
+                .Select(item => new DividendAsset(item.Asset?.Symbol, item.Asset?.Name, Text(item.Sum.Received), Text(item.Sum.Withheld),
+                    Text(item.Sum.BeforeTax), Text(item.Sum.Uah))).ToList(),
+            shown.Select(item => new DividendPayment(item.Day, item.Asset?.Symbol, Text(item.Received), Text(item.Withheld), Text(item.BeforeTax),
+                Text(item.Rate), Text(item.Uah))).ToList());
     }
 
-    private static (decimal Received, decimal Withheld) Sum(IEnumerable<PortfolioCashMovement> movements) =>
-        movements.Aggregate((Received: 0m, Withheld: 0m), (sum, item) => (sum.Received + item.AmountUsd, sum.Withheld + item.DeductedUsd));
+    /// <summary>The days whose NBU rates the dividends need.</summary>
+    public static IReadOnlyList<DateOnly> RateDays(PortfolioCashStatement? cash) => Of(cash).Where(NeedsRate).Select(Day).ToList();
 
-    private static DateOnly Day(DateTimeOffset instant) => DateOnly.FromDateTime(instant.UtcDateTime);
+    private static IEnumerable<PortfolioCashMovement> Of(PortfolioCashStatement? cash) =>
+        (cash?.Movements ?? []).Where(item => item.Kind == CashMovementKind.NetDividend);
+
+    // A tax refund has nothing before tax, so it is zero at any rate.
+    private static bool NeedsRate(PortfolioCashMovement item) => item.AmountUsd + item.DeductedUsd != 0m;
+
+    // The broker's calendar date, the same rule as for the rate of a trade.
+    private static DateOnly Day(PortfolioCashMovement item) =>
+        DateOnly.FromDateTime(DateTimeOffset.Parse(item.EffectiveAtOriginal, CultureInfo.InvariantCulture, DateTimeStyles.None).DateTime);
+
+    private static DateOnly UtcDay(DateTimeOffset instant) => DateOnly.FromDateTime(instant.UtcDateTime);
 
     private static string Text(decimal value) => LedgerDecimal.Format(value);
+
+    private static string? Text(decimal? value) => value is { } known ? LedgerDecimal.Format(known) : null;
+
+    private sealed record Payment(DateOnly Day, DividendAssetName? Asset, decimal Received, decimal Withheld, decimal? Rate)
+    {
+        public decimal BeforeTax => Received + Withheld;
+        public decimal? Uah => BeforeTax == 0m ? 0m : BeforeTax * Rate;
+    }
+
+    private readonly record struct Amounts(decimal Received, decimal Withheld, decimal? Uah)
+    {
+        public decimal BeforeTax => Received + Withheld;
+
+        // One missing rate makes the whole hryvnia sum unknown instead of too small.
+        public static Amounts Sum(IEnumerable<Payment> payments) => payments.Aggregate(new Amounts(0m, 0m, 0m),
+            (sum, item) => new(sum.Received + item.Received, sum.Withheld + item.Withheld, sum.Uah + item.Uah));
+    }
 }

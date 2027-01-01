@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Portfolios;
 using ZiApp.Domain.Portfolios;
 
@@ -58,15 +59,34 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
         return await NamedAsync(details, cancellationToken);
     }
 
-    public async Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken)
+    public async Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, int? year, CancellationToken cancellationToken)
     {
-        if (!await db.Portfolios.AnyAsync(x => x.Id == portfolioId && x.OwnerAccountId == owner, cancellationToken)) { return null; }
-        var statement = await Statements(portfolioId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(cancellationToken);
+        if (!await OwnsAsync(owner, portfolioId, cancellationToken)) { return null; }
+        var statement = await LatestAsync(portfolioId, cancellationToken);
         Guid[] ids = (statement?.Movements ?? []).Select(x => x.InstrumentId).OfType<Guid>().Distinct().ToArray();
         var names = await db.Instruments.Where(x => ids.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => new DividendAssetName(x.Symbol, x.Name), cancellationToken);
-        return DividendOverview.From(statement, names);
+        return DividendOverview.From(statement, names, await RatesAsync(DividendOverview.RateDays(statement), cancellationToken), year);
     }
+
+    public async Task<IReadOnlyList<DateOnly>?> GetDividendDaysWithoutRateAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken)
+    {
+        if (!await OwnsAsync(owner, portfolioId, cancellationToken)) { return null; }
+        var days = DividendOverview.RateDays(await LatestAsync(portfolioId, cancellationToken));
+        var rates = await RatesAsync(days, cancellationToken);
+        return days.Where(day => !rates.ContainsKey(day)).ToList();
+    }
+
+    private Task<bool> OwnsAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken) =>
+        db.Portfolios.AnyAsync(x => x.Id == portfolioId && x.OwnerAccountId == owner, cancellationToken);
+
+    private Task<PortfolioCashStatement?> LatestAsync(Guid portfolioId, CancellationToken cancellationToken) =>
+        Statements(portfolioId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(cancellationToken);
+
+    // A stored NBU rate never changes, so the same dividends always give the same hryvnia amounts.
+    private Task<Dictionary<DateOnly, decimal>> RatesAsync(IReadOnlyList<DateOnly> days, CancellationToken cancellationToken) =>
+        db.ExchangeRates.Where(x => x.CurrencyCode == "USD" && x.Source == NbuRateSource.Key && days.Contains(x.EffectiveDate))
+            .ToDictionaryAsync(x => x.EffectiveDate, x => x.RateToUah, cancellationToken);
 
     private async Task<CashResult> NamedAsync(CashStatementDetails details, CancellationToken cancellationToken)
     {
