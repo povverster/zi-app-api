@@ -94,7 +94,7 @@ Omitting it uses current UTC. The cutoff is inclusive.
 The response contains `portfolioId`, `asOfUtc`, `calculationVersion`,
 `isComplete`, `isTaxReady`, `positions`, and `realizedTotals`.
 Each position contains instrument metadata, quantity, status, rate blockers,
-`splitIds`, open lots, realized matches, and realized totals.
+`splitIds`, `splits`, `trades`, open lots, realized matches, and realized totals.
 
 - Quantities are available even when rates are unresolved.
 - `Complete` positions have open lots with remaining purchase cost and fees
@@ -109,6 +109,10 @@ Each position contains instrument metadata, quantity, status, rate blockers,
   Closed positions remain present to retain their realized matches.
 - `splitIds` identifies the current split inputs at or before the cutoff,
   including events before the first purchase that have no effect on a lot.
+- `splits` has the ID, effective time and ratio of each split in `splitIds`.
+- `trades` has the ID, side, execution time (UTC and the broker's original) and
+  attached rate (`rateToUah`, or null) of each included trade. Use it to name the
+  trades that lots, matches and rate blockers refer to by ID.
 - All financial quantities/amounts are invariant decimal strings, including
   calculated fractional values (up to .NET decimal's 28 fractional places).
   Keep these as strings in JavaScript; do not recalculate with binary floats.

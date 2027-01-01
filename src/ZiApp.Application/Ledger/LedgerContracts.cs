@@ -56,7 +56,19 @@ public sealed record GainTotals(string GrossDifferenceUsd, string GrossDifferenc
             LedgerDecimal.Format(list.Sum(x => x.ProfitUsd)), LedgerDecimal.Format(list.Sum(x => x.ProfitUah)));
     }
 }
+/// <summary>Names a trade that the position refers to by ID. The rate is null while the trade has none.</summary>
+public sealed record PositionTrade(Guid Id, TradeSide Side, DateTimeOffset ExecutedAtUtc, string? ExecutedAtOriginal, string? RateToUah)
+{
+    public static PositionTrade From(InvestmentTransaction trade) => new(trade.Id, trade.Side, trade.ExecutedAtUtc,
+        trade.ExecutedAtOriginal, trade.ExchangeRate is { } rate ? LedgerDecimal.Format(rate.RateToUah) : null);
+}
+public sealed record PositionSplit(Guid Id, DateTimeOffset EffectiveAtUtc, string? EffectiveAtOriginal, string Numerator, string Denominator)
+{
+    public static PositionSplit From(StockSplit split) => new(split.Id, split.EffectiveAtUtc, split.EffectiveAtOriginal,
+        LedgerDecimal.Format(split.Numerator), LedgerDecimal.Format(split.Denominator));
+}
 public sealed record PositionDetails(InstrumentDetails Instrument, string Quantity, string Status, IReadOnlyList<RateBlocker> RateBlockers,
-    IReadOnlyList<Guid> SplitIds, IReadOnlyList<OpenLotDetails>? OpenLots, IReadOnlyList<MatchDetails>? RealizedMatches, GainTotals? RealizedTotals);
+    IReadOnlyList<Guid> SplitIds, IReadOnlyList<PositionSplit> Splits, IReadOnlyList<PositionTrade> Trades,
+    IReadOnlyList<OpenLotDetails>? OpenLots, IReadOnlyList<MatchDetails>? RealizedMatches, GainTotals? RealizedTotals);
 public sealed record HoldingsDetails(Guid PortfolioId, DateTimeOffset AsOfUtc, string CalculationVersion,
     bool IsComplete, bool IsTaxReady, IReadOnlyList<PositionDetails> Positions, GainTotals? RealizedTotals);

@@ -29,7 +29,7 @@ public sealed record TradeInput(Guid InstrumentId, TradeSide Side, string Execut
 
 public sealed record CorrectTradeInput(TradeInput Replacement, string Reason);
 
-public sealed record TradeDetails(Guid Id, Guid FifoOrderId, Guid PortfolioId, Guid InstrumentId, TradeSide Side,
+public record TradeDetails(Guid Id, Guid FifoOrderId, Guid PortfolioId, Guid InstrumentId, TradeSide Side,
     DateTimeOffset ExecutedAtUtc, string? ExecutedAtOriginal, string Quantity, string UnitPriceUsd, string FeeUsd,
     string? BrokerTransactionId, Guid? ExchangeRateId, string RateStatus, bool IsTaxReady, bool IsSuperseded)
 {

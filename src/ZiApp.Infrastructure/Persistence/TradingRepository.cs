@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Linq.Expressions;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -88,24 +91,80 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
             || other.Isin is not null && other.Isin == item.Isin));
     }
 
-    public async Task<TradingPage<TradeDetails>?> ListTradesAsync(Guid ownerId, Guid portfolioId,
-        int page, int pageSize, bool includeSuperseded, CancellationToken cancellationToken)
+    public async Task<TradeHistory?> ListTradesAsync(Guid ownerId, Guid portfolioId, TradeQuery query, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(query);
         if (!await OwnsAsync(ownerId, portfolioId, cancellationToken))
         {
             return null;
         }
 
-        var query = db.InvestmentTransactions.AsNoTracking().Where(item => item.PortfolioId == portfolioId);
-        if (!includeSuperseded)
+        var all = db.InvestmentTransactions.AsNoTracking()
+            .Where(item => item.PortfolioId == portfolioId && (query.IncludeSuperseded || !item.IsSuperseded))
+            .Select(item => new TradeRow
+            {
+                Trade = item,
+                Symbol = item.Instrument.Symbol,
+                Amount = item.Quantity * item.UnitPriceUsd,
+                Rate = item.ExchangeRate == null ? null : item.ExchangeRate.RateToUah,
+            });
+        var years = await all.Select(row => new
         {
-            query = query.Where(item => !item.IsSuperseded);
+            Original = row.Trade.ExecutedAtOriginal == null ? null : row.Trade.ExecutedAtOriginal.Substring(0, 4),
+            row.Trade.ExecutedAtUtc.Year,
+        }).Distinct().ToListAsync(cancellationToken);
+        var assets = await all.Select(row => new { row.Trade.InstrumentId, row.Symbol }).Distinct()
+            .OrderBy(row => row.Symbol).ToListAsync(cancellationToken);
+
+        var rows = all;
+        if (query.InstrumentId is { } instrumentId) { rows = rows.Where(row => row.Trade.InstrumentId == instrumentId); }
+        if (query.Side is { } side) { rows = rows.Where(row => row.Trade.Side == side); }
+        if (query.Year is { } year)
+        {
+            string original = string.Create(CultureInfo.InvariantCulture, $"{year:0000}-%");
+            rows = rows.Where(row => row.Trade.ExecutedAtOriginal == null ? row.Trade.ExecutedAtUtc.Year == year
+                : EF.Functions.Like(row.Trade.ExecutedAtOriginal, original));
         }
 
-        int count = await query.CountAsync(cancellationToken);
-        var items = await query.OrderBy(item => item.ExecutedAtUtc).ThenBy(item => item.FifoOrderId).ThenBy(item => item.Id)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
-        return new(items.Select(TradeDetails.From).ToList(), page, pageSize, count);
+        int count = await rows.CountAsync(cancellationToken);
+        var items = await Sorted(rows, query).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(cancellationToken);
+        return new(items.Select(row => new TradeListItem(row.Trade, row.Symbol, row.Rate)).ToList(),
+            query.Page, query.PageSize, count,
+            years.Select(row => int.TryParse(row.Original, NumberStyles.None, CultureInfo.InvariantCulture, out int year) ? year : row.Year)
+                .Distinct().OrderDescending().ToList(),
+            assets.Select(row => new TradeAsset(row.InstrumentId, row.Symbol)).ToList());
+    }
+
+    private static IQueryable<TradeRow> Sorted(IQueryable<TradeRow> rows, TradeQuery query)
+    {
+        var sorted = query.Sort switch
+        {
+            TradeSort.Symbol => By(row => row.Symbol),
+            TradeSort.Side => By(row => row.Trade.Side),
+            TradeSort.Quantity => By(row => row.Trade.Quantity),
+            TradeSort.Price => By(row => row.Trade.UnitPriceUsd),
+            TradeSort.Amount => By(row => row.Amount),
+            TradeSort.Fee => By(row => row.Trade.FeeUsd),
+            TradeSort.Rate => By(row => row.Rate),
+            _ => By(row => row.Trade.ExecutedAtUtc),
+        };
+
+        // Equal values show the newest trade first. Trades at the same instant keep their FIFO order.
+        return query.Sort == TradeSort.Date && !query.Descending
+            ? sorted.ThenBy(row => row.Trade.FifoOrderId).ThenBy(row => row.Trade.Id)
+            : sorted.ThenByDescending(row => row.Trade.ExecutedAtUtc).ThenByDescending(row => row.Trade.FifoOrderId)
+                .ThenByDescending(row => row.Trade.Id);
+
+        IOrderedQueryable<TradeRow> By<TKey>(Expression<Func<TradeRow, TKey>> key) =>
+            query.Descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
+    }
+
+    private sealed record TradeRow
+    {
+        public required InvestmentTransaction Trade { get; init; }
+        public required string Symbol { get; init; }
+        public required decimal Amount { get; init; }
+        public required decimal? Rate { get; init; }
     }
 
     public async Task<TradeDetails?> FindTradeAsync(Guid ownerId, Guid portfolioId, Guid tradeId, CancellationToken cancellationToken)

@@ -5,22 +5,21 @@ namespace ZiApp.Application.Trading;
 
 public sealed class TradeService(ICurrentAccount currentAccount, ITradingRepository repository)
 {
-    public async Task<TradingResult<TradingPage<TradeDetails>>> ListAsync(Guid portfolioId, int page, int pageSize,
-        bool includeSuperseded, CancellationToken cancellationToken)
+    public async Task<TradingResult<TradeHistory>> ListAsync(Guid portfolioId, TradeQuery query, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(query);
         Guid? ownerId = await currentAccount.GetActiveAccountIdAsync(cancellationToken);
         if (ownerId is null)
         {
             return new(null, TradingError.AccountUnavailable);
         }
 
-        if (!TradingValidation.IsPageValid(page, pageSize))
+        if (!query.IsValid)
         {
             return new(null, TradingError.InvalidInput);
         }
 
-        var result = await repository.ListTradesAsync(ownerId.Value, portfolioId, page, pageSize,
-            includeSuperseded, cancellationToken);
+        var result = await repository.ListTradesAsync(ownerId.Value, portfolioId, query, cancellationToken);
         return result is null ? new(null, TradingError.NotFound) : new(result);
     }
 

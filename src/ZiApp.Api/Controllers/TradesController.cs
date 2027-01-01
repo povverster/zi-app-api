@@ -18,10 +18,9 @@ namespace ZiApp.Api.Controllers;
 public sealed class TradesController(TradeService service) : TradingControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<TradingPage<TradeDetails>>> List(Guid portfolioId, CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, [FromQuery] bool includeSuperseded = false)
+    public async Task<ActionResult<TradeHistory>> List(Guid portfolioId, [FromQuery] TradeQuery query, CancellationToken cancellationToken)
     {
-        var result = await service.ListAsync(portfolioId, page, pageSize, includeSuperseded, cancellationToken);
+        var result = await service.ListAsync(portfolioId, query, cancellationToken);
         return result.Value is null ? Failure(result.Error) : Ok(result.Value);
     }
 

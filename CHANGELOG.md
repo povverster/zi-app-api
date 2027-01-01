@@ -34,6 +34,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - `GET /api/portfolios/{portfolioId}/dividends` shows the [dividends](docs/portfolios/dividends.md) of a portfolio with the received amounts and the withheld tax, in total, by year, by asset and for each payment. It reads the latest cash statement. No migration is needed.
 
+- [Holdings](docs/holdings/splits-and-holdings.md#holdings-response-and-cutoffs) include the time, side and rate of their trades and the time and ratio of their splits, so a client can name them without more requests. Existing fields are unchanged.
+
+- The [trade list](docs/trading/manual-trade-entry.md#trade-history) can be sorted by any column and filtered by asset, side and year. Each trade also has its symbol, amount and NBU rate, and the response lists the available years and assets. The default order is unchanged. No migration is needed.
+
 - [Dividends](docs/portfolios/dividends.md) also have the amount before tax in dollars and in hryvnia, at the NBU rate of each payment's day. `?year=` limits them to one year. `GET …/dividends/exchange-rates/pending` and `POST …/dividends/exchange-rates/resolve-pending` count and get the missing rates. No migration is needed.
 
 - Users can record their [account balance and the S&P 500 level](docs/portfolios/balance-records.md) of a day. `/api/portfolios/{portfolioId}/balances` compares the account with the same money in the S&P 500, using the deposits of the cash statement. Migration `AddPortfolioBalances` adds one table.
