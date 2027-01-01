@@ -17,7 +17,7 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
         var query = Statements(portfolioId);
         if (revision.HasValue) { query = query.Where(x => x.Revision == revision.Value); }
         var statement = await query.OrderByDescending(x => x.Revision).FirstOrDefaultAsync(cancellationToken);
-        return revision.HasValue && statement is null ? new(null, CashError.NotFound) : new(CashStatementDetails.From(statement));
+        return revision.HasValue && statement is null ? new(null, CashError.NotFound) : await NamedAsync(CashStatementDetails.From(statement), cancellationToken);
     }
 
     public async Task<CashResult> SaveAsync(Guid owner, Guid portfolioId, CashStatementInput input, CancellationToken cancellationToken)
@@ -40,7 +40,7 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
             // An identical replay of the last successful PUT returns that saved revision.
             if (previous with { Movements = details.Movements } == details && previous.Movements.SequenceEqual(details.Movements))
             {
-                return new(previous);
+                return await NamedAsync(previous, cancellationToken);
             }
         }
 
@@ -55,7 +55,18 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
         db.Add(next);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new(details);
+        return await NamedAsync(details, cancellationToken);
+    }
+
+    private async Task<CashResult> NamedAsync(CashStatementDetails details, CancellationToken cancellationToken)
+    {
+        Guid[] ids = details.Movements.Select(x => x.InstrumentId).OfType<Guid>().Distinct().ToArray();
+        if (ids.Length == 0) { return new(details); }
+        var symbols = await db.Instruments.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.Symbol, cancellationToken);
+        return new(details with
+        {
+            Movements = details.Movements.Select(x => x.InstrumentId is { } id ? x with { Symbol = symbols[id] } : x).ToList(),
+        });
     }
 
     private IQueryable<PortfolioCashStatement> Statements(Guid portfolioId) =>

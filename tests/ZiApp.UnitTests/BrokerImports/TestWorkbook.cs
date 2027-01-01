@@ -25,6 +25,12 @@ public static class TestWorkbook
 
     public static byte[] TradeRows(params string[][] rows) => Create([TradeHeader, .. rows]);
 
+    /// <summary>One row of the "cash flow" file as the broker writes it.</summary>
+    public static string[] Cash(string number, DateTime time, string direction, decimal amount, string comment = "", string currency = "USD") =>
+        [number, Serial(time), $" {direction} ", comment, Text(amount), currency];
+
+    public static byte[] CashRows(params string[][] rows) => Create([CashHeader, .. rows]);
+
     private static string Serial(DateTime time) => time.ToOADate().ToString("R", CultureInfo.InvariantCulture);
 
     private static string Text(decimal value) => value.ToString(CultureInfo.InvariantCulture);

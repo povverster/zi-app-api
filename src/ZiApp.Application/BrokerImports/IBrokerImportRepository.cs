@@ -1,5 +1,6 @@
 using ZiApp.Application.Trading;
 using ZiApp.Domain.Instruments;
+using ZiApp.Domain.Portfolios;
 using ZiApp.Domain.Transactions;
 
 namespace ZiApp.Application.BrokerImports;
@@ -19,6 +20,10 @@ public interface IBrokerImportRepository
     // A deleted trade that a saved tax report uses stays in the database as superseded, for that report only.
     Task<TradeImportSave> ImportTradesAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
         Func<TradeImportLedger, TradeImportChanges?> decide, CancellationToken cancellationToken);
+
+    // Locks the portfolio in the same way. The result is saved as the next cash statement. Returns false for an unknown portfolio.
+    Task<bool> ImportCashAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
+        Func<CashImportLedger, PortfolioCashStatement?> decide, CancellationToken cancellationToken);
 
     /// <summary>Returns every asset except those symbols, and what a deletion would affect.</summary>
     Task<IReadOnlyList<AssetUsage>> ListAssetUsageAsync(IReadOnlyCollection<string> exceptSymbols, CancellationToken cancellationToken);

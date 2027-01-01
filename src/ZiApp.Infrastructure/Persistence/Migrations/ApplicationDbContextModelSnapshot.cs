@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231180051_RemoveExchangeCodes";
+    public override string LastMigrationId => "20270101121348_ImportCashOperations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -609,6 +609,18 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(28,12)")
                     .HasColumnName("amount_usd");
 
+                b.Property<string>("BrokerOperationIds")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("broker_operation_ids");
+
+                b.Property<decimal>("DeductedUsd")
+                    .ValueGeneratedOnAdd()
+                    .HasPrecision(28, 12)
+                    .HasColumnType("numeric(28,12)")
+                    .HasDefaultValue(0m)
+                    .HasColumnName("deducted_usd");
+
                 b.Property<string>("EffectiveAtOriginal")
                     .IsRequired()
                     .HasMaxLength(32)
@@ -635,9 +647,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("portfolio_cash_movements", t =>
                     {
-                        t.HasCheckConstraint("ck_portfolio_cash_movement_amount", "line > 0 AND amount_usd > 0 AND amount_usd <> 'NaN'::numeric");
+                        t.HasCheckConstraint("ck_portfolio_cash_movement_amount", "line > 0 AND amount_usd <> 0 AND amount_usd <> 'NaN'::numeric AND (amount_usd > 0 OR kind = 'NetDividend')");
 
-                        t.HasCheckConstraint("ck_portfolio_cash_movement_kind", "kind = 'NetDividend' OR (kind IN ('Deposit','Withdrawal') AND instrument_id IS NULL)");
+                        t.HasCheckConstraint("ck_portfolio_cash_movement_deducted", "deducted_usd = 0 OR (deducted_usd <> 'NaN'::numeric AND (kind = 'NetDividend' OR (kind = 'Deposit' AND deducted_usd > 0)))");
+
+                        t.HasCheckConstraint("ck_portfolio_cash_movement_kind", "kind = 'NetDividend' OR (kind IN ('Deposit','Withdrawal','Fee') AND instrument_id IS NULL)");
                     });
             });
 

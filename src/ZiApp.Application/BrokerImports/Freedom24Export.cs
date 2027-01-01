@@ -14,7 +14,7 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
 
     internal static readonly string[] TradeColumns = ["Number", "Date", "Settlement", "Ticker", "Direction",
         "Quantity", "Price", "Amount", "Currency", "Profit", "Fee", "Commission currency"];
-    private static readonly string[] CashColumns = ["Operation №", "Date", "Direction", "Comment", "Amount", "Currency"];
+    internal static readonly string[] CashColumns = ["Operation №", "Date", "Direction", "Comment", "Amount", "Currency"];
 
     /// <summary>Returns null when the file is not a Freedom24 "Trades" or "cash flow" workbook in English.</summary>
     public static Freedom24Export? TryRead(Stream workbook)
@@ -82,7 +82,7 @@ public sealed partial record Freedom24Export(IReadOnlyList<BrokerAsset> Assets, 
     // Dividends carry the asset name: "... (Example Fund ETF (DEMO.US)), record date ...".
     // Taxes and trading fees carry only the ticker: "( DEMO.US )" or "(Trade 123 buy DEMO.US )".
     // The words around them change with the account language, so only the brackets are matched.
-    private static (string? Ticker, string? Name) FromComment(string? comment)
+    internal static (string? Ticker, string? Name) FromComment(string? comment)
     {
         if (comment is null || comment.Length > MaximumCommentLength) { return default; }
         if (NamedPattern().Match(comment) is { Success: true } named)

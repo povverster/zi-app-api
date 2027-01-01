@@ -13,6 +13,16 @@ internal sealed class PerformanceCash(PortfolioCashStatement? statement, IReadOn
     private decimal _cash = statement?.OpeningUsd ?? 0m;
     private bool _hasPriorClose;
 
+    // A broker settles every trade in whole cents.
+    internal static decimal Of(InvestmentTransaction trade)
+    {
+        decimal gross = Math.Round(trade.Quantity * trade.UnitPriceUsd, 2, MidpointRounding.AwayFromZero);
+        return (trade.Side == TradeSide.Buy ? -gross : gross) - trade.FeeUsd;
+    }
+
+    internal static decimal Of(PortfolioCashMovement movement) =>
+        movement.Kind is CashMovementKind.Withdrawal or CashMovementKind.Fee ? -movement.AmountUsd : movement.AmountUsd;
+
     public ClosingCash Advance(DateTimeOffset cutoff, List<string> gaps)
     {
         if (statement is null || cutoff < statement.OpeningAtUtc)
@@ -26,8 +36,7 @@ internal sealed class PerformanceCash(PortfolioCashStatement? statement, IReadOn
         {
             var trade = trades[_tradeIndex++];
             if (trade.ExecutedAtUtc <= statement.OpeningAtUtc) { continue; }
-            decimal gross = trade.Quantity * trade.UnitPriceUsd;
-            _cash += (trade.Side == TradeSide.Buy ? -gross : gross) - trade.FeeUsd;
+            _cash += Of(trade);
         }
 
         decimal deposits = 0m, withdrawals = 0m, dividends = 0m;
@@ -39,6 +48,8 @@ internal sealed class PerformanceCash(PortfolioCashStatement? statement, IReadOn
                 case CashMovementKind.Deposit: deposits += movement.AmountUsd; break;
                 case CashMovementKind.Withdrawal: withdrawals += movement.AmountUsd; break;
                 case CashMovementKind.NetDividend: dividends += movement.AmountUsd; break;
+                // A broker fee is a cost of investing, like a trading fee. It lowers the return.
+                case CashMovementKind.Fee: _cash -= movement.AmountUsd; break;
                 default: throw new InvalidOperationException("Unsupported cash movement.");
             }
         }
