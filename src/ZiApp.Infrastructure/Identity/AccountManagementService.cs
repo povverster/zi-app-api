@@ -18,7 +18,7 @@ public sealed class AccountManagementService(
     // is checked again under this lock, so the one making a change always remains a super administrator.
     private const long WriteLockKey = 0x5A494143434F554E;
 
-    public Task<AccountResult<AccountDetails>> UpdateOwnAsync(
+    public Task<AccountResult<UserAccount>> UpdateOwnAsync(
         Guid accountId,
         string displayName,
         string email,
@@ -43,7 +43,7 @@ public sealed class AccountManagementService(
         }, cancellationToken);
     }
 
-    public Task<AccountResult<AccountDetails>> ChangeOwnPasswordAsync(
+    public Task<AccountResult<UserAccount>> ChangeOwnPasswordAsync(
         Guid accountId,
         string currentPassword,
         string newPassword,
@@ -52,6 +52,19 @@ public sealed class AccountManagementService(
         return ChangeOwnAsync(accountId, async user =>
             await CheckPasswordAsync(user, currentPassword) ?? await SetPasswordAsync(user, newPassword),
             cancellationToken);
+    }
+
+    public Task<AccountResult<UserAccount>> PersonalizeOwnAsync(
+        Guid accountId,
+        Personalization personalization,
+        CancellationToken cancellationToken = default)
+    {
+        return ChangeOwnAsync(accountId, async user =>
+        {
+            user.Account.Personalize(personalization);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return null;
+        }, cancellationToken);
     }
 
     public async Task<AccountPage> ListOthersAsync(
@@ -244,7 +257,7 @@ public sealed class AccountManagementService(
         return string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
-    private Task<AccountResult<AccountDetails>> ChangeOwnAsync(
+    private Task<AccountResult<UserAccount>> ChangeOwnAsync(
         Guid accountId,
         Func<ApplicationUser, Task<AccountError?>> change,
         CancellationToken cancellationToken)
@@ -253,7 +266,7 @@ public sealed class AccountManagementService(
         {
             ApplicationUser? user = await FindAsync(accountId, cancellationToken);
             return user is { Account.IsActive: true }
-                ? await ApplyAsync(user, change)
+                ? await ApplyAsync(user, change, account => account)
                 : new(null, AccountError.AccountUnavailable);
         }, cancellationToken);
     }
@@ -282,13 +295,14 @@ public sealed class AccountManagementService(
             }
 
             ApplicationUser? user = await FindAsync(accountId, cancellationToken);
-            return user is null ? new(null, AccountError.NotFound) : await ApplyAsync(user, change);
+            return user is null ? new(null, AccountError.NotFound) : await ApplyAsync(user, change, Details);
         }, cancellationToken);
     }
 
-    private async Task<AccountResult<AccountDetails>> RunAsync(
-        Func<Task<AccountResult<AccountDetails>>> action,
+    private async Task<AccountResult<T>> RunAsync<T>(
+        Func<Task<AccountResult<T>>> action,
         CancellationToken cancellationToken)
+        where T : class
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.Database.ExecuteSqlAsync(
@@ -298,7 +312,7 @@ public sealed class AccountManagementService(
 
         try
         {
-            AccountResult<AccountDetails> result = await action();
+            AccountResult<T> result = await action();
             // Also after a refusal: a wrong current password must count towards the lockout.
             await transaction.CommitAsync(cancellationToken);
             return result;
@@ -317,12 +331,14 @@ public sealed class AccountManagementService(
         }
     }
 
-    private static async Task<AccountResult<AccountDetails>> ApplyAsync(
+    private static async Task<AccountResult<T>> ApplyAsync<T>(
         ApplicationUser user,
-        Func<ApplicationUser, Task<AccountError?>> change)
+        Func<ApplicationUser, Task<AccountError?>> change,
+        Func<UserAccount, T> read)
+        where T : class
     {
         AccountError? error = await change(user);
-        return error is null ? new(Details(user.Account)) : new(null, error);
+        return error is null ? new(read(user.Account)) : new(null, error);
     }
 
     private Task<ApplicationUser?> FindAsync(Guid accountId, CancellationToken cancellationToken)

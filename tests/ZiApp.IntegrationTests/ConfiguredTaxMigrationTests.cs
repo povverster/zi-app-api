@@ -25,12 +25,11 @@ public sealed class ConfiguredTaxMigrationTests
         var migrator = db.GetService<IMigrator>();
         const string previous = "20261003152645_AddAnnualPreparationDrafts";
         await migrator.MigrateAsync(previous);
-        Guid owner = Guid.CreateVersion7(), portfolio = Guid.CreateVersion7(), sourceId = Guid.CreateVersion7();
+        Guid owner = await OlderDatabase.AddOwnerAsync(db), portfolio = Guid.CreateVersion7(), sourceId = Guid.CreateVersion7();
         DateTimeOffset captured = new(2026, 10, 4, 12, 0, 0, TimeSpan.Zero);
         var source = new TaxCalculationRun(sourceId, portfolio, 2025, "prior-policy", captured);
         source.SealDraftSnapshot(ReportSnapshot.SchemaVersion, ReportSnapshot.Hash("{}"), ReportSnapshot.Hash("{}"), "{}");
-        db.AddRange(new UserAccount(owner, "configured-migration@example.test", "Owner", AccountRole.User, SupportedLanguage.English, captured),
-            new Portfolio(portfolio, owner, "Existing", "USD", captured), source,
+        db.AddRange(new Portfolio(portfolio, owner, "Existing", "USD", captured), source,
             new AnnualPreparationDraft(Guid.CreateVersion7(), owner, 2025, captured, AnnualSummarySnapshot.SchemaVersion,
                 ReportSnapshot.Hash("{}"), "{}"));
         await db.SaveChangesAsync();

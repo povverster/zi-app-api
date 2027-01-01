@@ -40,6 +40,72 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
         Assert.Equal("Renamed Investor", (await MeAsync(other)).GetProperty("displayName").GetString());
     }
 
+    [Theory]
+    [InlineData(AccountRole.User)]
+    [InlineData(AccountRole.SuperAdmin)]
+    public async Task OwnPersonalSettingsAreKeptWithTheAccountAndStayPrivate(AccountRole role)
+    {
+        TestAccount user = await CreateAccountAsync(role);
+        using HttpClient client = await SignInAsync(user.Email);
+        using HttpClient other = await SignInAsync(user.Email);
+        Assert.Equal((null, null, null), Settings(await MeAsync(client)));
+        Assert.Null(await StoredAsync());
+
+        JsonElement saved = await ExpectAsync(client, HttpMethod.Put, "/api/account/personalization",
+            new { mode = "Dark", theme = "blue" }, HttpStatusCode.OK);
+
+        // Another device keeps its session and sees the same settings.
+        Assert.Equal(("Dark", "blue", null), Settings(saved));
+        Assert.Equal(("Dark", "blue", null), Settings(await MeAsync(other)));
+        Assert.Equal(new Personalization(ColorMode.Dark, "blue", null), await StoredAsync());
+
+        // Other changes of the account keep them.
+        Assert.Equal(("Dark", "blue", null), Settings(await ExpectAsync(client, HttpMethod.Put, "/api/account",
+            new { displayName = "Renamed", email = user.Email }, HttpStatusCode.OK)));
+
+        using HttpClient admin = await SignInAsync(ApiFixture.AdminEmail, ApiFixture.AdminPassword);
+        Assert.Equal((null, null, null), Settings(await MeAsync(admin)));
+        JsonElement seen = await ExpectAsync(admin, HttpMethod.Get, $"/api/admin/accounts/{user.Id}", null, HttpStatusCode.OK);
+        Assert.False(seen.TryGetProperty("personalization", out _));
+
+        // A missing setting is no longer set.
+        Assert.Equal((null, "custom", 0), Settings(await ExpectAsync(client, HttpMethod.Put, "/api/account/personalization",
+            new { theme = "custom", hue = 0 }, HttpStatusCode.OK)));
+        Assert.Equal((null, null, null), Settings(await ExpectAsync(client, HttpMethod.Put, "/api/account/personalization",
+            new { }, HttpStatusCode.OK)));
+
+        async Task<Personalization?> StoredAsync()
+        {
+            await using var scope = fixture.Services.CreateAsyncScope();
+            return (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserAccounts
+                .AsNoTracking().SingleAsync(account => account.Id == user.Id)).Personalization;
+        }
+    }
+
+    [Fact]
+    public async Task WrongPersonalSettingsAreRefused()
+    {
+        TestAccount user = await CreateAccountAsync();
+        using HttpClient client = await SignInAsync(user.Email);
+        const string path = "/api/account/personalization";
+        await ExpectAsync(client, HttpMethod.Put, path, new { mode = "Light", theme = "green", hue = 359 }, HttpStatusCode.OK);
+
+        foreach (object body in new object[]
+        {
+            new { mode = "Blue" }, new { mode = 7 }, new { theme = "" }, new { theme = "Blue" }, new { theme = "a b" },
+            new { theme = "blue\n" }, new { theme = new string('a', 33) },
+            new { hue = -1 }, new { hue = 360 }, new { hue = 1.5 },
+        })
+        {
+            await ExpectAsync(client, HttpMethod.Put, path, body, HttpStatusCode.BadRequest);
+        }
+
+        await ExpectAsync(client, HttpMethod.Put, path, new { theme = "red" }, HttpStatusCode.BadRequest, csrf: false);
+        using HttpClient anonymous = CreateClient();
+        await ExpectAsync(anonymous, HttpMethod.Put, path, new { theme = "red" }, HttpStatusCode.Unauthorized);
+        Assert.Equal(("Light", "green", 359), Settings(await MeAsync(client)));
+    }
+
     [Fact]
     public async Task OwnEmailChangeNeedsPasswordAndEndsOtherSessions()
     {
@@ -579,6 +645,14 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
     {
         using HttpClient client = CreateClient();
         return await StatusAsync(client, HttpMethod.Post, "/api/auth/login", new { email, password });
+    }
+
+    private static (string? Mode, string? Theme, int? Hue) Settings(JsonElement account)
+    {
+        JsonElement settings = account.GetProperty("personalization");
+        JsonElement hue = settings.GetProperty("hue");
+        return (settings.GetProperty("mode").GetString(), settings.GetProperty("theme").GetString(),
+            hue.ValueKind == JsonValueKind.Null ? null : hue.GetInt32());
     }
 
     private static Task<JsonElement> MeAsync(HttpClient client) =>

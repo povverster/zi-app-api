@@ -33,6 +33,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- Every account has [personal settings](docs/security/authentication.md#personal-settings), now light or dark and a color theme. `PUT /api/account/personalization` saves them, and `GET /api/auth/me` returns them. Migration `20270101225510_AddPersonalization` adds one JSON column.
+
 - `GET /api/tax-report` calculates a [tax report for any dates](docs/reports/period-tax-report.md): every sale, every dividend and the tax on them, for one portfolio or all portfolios. A whole year also counts losses left from earlier years. `assetSales` has one line for each asset and year, as appendix Ф1 of the tax return needs them. Nothing is stored and no migration is needed. The saved drafts, tax reports and annual summaries are unchanged.
 
 - `GET /api/portfolios/{portfolioId}/dividends` shows the [dividends](docs/portfolios/dividends.md) of a portfolio with the received amounts and the withheld tax, in total, by year, by asset and for each payment. It reads the latest cash statement. No migration is needed.

@@ -27,7 +27,7 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 | Own portfolios, trades, exchange rates, holdings, performance, cash, tax and annual reports | Yes | No, `403` |
 | Read the stock/ETF catalog and splits | Yes | Yes |
 | Add stocks and ETFs, record and correct splits | No, `403` | Yes |
-| Change own name, email and password | Yes | Yes |
+| Change own name, email, password and [personal settings](#personal-settings) | Yes | Yes |
 | Create, list and manage other accounts | No, `403` | Yes, without their portfolios |
 
 An administrator who also invests needs two accounts, each with its own email
@@ -41,10 +41,28 @@ Both roles use the same endpoints. `GET /api/auth/me` reads the account.
 | --- | --- | --- |
 | `PUT /api/account` | `displayName`, `email`, `currentPassword` | Only when `email` changes |
 | `POST /api/account/password` | `currentPassword`, `newPassword` | Yes |
+| `PUT /api/account/personalization` | `mode`, `theme`, `hue` | No |
 
 After an email or password change this browser stays signed in and every other session
 of the account ends. Wrong current passwords count towards the same lockout as failed
 sign-ins: the fifth one locks the account for 15 minutes.
+
+### Personal settings
+
+`GET /api/auth/me`, the login and all requests above return the settings in `personalization`:
+
+| Setting | Values | Without it |
+| --- | --- | --- |
+| `mode` | `Light` or `Dark` | Light or dark like the device |
+| `theme` | 1 to 32 small Latin letters, such as `blue` | The first theme of the web app |
+| `hue` | 0 to 359, the person's own color on the color wheel | No own color yet |
+
+- The request replaces all settings, so send every one that should stay.
+- The web app owns the [list of themes](https://github.com/povverster/zi-app-web/blob/main/docs/themes-ui.md) and their colors. A new theme
+  needs no change here.
+- Administrators do not see the settings of other accounts.
+- All settings are one JSON document in `user_accounts.personalization`. The column is empty until the first change. A new setting needs a
+  property in `Personalization` and no migration. Migration `20270101225510_AddPersonalization` adds the column and changes no account.
 
 ## Manage other accounts
 

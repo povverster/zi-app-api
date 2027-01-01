@@ -24,9 +24,9 @@ public sealed class PortfolioCashMigrationTests
         const string previous = "20261211202733_AddDailyCloses";
         await migrator.MigrateAsync(previous);
         var now = DateTimeOffset.UtcNow;
-        var owner = new UserAccount(Guid.CreateVersion7(), "cash@example.test", "Owner", AccountRole.User, SupportedLanguage.English, now);
-        var portfolio = new Portfolio(Guid.CreateVersion7(), owner.Id, "Existing portfolio", "USD", now);
-        db.AddRange(owner, portfolio);
+        Guid owner = await OlderDatabase.AddOwnerAsync(db);
+        var portfolio = new Portfolio(Guid.CreateVersion7(), owner, "Existing portfolio", "USD", now);
+        db.Add(portfolio);
         await db.SaveChangesAsync();
         await migrator.MigrateAsync();
         Assert.Empty(await db.Set<PortfolioCashStatement>().ToListAsync());
@@ -55,10 +55,10 @@ public sealed class PortfolioCashMigrationTests
         const string previous = "20261231180051_RemoveExchangeCodes";
         await migrator.MigrateAsync(previous);
         var now = new DateTimeOffset(2025, 7, 1, 10, 0, 0, TimeSpan.Zero);
-        var owner = new UserAccount(Guid.CreateVersion7(), "import@example.test", "Owner", AccountRole.User, SupportedLanguage.English, now);
-        var portfolio = new Portfolio(Guid.CreateVersion7(), owner.Id, "Existing portfolio", "USD", now);
+        Guid owner = await OlderDatabase.AddOwnerAsync(db);
+        var portfolio = new Portfolio(Guid.CreateVersion7(), owner, "Existing portfolio", "USD", now);
         var statement = new PortfolioCashStatement { PortfolioId = portfolio.Id, Revision = 1, OpeningAtUtc = now.AddDays(-1), OpeningUsd = 0m };
-        db.AddRange(owner, portfolio, statement);
+        db.AddRange(portfolio, statement);
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO portfolio_cash_movements (statement_id, line, kind, amount_usd, effective_at_original, effective_at_utc)
@@ -104,9 +104,9 @@ public sealed class PortfolioCashMigrationTests
         const string previous = "20270101121348_ImportCashOperations";
         await migrator.MigrateAsync(previous);
         var now = DateTimeOffset.UtcNow;
-        var owner = new UserAccount(Guid.CreateVersion7(), "balance@example.test", "Owner", AccountRole.User, SupportedLanguage.English, now);
-        var portfolio = new Portfolio(Guid.CreateVersion7(), owner.Id, "Existing portfolio", "USD", now);
-        db.AddRange(owner, portfolio);
+        Guid owner = await OlderDatabase.AddOwnerAsync(db);
+        var portfolio = new Portfolio(Guid.CreateVersion7(), owner, "Existing portfolio", "USD", now);
+        db.Add(portfolio);
         await db.SaveChangesAsync();
         await migrator.MigrateAsync();
         await migrator.MigrateAsync(previous);

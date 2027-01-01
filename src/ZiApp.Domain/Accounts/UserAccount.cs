@@ -49,6 +49,9 @@ public sealed class UserAccount
 
     public SupportedLanguage PreferredLanguage { get; private set; }
 
+    /// <summary>Null until the person changes a setting for the first time.</summary>
+    public Personalization? Personalization { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
@@ -59,6 +62,12 @@ public sealed class UserAccount
         Email = DomainGuard.RequiredText(email, 320, nameof(email));
         NormalizedEmail = Email.ToUpperInvariant();
         DisplayName = newDisplayName;
+    }
+
+    public void Personalize(Personalization personalization)
+    {
+        ArgumentNullException.ThrowIfNull(personalization);
+        Personalization = personalization;
     }
 
     public void ChangeRole(AccountRole role)

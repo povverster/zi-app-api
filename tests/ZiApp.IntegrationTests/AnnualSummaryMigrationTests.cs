@@ -25,12 +25,11 @@ public sealed class AnnualSummaryMigrationTests
         var migrator = db.GetService<IMigrator>();
         const string previous = "20261002140835_AddDraftTaxReports";
         await migrator.MigrateAsync(previous);
-        Guid owner = Guid.CreateVersion7(), portfolio = Guid.CreateVersion7(), report = Guid.CreateVersion7();
+        Guid owner = await OlderDatabase.AddOwnerAsync(db), portfolio = Guid.CreateVersion7(), report = Guid.CreateVersion7();
         DateTimeOffset captured = new(2026, 10, 3, 12, 0, 0, TimeSpan.Zero);
         var run = new TaxCalculationRun(report, portfolio, 2025, "existing-policy", captured);
         run.SealDraftSnapshot(ReportSnapshot.SchemaVersion, ReportSnapshot.Hash("{}"), ReportSnapshot.Hash("{}"), "{}");
-        db.AddRange(new UserAccount(owner, "upgrade@example.test", "Owner", AccountRole.User, SupportedLanguage.English, captured),
-            new Portfolio(portfolio, owner, "Existing portfolio", "USD", captured), run);
+        db.AddRange(new Portfolio(portfolio, owner, "Existing portfolio", "USD", captured), run);
         await db.SaveChangesAsync();
         await migrator.MigrateAsync();
         db.ChangeTracker.Clear();
@@ -61,12 +60,12 @@ public sealed class AnnualSummaryMigrationTests
         var migrator = db.GetService<IMigrator>();
         const string previous = "20270101134049_AddPortfolioBalances";
         await migrator.MigrateAsync(previous);
-        Guid owner = Guid.CreateVersion7();
+        Guid owner = await OlderDatabase.AddOwnerAsync(db);
         DateTimeOffset captured = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
         AnnualPreparationDraft Draft(int year) => AnnualSummaryBuilder.Build(owner,
             new(year, [], "Unknown", [], "Unknown", [], true, true), [], [], captured).Draft;
         var saved = Draft(2025);
-        db.AddRange(new UserAccount(owner, "years@example.test", "Owner", AccountRole.User, SupportedLanguage.English, captured), saved);
+        db.Add(saved);
         await db.SaveChangesAsync();
 
         await migrator.MigrateAsync();
