@@ -10,8 +10,12 @@ A user can see the dividends of a portfolio in dollars and hryvnia, with totals 
 `GET /api/portfolios/{portfolioId}/dividends` needs a signed-in user and their own portfolio. Another user's portfolio is
 `404`. An archived portfolio stays readable. The response is `no-store`.
 
-`?year=2025` limits `total`, `assets` and `payments` to one year. `years` always lists every year with dividends. A year without
-dividends returns zero totals and empty lists.
+`?from=2025-04-01&to=2025-06-30` limits all amounts to these days. Both days count. Without them the response has all dividends.
+One day alone or a first day after the last one returns `400` with the code `InvalidPeriod`. A period without dividends has zero
+totals and empty lists.
+
+`periods` does not depend on `from` and `to`. It lists every calendar year, quarter and month with dividends, the newest first and
+the longer ones before their parts. The first one is the newest year.
 
 An invented example:
 
@@ -19,6 +23,10 @@ An invented example:
 {
   "knownFrom": null,
   "knownThrough": "2025-07-01",
+  "periods": [
+    { "from": "2025-01-01", "to": "2025-12-31" }, { "from": "2025-04-01", "to": "2025-06-30" }, { "from": "2025-06-01", "to": "2025-06-30" },
+    { "from": "2024-01-01", "to": "2024-12-31" }, { "from": "2024-10-01", "to": "2024-12-31" }, { "from": "2024-12-01", "to": "2024-12-31" }
+  ],
   "total": { "receivedUsd": "12.75", "withheldUsd": "2.25", "beforeTaxUsd": "15", "beforeTaxUah": "627.5" },
   "years": [
     { "year": 2025, "receivedUsd": "8.5", "withheldUsd": "1.5", "beforeTaxUsd": "10", "beforeTaxUah": "415" },
@@ -43,7 +51,7 @@ An invented example:
   The broker import stores its times in UTC, so imported dividends use the UTC date.
 - A cancelled dividend is negative in every amount and uses the rate of the day on which it was cancelled. A tax refund has a
   positive `receivedUsd` and the same amount as a negative `withheldUsd`. It has nothing before tax, so it is 0 UAH and needs no
-  rate. Both count in the year in which they happened.
+  rate. Both count on the day on which they happened.
 - `symbol` and `name` are null for dividends entered by hand without an asset.
 - Years and payments start with the newest. Assets start with the largest amount before tax.
 - `knownThrough` is the last confirmed day of dividends, or null when none are confirmed. `knownFrom` is the day of the opening

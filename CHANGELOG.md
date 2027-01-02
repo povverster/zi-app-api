@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- [Dividends](docs/portfolios/dividends.md#endpoint) are limited by `from` and `to` instead of `year`, and `years` has only the years of this period. `periods` lists the years, quarters and months with dividends. Deploy the matching web release right after the API.
+
 - Trade history is filtered by `from` and `to`, two calendar days of the broker, instead of `year`. `periods` replaces `years` and lists the years, quarters and months with trades. Deploy the matching web release right after the API.
 
 - Importing deposits and dividends confirms them [through the day before the export](docs/imports/cash-import.md#how-movements-are-matched), not only through the last operation in the file. The preview has the new field `knownThroughUtc`.
@@ -59,7 +61,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - The [trade list](docs/trading/manual-trade-entry.md#trade-history) can be sorted by any column and filtered by asset, side and year. Each trade also has its symbol, amount and NBU rate, and the response lists the available years and assets. The default order is unchanged. No migration is needed.
 
-- [Dividends](docs/portfolios/dividends.md) also have the amount before tax in dollars and in hryvnia, at the NBU rate of each payment's day. `?year=` limits them to one year. `GET …/dividends/exchange-rates/pending` and `POST …/dividends/exchange-rates/resolve-pending` count and get the missing rates. No migration is needed.
+- [Dividends](docs/portfolios/dividends.md) also have the amount before tax in dollars and in hryvnia, at the NBU rate of each payment's day. `GET …/dividends/exchange-rates/pending` and `POST …/dividends/exchange-rates/resolve-pending` count and get the missing rates. No migration is needed.
 
 - Users can record their [account balance and the S&P 500 level](docs/portfolios/balance-records.md) of a day. `/api/portfolios/{portfolioId}/balances` compares the account with the same money in the S&P 500, using the deposits of the cash statement. Migration `AddPortfolioBalances` adds one table.
 

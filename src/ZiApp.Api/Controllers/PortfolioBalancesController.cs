@@ -23,13 +23,7 @@ public sealed class PortfolioBalancesController(ICurrentAccount account, IPortfo
     public async Task<ActionResult<BalanceComparison>> List(Guid portfolioId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
         CancellationToken cancellationToken)
     {
-        if (from.HasValue != to.HasValue || from > to)
-        {
-            return Problem(statusCode: 400, title: "Supply both days of the period, the first one not after the last one.",
-                extensions: new Dictionary<string, object?> { ["code"] = "InvalidPeriod" });
-        }
-
-        var period = from is { } first && to is { } last ? new DayPeriod(first, last) : null;
+        if (!DayPeriod.TryRead(from, to, out var period)) { return this.InvalidPeriod(); }
         return await RunAsync(owner => repository.GetAsync(owner, portfolioId, period, cancellationToken), cancellationToken);
     }
 

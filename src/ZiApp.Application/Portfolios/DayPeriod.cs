@@ -3,6 +3,16 @@ namespace ZiApp.Application.Portfolios;
 /// <param name="To">The last day, which belongs to the period.</param>
 public sealed record DayPeriod(DateOnly From, DateOnly To)
 {
+    public bool Contains(DateOnly day) => day >= From && day <= To;
+
+    /// <param name="period">Null without both days, which means all time.</param>
+    /// <returns>False for one day alone and when the first day is after the last one.</returns>
+    public static bool TryRead(DateOnly? from, DateOnly? to, out DayPeriod? period)
+    {
+        period = from is { } first && to is { } last ? new(first, last) : null;
+        return from.HasValue == to.HasValue && !(from > to);
+    }
+
     /// <summary>The calendar years, quarters and months that these days are in, newest first. A longer period comes before its parts.</summary>
     public static IEnumerable<DayPeriod> Around(IEnumerable<DateOnly> days)
     {
