@@ -1,4 +1,5 @@
 using ZiApp.Application.MarketData;
+using ZiApp.Domain.MarketData;
 
 namespace ZiApp.Api.MarketData;
 

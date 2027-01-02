@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 
 using ZiApp.Application.MarketData;
+using ZiApp.Domain.MarketData;
 using ZiApp.Infrastructure.MarketData;
 
 namespace ZiApp.IntegrationTests;
@@ -19,7 +20,7 @@ public sealed class Freedom24PriceClientTests
             ("2025-03-09T21:00:00Z", "[10.25, 10.25, 10.25, 10.25]", 0), ("2025-03-10T21:00:00Z", "[12, 12, 12, 12]", 1)));
         var result = await FetchAsync(source);
 
-        Assert.Null(result.Error);
+        Assert.Equal((null, 200), (result.Error, result.HttpStatus));
         Assert.Equal([(From, 10.25m), (new DateOnly(2025, 3, 11), 12m)], result.Closes!.Select(item => (item.Day, item.CloseUsd)));
         Assert.All(result.Closes!, item => Assert.Equal("DEMO.US", item.Symbol));
         Assert.Equal((HttpMethod.Post, Freedom24PriceClient.Source), (source.Method, source.Uri));
@@ -46,7 +47,7 @@ public sealed class Freedom24PriceClientTests
     public async Task AnUnexpectedAnswerGivesNoPrices(string answer, MarketPriceError error)
     {
         var result = await FetchAsync(new(answer));
-        Assert.Equal((null, error), (result.Closes, result.Error));
+        Assert.Equal((null, error, 200), (result.Closes, result.Error, result.HttpStatus));
     }
 
     [Theory]
@@ -75,8 +76,16 @@ public sealed class Freedom24PriceClientTests
     public async Task ARefusedRequestIsReported(HttpStatusCode status)
     {
         var source = new Source("<title>Attention Required!</title>", status);
-        Assert.Equal(MarketPriceError.Unavailable, (await FetchAsync(source)).Error);
+        var result = await FetchAsync(source);
+        Assert.Equal((MarketPriceError.Unavailable, (int)status), (result.Error, result.HttpStatus));
         Assert.Equal(1, source.Requests);
+    }
+
+    [Fact]
+    public async Task NoAnswerHasNoStatus()
+    {
+        var result = await FetchAsync(new("") { Fails = true });
+        Assert.Equal((MarketPriceError.Unavailable, (int?)null), (result.Error, result.HttpStatus));
     }
 
     private static async Task<MarketPriceResult> FetchAsync(Source source)
@@ -95,6 +104,7 @@ public sealed class Freedom24PriceClientTests
 
     private sealed class Source(string answer, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
+        public bool Fails { get; init; }
         public int Requests { get; private set; }
         public HttpMethod? Method { get; private set; }
         public Uri? Uri { get; private set; }
@@ -103,6 +113,7 @@ public sealed class Freedom24PriceClientTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
+            if (Fails) { throw new HttpRequestException("No connection."); }
             (Method, Uri, Body) = (request.Method, request.RequestUri, await request.Content!.ReadAsStringAsync(cancellationToken));
             return new(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }

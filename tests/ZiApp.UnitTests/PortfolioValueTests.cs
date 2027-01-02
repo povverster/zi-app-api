@@ -291,6 +291,12 @@ public sealed class PortfolioValueTests
         public Task SaveAsync(string symbol, IReadOnlyList<MarketClose> closes, bool replaceAll, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task AddAnswerAsync(MarketPriceAnswer answer, DateTimeOffset keepFrom, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<MarketPriceSummary> SummarizeAnswersAsync(DateTimeOffset countFrom, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<MarketPriceAnswers> ListAnswersAsync(MarketPriceAnswerQuery query, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         private PortfolioLedger Ledger()
         {
             if (!HasCash) { return new(_portfolio, _trades, _splits, null); }

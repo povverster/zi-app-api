@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102124428_AddMarketCloses";
+    public override string LastMigrationId => "20270102153510_AddMarketPriceAnswers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -518,6 +518,51 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_market_closes_value", "close_usd > 0 AND close_usd <> 'NaN'::numeric");
                     });
+            });
+
+        modelBuilder.Entity("ZiApp.Domain.MarketData.MarketPriceAnswer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("AskedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("asked_at_utc");
+
+                b.Property<int>("Days")
+                    .HasColumnType("integer")
+                    .HasColumnName("days");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("error");
+
+                b.Property<DateOnly>("FromDay")
+                    .HasColumnType("date")
+                    .HasColumnName("from_day");
+
+                b.Property<int?>("HttpStatus")
+                    .HasColumnType("integer")
+                    .HasColumnName("http_status");
+
+                b.Property<int>("Milliseconds")
+                    .HasColumnType("integer")
+                    .HasColumnName("milliseconds");
+
+                b.Property<string>("Symbol")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("symbol");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AskedAtUtc")
+                    .HasDatabaseName("ix_market_price_answers_time");
+
+                b.ToTable("market_price_answers");
             });
 
         modelBuilder.Entity("ZiApp.Domain.Portfolios.Portfolio", b =>
