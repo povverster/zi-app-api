@@ -23,6 +23,33 @@ public sealed partial class PortfolioTests
     private static readonly JsonSerializerOptions CashJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Fact]
+    public async Task ANewerExportConfirmsTheDaysWithoutOperations()
+    {
+        using var owner = await CreateActorAsync();
+        var portfolio = await CreatePortfolioAsync(owner, "Quiet months");
+        byte[] trades = TestWorkbook.TradeRows();
+        byte[] cash = TestWorkbook.CashRows(TestWorkbook.Cash("1", CashDay, "Card payment", 100m));
+
+        // A time in the future is wrong, so only the last operation counts.
+        var wrong = await PreviewCashAsync(owner, portfolio.Id, TestWorkbook.ExportedAt(cash, "2099-01-01T10:00:00Z"), trades);
+        Assert.Equal((CashUtc(CashDay), CashUtc(CashDay)), (wrong.LastOperationAtUtc, wrong.KnownThroughUtc));
+        await CashImportAsync(owner, portfolio.Id, cash, trades, (await PreviewCashAsync(owner, portfolio.Id, cash, trades)).Version);
+
+        byte[] newer = TestWorkbook.ExportedAt(cash, "2026-01-01T10:00:00Z");
+        var preview = await PreviewCashAsync(owner, portfolio.Id, newer, trades);
+        DateTimeOffset through = new(2025, 12, 31, 23, 59, 59, TimeSpan.Zero);
+        Assert.Equal((0, 1, true, through), (preview.Added.Count, preview.Unchanged, preview.CanImport, preview.KnownThroughUtc));
+        await CashImportAsync(owner, portfolio.Id, newer, trades, preview.Version);
+
+        string path = $"/api/portfolios/{portfolio.Id}";
+        var saved = await owner.Client.GetFromJsonAsync<CashStatementDetails>(path + "/performance/cash", CashJson);
+        Assert.Equal((2, through, through), (saved!.Revision, saved.FlowsConfirmedThroughUtc, saved.DividendsConfirmedThroughUtc));
+        var dividends = await owner.Client.GetFromJsonAsync<JsonElement>(path + "/dividends");
+        Assert.Equal("2025-12-31", dividends.GetProperty("knownThrough").GetString());
+        Assert.False((await PreviewCashAsync(owner, portfolio.Id, newer, trades)).CanImport);
+    }
+
+    [Fact]
     public async Task CashImportSavesOneStatementThatTheSameFilesDoNotChange()
     {
         using var owner = await CreateActorAsync();

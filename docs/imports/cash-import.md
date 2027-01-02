@@ -63,8 +63,14 @@ A movement in the files takes at most one saved movement, by the first rule that
 The same files imported again change nothing. Movements up to the time of a saved opening balance are counted in
 `beforeOpening` and skipped, because that balance already contains them.
 
-An import also confirms deposits and dividends through the last operation in the cash flow file.
-It never moves a later confirmation back.
+An import also confirms deposits and dividends, so that quiet weeks do not look like missing data.
+The cash flow file contains the time of its export (`dcterms:created` in `docProps/core.xml`). Everything is confirmed
+**through the day before the export**, in UTC, because more can still happen on the day itself. To confirm a whole year,
+export the files on January 1 or later. `knownThroughUtc` in the preview shows the result.
+
+- Without a usable export time, the last operation in the file counts. A time before that operation or in the future is not usable.
+- The file does not say which period was chosen in Freedom24. Always export the whole period, up to today.
+- An import never moves a later confirmation back.
 
 ## Check the result
 
@@ -87,6 +93,7 @@ An invented preview:
 {
   "version": "5F1C…",
   "lastOperationAtUtc": "2025-01-20T12:00:00+00:00",
+  "knownThroughUtc": "2025-02-02T23:59:59+00:00",
   "missingAssets": [],
   "unsupportedTickers": [],
   "unsupportedOperations": [],

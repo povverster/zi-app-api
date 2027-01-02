@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
@@ -16,8 +17,13 @@ public static class XlsxReader
 
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
+    private static readonly XNamespace Terms = "http://purl.org/dc/terms/";
+
     /// <summary>Returns each worksheet as rows of values keyed by column letters, such as "A" or "AB".</summary>
-    public static IReadOnlyList<IReadOnlyList<IReadOnlyDictionary<string, string>>> Read(Stream workbook)
+    public static IReadOnlyList<IReadOnlyList<IReadOnlyDictionary<string, string>>> Read(Stream workbook) => Read(workbook, out _);
+
+    /// <param name="created">When the workbook was created, if it says so. Saving it again in Excel keeps this time.</param>
+    public static IReadOnlyList<IReadOnlyList<IReadOnlyDictionary<string, string>>> Read(Stream workbook, out DateTimeOffset? created)
     {
         ArgumentNullException.ThrowIfNull(workbook);
         try
@@ -45,11 +51,26 @@ public static class XlsxReader
                 result.Add(Load(sheet, ref remaining).Descendants(Main + "row").Select(row => Row(row, shared)).ToList());
             }
 
+            created = archive.GetEntry("docProps/core.xml") is { } properties ? Created(properties, ref remaining) : null;
             return result;
         }
         catch (XmlException exception)
         {
             throw new InvalidDataException("The workbook contains invalid XML.", exception);
+        }
+    }
+
+    // Only a note about the file, so a broken one does not stop an import.
+    private static DateTimeOffset? Created(ZipArchiveEntry properties, ref int remaining)
+    {
+        try
+        {
+            return DateTimeOffset.TryParse(Load(properties, ref remaining).Element(Terms + "created")?.Value, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) ? time : null;
+        }
+        catch (XmlException)
+        {
+            return null;
         }
     }
 
@@ -75,7 +96,7 @@ public static class XlsxReader
     }
 
     private static string? Shared(string? index, string[] shared) => index is null ? null
-        : int.TryParse(index, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int position)
+        : int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out int position)
             && position < shared.Length ? shared[position]
             : throw new InvalidDataException("A worksheet cell refers to missing text.");
 

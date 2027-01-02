@@ -342,6 +342,7 @@ Deposit and dividend import verified on 2027-01-01 with a Release build, EF mode
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
+Import coverage through the day before the export verified on 2027-01-02 with a Release build, 263 unit tests and 279 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
 API version for administrators verified on 2027-01-02 with a Release build, 250 unit tests and 278 integration tests on disposable databases, the image check, and the web app's 23 real API browser tests. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 Dividends by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 327 integration tests on disposable databases. No new migration.

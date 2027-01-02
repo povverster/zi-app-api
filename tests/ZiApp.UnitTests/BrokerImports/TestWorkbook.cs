@@ -51,6 +51,21 @@ public static class TestWorkbook
                         new XElement(Main + "v", texts.IndexOf(text)))))))).ToString()));
     }
 
+    /// <summary>The same workbook with the time the broker created it.</summary>
+    public static byte[] ExportedAt(byte[] workbook, string created)
+    {
+        using var stream = new MemoryStream();
+        stream.Write(workbook);
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            using var target = archive.CreateEntry("docProps/core.xml").Open();
+            target.Write(Encoding.UTF8.GetBytes("<p:coreProperties xmlns:p=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" "
+                + $"xmlns:dcterms=\"http://purl.org/dc/terms/\"><dcterms:created>{created}</dcterms:created></p:coreProperties>"));
+        }
+
+        return stream.ToArray();
+    }
+
     public static byte[] Zip(params (string Name, string Content)[] entries)
     {
         using var stream = new MemoryStream();

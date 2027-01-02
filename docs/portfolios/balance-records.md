@@ -43,7 +43,8 @@ An invented example with a deposit on the day of the second record and one halfw
 
 A deposit that ZiApp does not know looks like a gain. The response therefore says which days are covered:
 
-- `depositsKnownThrough` is the last confirmed day of deposits, or null when none are confirmed.
+- `depositsKnownThrough` is the last confirmed day of deposits, or null when none are confirmed. An import confirms them
+  [through the day before the export](../imports/cash-import.md#how-movements-are-matched).
 - `depositsKnownFrom` is the day of the opening balance. It is null when the statement opens with 0 USD,
   because then nothing came before.
 

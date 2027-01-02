@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Importing deposits and dividends confirms them [through the day before the export](docs/imports/cash-import.md#how-movements-are-matched), not only through the last operation in the file. The preview has the new field `knownThroughUtc`.
+
 - `create-user` now says **Administrator** instead of `SuperAdmin`, and the guides use the same name. The role value in the API and the database stays `SuperAdmin`.
 
 - The cash of a trade is rounded to whole cents, as the broker settles it. Performance values can change by a fraction of a cent.

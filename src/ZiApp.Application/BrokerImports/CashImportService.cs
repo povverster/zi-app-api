@@ -24,6 +24,7 @@ public sealed record CashImportTotals(string Deposits, string DepositFees, strin
 public sealed record CashImportBalance(DateTimeOffset OpeningAtUtc, string OpeningUsd, string CashUsd, DateOnly? NegativeOn);
 
 /// <param name="Version">Identifies this exact comparison. An import accepts nothing the owner has not seen.</param>
+/// <param name="KnownThroughUtc">An import confirms deposits and dividends up to here.</param>
 /// <param name="MissingAssets">Symbols an administrator must add first. Until then nothing is compared.</param>
 /// <param name="UnsupportedOperations">Kinds of operations the import does not know. Until then nothing is compared.</param>
 /// <param name="UnconvertedEur">Deposited euros that were not sold for dollars yet. They are not imported.</param>
@@ -31,8 +32,9 @@ public sealed record CashImportBalance(DateTimeOffset OpeningAtUtc, string Openi
 /// <param name="NotInFile">Movements that a replacement deletes.</param>
 /// <param name="CanImport">False when the import would change nothing.</param>
 /// <param name="CanReplace">False when a replacement would give the same result as the import.</param>
-public sealed record CashImportPreview(string Version, DateTimeOffset? LastOperationAtUtc, IReadOnlyList<string> MissingAssets,
-    IReadOnlyList<string> UnsupportedTickers, IReadOnlyList<string> UnsupportedOperations, CashImportTotals Totals, string UnconvertedEur,
+public sealed record CashImportPreview(string Version, DateTimeOffset? LastOperationAtUtc, DateTimeOffset? KnownThroughUtc,
+    IReadOnlyList<string> MissingAssets, IReadOnlyList<string> UnsupportedTickers, IReadOnlyList<string> UnsupportedOperations,
+    CashImportTotals Totals, string UnconvertedEur,
     int BeforeOpening, IReadOnlyList<CashImportRow> Added, IReadOnlyList<CashImportChange> Updated, int Unchanged,
     IReadOnlyList<CashImportRow> NotInFile, CashImportBalance? Balance, CashImportBalance? BalanceAfterReplacement,
     bool CanImport, bool CanReplace);
@@ -48,7 +50,7 @@ public enum CashImportError
 /// <param name="Subject">The worksheet row or the operation the error is about, when there is one.</param>
 public sealed record CashImportOutcome<T>(T? Value, CashImportError? Error = null, string? Subject = null) where T : class;
 
-public sealed class CashImportService(ICurrentAccount currentAccount, IBrokerImportRepository repository)
+public sealed class CashImportService(ICurrentAccount currentAccount, IBrokerImportRepository repository, TimeProvider clock)
 {
     /// <summary>Compares the files with the portfolio. Saves nothing.</summary>
     public Task<CashImportOutcome<CashImportPreview>> PreviewAsync(
@@ -90,6 +92,8 @@ public sealed class CashImportService(ICurrentAccount currentAccount, IBrokerImp
 
         if (Freedom24Cash.TryRead(file, tradesExport) is not { } export) { return Failed(CashImportError.UnsupportedFile); }
         if (export.InvalidRow is { } row) { return Failed(CashImportError.InvalidRow, row); }
+        // A file from the future has a wrong time. The broker's clock can be a little ahead.
+        if (export.ExportedAtUtc > clock.GetUtcNow().AddHours(1)) { export = export with { ExportedAtUtc = null }; }
         if (export.UnfundedConversion is { } sale) { return new(null, CashImportError.UnfundedConversion, sale); }
         bool supported = export.UnsupportedOperations.Count + export.UnsupportedTickers.Count == 0;
         // Without this, an empty file would delete every movement in a replacement.
@@ -132,8 +136,9 @@ public sealed class CashImportService(ICurrentAccount currentAccount, IBrokerImp
         var totals = new CashImportTotals(Sum(CashMovementKind.Deposit, item => item.AmountUsd), Sum(CashMovementKind.Deposit, item => item.DeductedUsd),
             Sum(CashMovementKind.NetDividend, item => item.AmountUsd), Sum(CashMovementKind.NetDividend, item => item.DeductedUsd),
             Sum(CashMovementKind.Fee, item => item.AmountUsd));
-        var preview = new CashImportPreview("", export.LastOperationAtUtc, missing, export.UnsupportedTickers, export.UnsupportedOperations,
-            totals, LedgerDecimal.Format(export.UnconvertedEur), plan?.BeforeOpening ?? 0, plan?.Added.Select(Row).ToList() ?? [],
+        var preview = new CashImportPreview("", export.LastOperationAtUtc, plan?.KnownThroughUtc, missing,
+            export.UnsupportedTickers, export.UnsupportedOperations, totals, LedgerDecimal.Format(export.UnconvertedEur),
+            plan?.BeforeOpening ?? 0, plan?.Added.Select(Row).ToList() ?? [],
             plan?.Updated.Select(match => new CashImportChange(Row(match.Current), Row(match.File))).ToList() ?? [], plan?.Unchanged ?? 0,
             plan?.NotInFile.Select(Row).ToList() ?? [], Balance(plan?.Merged), Balance(plan?.Replacement),
             plan?.CanImport ?? false, plan?.CanReplace ?? false);

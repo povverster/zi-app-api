@@ -177,6 +177,23 @@ public sealed class Freedom24CashTests
         Assert.Equal((2, 3), (export.CurrencyExchanges, export.OtherExchangeRow));
     }
 
+    [Theory]
+    [InlineData("2025-08-05T10:15:30Z", "2025-08-05T10:15:30Z")]
+    [InlineData("2025-08-05T12:15:30+02:00", "2025-08-05T10:15:30Z")]
+    [InlineData("yesterday", null)]
+    // Broken XML is no reason to refuse the rows.
+    [InlineData("<", null)]
+    public void TheFileTellsWhenItWasExported(string created, string? expected)
+    {
+        byte[] plain = TestWorkbook.CashRows(TestWorkbook.Cash("1", Summer, "Card payment", 100m));
+        var trades = Freedom24Trades.TryRead(new MemoryStream(TestWorkbook.TradeRows()))!;
+        Assert.Null(Freedom24Cash.TryRead(new MemoryStream(plain), trades)!.ExportedAtUtc);
+
+        var export = Freedom24Cash.TryRead(new MemoryStream(TestWorkbook.ExportedAt(plain, created)), trades)!;
+        Assert.Equal(expected is null ? null : Utc(expected), export.ExportedAtUtc);
+        Assert.Single(export.Movements);
+    }
+
     private static string Fee(string amount, string fee) =>
         $"Account deposit commission. Date 2025-07-15, amount for calculating the commission {amount}  Commission is {fee} (2%) ";
 

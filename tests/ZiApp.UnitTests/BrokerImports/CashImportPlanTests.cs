@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using ZiApp.Application.BrokerImports;
 using ZiApp.Domain.Instruments;
 using ZiApp.Domain.Portfolios;
@@ -45,6 +47,51 @@ public sealed class CashImportPlanTests
         var plan = new CashImportPlan(file, new(Portfolio, [Demo], [], first));
 
         Assert.Equal((true, 0, Day.AddDays(30)), (plan.CanImport, plan.Added.Count, plan.Merged.FlowsConfirmedThroughUtc));
+    }
+
+    [Theory]
+    // Nothing happened after the deposit, and the file shows it through the day before the export.
+    [InlineData("2025-08-05T10:15:30Z", "2025-08-04T23:59:59Z")]
+    [InlineData("2025-08-05T00:00:00Z", "2025-08-04T23:59:59Z")]
+    // On the day of the export a dividend can still arrive, also on the last day of a year.
+    [InlineData("2025-12-31T10:15:30Z", "2025-12-30T23:59:59Z")]
+    [InlineData("2026-01-01T00:00:01Z", "2025-12-31T23:59:59Z")]
+    // The whole file is from one day, so only its last operation is certain.
+    [InlineData("2025-07-01T18:00:00Z", "2025-07-01T10:00:00Z")]
+    // The time in the file is wrong, or there is none.
+    [InlineData("2025-06-30T12:00:00Z", "2025-07-01T10:00:00Z")]
+    [InlineData(null, "2025-07-01T10:00:00Z")]
+    public void AFileIsCompleteThroughTheDayBeforeItsExport(string? exported, string through)
+    {
+        var file = File(Deposit("1", 0, 98m, 2m)) with { ExportedAtUtc = exported is null ? null : Utc(exported) };
+        var plan = new CashImportPlan(file, new(Portfolio, [Demo], [], null));
+
+        Assert.Equal(Utc(through), plan.KnownThroughUtc);
+        Assert.Equal((Utc(through), Utc(through)), (plan.Merged.FlowsConfirmedThroughUtc, plan.Merged.DividendsConfirmedThroughUtc));
+        Assert.Equal((Utc(through), Utc(through)), (plan.Replacement.FlowsConfirmedThroughUtc, plan.Replacement.DividendsConfirmedThroughUtc));
+    }
+
+    [Fact]
+    public void ANewerExportWithoutNewOperationsExtendsTheCoverageAndNothingMovesItBack()
+    {
+        var file = File(Deposit("1", 0, 98m, 2m));
+        var first = Plan(null, [], Deposit("1", 0, 98m, 2m)).Merged;
+        var newer = new CashImportPlan(file with { ExportedAtUtc = Day.AddDays(30) }, new(Portfolio, [Demo], [], first));
+        Assert.Equal((true, 0, 1), (newer.CanImport, newer.Added.Count, newer.Unchanged));
+
+        var older = new CashImportPlan(file with { ExportedAtUtc = Day.AddDays(10) }, new(Portfolio, [Demo], [], newer.Merged));
+        Assert.Equal((false, newer.KnownThroughUtc), (older.CanImport, older.Merged.DividendsConfirmedThroughUtc));
+    }
+
+    [Fact]
+    public void AFileThatEndsBeforeTheOpeningBalanceConfirmsNothing()
+    {
+        var saved = Typed(50m, Day.AddDays(5));
+        var plan = Plan(saved, [], Deposit("1", 0, 98m, 2m));
+
+        Assert.Null(plan.KnownThroughUtc);
+        Assert.Equal((null, null, false), (plan.Merged.FlowsConfirmedThroughUtc, plan.Merged.DividendsConfirmedThroughUtc, plan.CanImport));
+        Assert.Equal(Day, plan.Replacement.FlowsConfirmedThroughUtc);
     }
 
     [Fact]
@@ -99,6 +146,8 @@ public sealed class CashImportPlanTests
         }));
         return statement;
     }
+
+    private static DateTimeOffset Utc(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture);
 
     private static Freedom24Cash File(params BrokerCashMovement[] rows) => new(rows, rows.Max(item => item.AtUtc), 0m, [], []);
 
