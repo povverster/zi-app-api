@@ -48,6 +48,10 @@ public sealed class UpdateOwnAccountRequest
     [StringLength(256)]
     public string Email { get; init; } = string.Empty;
 
+    /// <summary>The language after a sign-in. Without it the saved one stays.</summary>
+    [EnumDataType(typeof(SupportedLanguage))]
+    public SupportedLanguage? PreferredLanguage { get; init; }
+
     /// <summary>Required only when the email changes.</summary>
     [StringLength(256)]
     public string? CurrentPassword { get; init; }
@@ -102,6 +106,10 @@ public sealed class UpdateAccountRequest
     public string Email { get; init; } = string.Empty;
 
     public AccountRole Role { get; init; }
+
+    /// <summary>The language after a sign-in. Without it the saved one stays.</summary>
+    [EnumDataType(typeof(SupportedLanguage))]
+    public SupportedLanguage? PreferredLanguage { get; init; }
 }
 
 public sealed class ResetPasswordRequest

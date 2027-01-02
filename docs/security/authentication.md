@@ -39,13 +39,15 @@ Both roles use the same endpoints. `GET /api/auth/me` reads the account.
 
 | Request | Body | Needs the current password |
 | --- | --- | --- |
-| `PUT /api/account` | `displayName`, `email`, `currentPassword` | Only when `email` changes |
+| `PUT /api/account` | `displayName`, `email`, `preferredLanguage`, `currentPassword` | Only when `email` changes |
 | `POST /api/account/password` | `currentPassword`, `newPassword` | Yes |
 | `PUT /api/account/personalization` | `mode`, `theme`, `hue` | No |
 
 After an email or password change this browser stays signed in and every other session
 of the account ends. Wrong current passwords count towards the same lockout as failed
 sign-ins: the fifth one locks the account for 15 minutes.
+
+`preferredLanguage` is the language of the app after a sign-in. Without it the saved language stays. A new language ends no session.
 
 ### Personal settings
 
@@ -73,7 +75,7 @@ role, language, status and creation date, and never anything about portfolios.
 | --- | --- |
 | `GET /api/admin/accounts?page=1&pageSize=20` | Lists everyone except yourself, oldest first |
 | `GET /api/admin/accounts/{id}` | Reads one account |
-| `PUT /api/admin/accounts/{id}` | Saves `displayName`, `email` and `role`. A new email or role ends the person's sessions |
+| `PUT /api/admin/accounts/{id}` | Saves `displayName`, `email`, `role` and `preferredLanguage`. A new email or role ends the person's sessions |
 | `POST /api/admin/accounts/{id}/password` | Sets `newPassword`, removes a lockout and ends the person's sessions |
 | `POST /api/admin/accounts/{id}/disable` | Ends the person's sessions and blocks sign-in |
 | `POST /api/admin/accounts/{id}/enable` | Allows sign-in again with the existing password |

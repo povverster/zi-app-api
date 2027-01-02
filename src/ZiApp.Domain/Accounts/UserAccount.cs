@@ -75,6 +75,11 @@ public sealed class UserAccount
         Role = DomainGuard.DefinedEnum(role, nameof(role));
     }
 
+    public void ChangeLanguage(SupportedLanguage preferredLanguage)
+    {
+        PreferredLanguage = DomainGuard.DefinedEnum(preferredLanguage, nameof(preferredLanguage));
+    }
+
     public void Activate()
     {
         IsActive = true;
