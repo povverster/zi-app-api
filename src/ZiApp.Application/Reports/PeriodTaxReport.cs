@@ -16,9 +16,10 @@ public sealed record PeriodMissingRates(Guid PortfolioId, string PortfolioName, 
 
 /// <param name="Years">The tax of every calendar year with income, oldest first.</param>
 /// <param name="AssetSales">The sales of every calendar year by asset, oldest first. Years without sales are left out.</param>
+/// <param name="AssetDividends">The dividends of every calendar year by asset, oldest first. Years without dividends are left out.</param>
 public sealed record PeriodTaxReport(DateOnly From, DateOnly To, DateTimeOffset GeneratedAtUtc, PeriodSales Sales,
-    PeriodDividends Dividends, IReadOnlyList<PeriodTaxYear> Years, IReadOnlyList<PeriodAssetYear> AssetSales, string TotalTaxUah,
-    IReadOnlyList<PeriodPortfolio> Portfolios);
+    PeriodDividends Dividends, IReadOnlyList<PeriodTaxYear> Years, IReadOnlyList<PeriodAssetYear> AssetSales,
+    IReadOnlyList<PeriodDividendYear> AssetDividends, string TotalTaxUah, IReadOnlyList<PeriodPortfolio> Portfolios);
 
 /// <param name="FeesUah">The purchase fee at the purchase rate and the sale fee at the sale rate.</param>
 public sealed record PeriodSales(string CostUsd, string CostUah, string ProceedsUsd, string ProceedsUah, string FeesUsd, string FeesUah,
@@ -47,6 +48,13 @@ public sealed record PeriodAsset(string Symbol, string Name, PeriodAssetAmounts 
 /// <param name="CostUah">The purchase cost with the fees of the purchase and the sale.</param>
 /// <param name="ProfitUah">The two other amounts subtracted, negative for a loss.</param>
 public sealed record PeriodAssetAmounts(string ProceedsUah, string CostUah, string ProfitUah);
+
+/// <param name="Total">The exact sum, which is the income from dividends in <see cref="PeriodTaxYear"/>.</param>
+public sealed record PeriodDividendYear(int Year, IReadOnlyList<PeriodAssetDividends> Assets, PeriodDividends Total);
+
+/// <summary>All dividends of one asset in the year, in all portfolios of the report.</summary>
+/// <param name="Symbol">Null for dividends entered by hand without an asset, which come last.</param>
+public sealed record PeriodAssetDividends(string? Symbol, string? Name, PeriodDividends Amounts);
 
 /// <param name="DividendsFrom">Dividends up to this day may be missing. Null when the cash statement opens with nothing.</param>
 /// <param name="DividendsThrough">Dividends after this day may be missing. Null when none are confirmed.</param>

@@ -38,8 +38,12 @@ public static class PeriodTaxReportBuilder
 
         var taxes = years.Select(year => Tax(year, sources.TaxRates[year], sales[year], payments[year],
             IsWhole(year, from, to) ? EarlierLoss(results, year) : null)).ToList();
-        return new(new(from, to, now, Total(parts.SelectMany(part => part.Sales)), Total(parts.SelectMany(part => part.Payments)),
-            taxes, sales.OrderBy(group => group.Key).Select(ByAsset).ToList(), Money(taxes.Sum(tax => Amount(tax.TotalUah))), parts.Select(Details).ToList()), [], []);
+        var portfolios = parts.Select(Details).ToList();
+        var dividends = portfolios.SelectMany(portfolio => portfolio.DividendRows).ToList();
+        return new(new(from, to, now, Total(parts.SelectMany(part => part.Sales)), Total(dividends), taxes,
+            sales.OrderBy(group => group.Key).Select(ByAsset).ToList(),
+            dividends.GroupBy(row => row.Date.Year).OrderBy(group => group.Key).Select(ByAsset).ToList(),
+            Money(taxes.Sum(tax => Amount(tax.TotalUah))), portfolios), [], []);
     }
 
     private static bool IsWhole(int year, DateOnly from, DateOnly to) => from <= new DateOnly(year, 1, 1) && to >= new DateOnly(year, 12, 31);
@@ -75,6 +79,10 @@ public static class PeriodTaxReportBuilder
             Amounts(assets.Sum(asset => asset.Proceeds), assets.Sum(asset => asset.Cost)));
     }
 
+    private static PeriodDividendYear ByAsset(IGrouping<int, PeriodDividend> year) => new(year.Key,
+        year.GroupBy(row => row.Symbol).OrderBy(rows => rows.Key is null).ThenBy(rows => rows.Key, StringComparer.Ordinal)
+            .Select(rows => new PeriodAssetDividends(rows.Key, rows.First().Name, Total(rows))).ToList(), Total(year));
+
     private static PeriodAssetAmounts Amounts(decimal proceeds, decimal cost) => new(Money(proceeds), Money(cost), Money(proceeds - cost));
 
     private static PeriodTaxYear Tax(int year, TaxSettingsRevision rates, IEnumerable<Sale> sales, IEnumerable<DividendPayment> payments, decimal? earlierLoss)
@@ -97,10 +105,10 @@ public static class PeriodTaxReportBuilder
     {
         var (source, sales, payments) = part;
         var names = source.Dividends.Assets.Where(asset => asset.Symbol is not null).ToDictionary(asset => asset.Symbol!, asset => asset.Name);
+        var dividends = payments.Select(payment => new PeriodDividend(payment.Date, payment.Symbol, payment.Symbol is null ? null : names[payment.Symbol],
+            payment.BeforeTaxUsd, payment.RateToUah, payment.BeforeTaxUah!, payment.WithheldUsd)).ToList();
         return new(source.Ledger.Portfolio.Id, source.Ledger.Portfolio.Name, source.Ledger.Portfolio.IsArchived, source.Dividends.KnownFrom,
-            source.Dividends.KnownThrough, Total(sales), Total(payments), sales.Select(sale => sale.Row).ToList(),
-            payments.Select(payment => new PeriodDividend(payment.Date, payment.Symbol, payment.Symbol is null ? null : names[payment.Symbol],
-                payment.BeforeTaxUsd, payment.RateToUah, payment.BeforeTaxUah!, payment.WithheldUsd)).ToList());
+            source.Dividends.KnownThrough, Total(sales), Total(dividends), sales.Select(sale => sale.Row).ToList(), dividends);
     }
 
     private static PeriodSales Total(IEnumerable<Sale> sales) => Total(sales.Select(sale => sale.Match).ToList());
@@ -111,10 +119,10 @@ public static class PeriodTaxReportBuilder
         Sum(matches, item => item.ExpensesUsd), Sum(matches, item => item.ExpensesUah),
         Sum(matches, item => item.ProfitUsd), Sum(matches, item => item.ProfitUah));
 
-    private static PeriodDividends Total(IEnumerable<DividendPayment> payments)
+    private static PeriodDividends Total(IEnumerable<PeriodDividend> dividends)
     {
-        var list = payments.ToList();
-        return new(Sum(list, item => Amount(item.BeforeTaxUsd)), Sum(list, item => Amount(item.BeforeTaxUah!)), Sum(list, item => Amount(item.WithheldUsd)));
+        var list = dividends.ToList();
+        return new(Sum(list, item => Amount(item.BeforeTaxUsd)), Sum(list, item => Amount(item.BeforeTaxUah)), Sum(list, item => Amount(item.WithheldUsd)));
     }
 
     private static string Sum<T>(IEnumerable<T> items, Func<T, decimal> amount) => LedgerDecimal.Format(Exact(items.Sum(amount)));

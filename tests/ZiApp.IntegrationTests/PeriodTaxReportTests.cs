@@ -59,6 +59,9 @@ public sealed partial class PortfolioTests
             new(new(2019, 12, 31), asset, "Invented asset", "5", "24", "120", "0.75"),
         ], main.DividendRows);
         Assert.Equal(new PeriodDividends("15", "385", "2.25"), report.Dividends);
+        var dividendsByAsset = Assert.Single(report.AssetDividends);
+        Assert.Equal((2019, report.Dividends), (dividendsByAsset.Year, dividendsByAsset.Total));
+        Assert.Equal([new(asset, "Invented asset", report.Dividends)], dividendsByAsset.Assets);
         Assert.Equal(new PeriodTaxYear(2019, "18", "9", "5", new("6687", "6687", "1203.66", "334.35", "1538.01"), "0", "0",
             new("385", "385", "34.65", "19.25", "53.90"), "1591.91"), Assert.Single(report.Years));
         Assert.Equal("1591.91", report.TotalTaxUah);
@@ -72,6 +75,7 @@ public sealed partial class PortfolioTests
         Assert.Equal(["6687", "0", "0", "0"], parts.Select(part => part.Sales.ProfitUah));
         Assert.Empty(parts[2].Years);
         Assert.Equal([1, 0, 0, 0], parts.Select(part => part.AssetSales.Count));
+        Assert.Equal([0, 1, 0, 1], parts.Select(part => part.AssetDividends.Count));
 
         // The first and the last day belong to the period.
         var oneDay = (await TaxReportAsync(owner, $"from=2019-03-01&to=2019-03-01&portfolioId={portfolio.Id}")).Report!;
@@ -106,6 +110,8 @@ public sealed partial class PortfolioTests
         var all = (await TaxReportAsync(owner, $"from=2019-01-01&to=2020-12-31&portfolioId={portfolio.Id}")).Report!;
         Assert.Equal([(2019, new("50700.00", "44013.00", "6687.00")), (2020, new PeriodAssetAmounts("16450.00", "16842.00", "-392.00"))],
             all.AssetSales.Select(year => (year.Year, year.Total)));
+        Assert.Equal([(2019, new("15", "385", "2.25")), (2020, new PeriodDividends("2", "50", "0"))],
+            all.AssetDividends.Select(year => (year.Year, year.Total)));
     }
 
     [Fact]
@@ -139,6 +145,44 @@ public sealed partial class PortfolioTests
         // The form adds its rounded lines. The tax uses the exact result.
         Assert.Equal(new PeriodAssetAmounts("42.49", "29.62", "12.87"), year.Total);
         Assert.Equal("12.8644", report.Sales.ProfitUah);
+    }
+
+    [Fact]
+    public async Task TaxReportAddsTheDividendsOfEachAssetExactly()
+    {
+        using var owner = await CreateActorAsync();
+        var first = await CreatePortfolioAsync(owner, "First");
+        var second = await CreatePortfolioAsync(owner, "Second");
+        string unique = Guid.CreateVersion7().ToString("N")[..18];
+        var shared = new Instrument(Guid.CreateVersion7(), "PD" + unique, "Invented fund", InstrumentType.Etf, "USD");
+        var other = new Instrument(Guid.CreateVersion7(), "PC" + unique, "Invented company", InstrumentType.Stock, "USD");
+        foreach (var asset in new[] { shared, other })
+        {
+            await SeedTradesAsync(owner.AccountId, first.Id, asset, (TradeSide.Buy, "2016-02-01T12:00:00Z", 1m, 10m, 0m, 26.1111m));
+        }
+        await SeedRatesAsync(("2016-03-01", 26.3333m), ("2016-04-01", 25.1115m));
+        await SaveDividendsAsync(owner, first.Id, [(null, "1", "0", "2016-03-01T12:00:00Z"), (shared.Id, "0.85", "0.15", "2016-03-01T12:00:00Z"),
+            (other.Id, "0.33", "0", "2016-04-01T12:00:00Z"), (shared.Id, "0.17", "0.03", "2016-04-01T12:00:00Z")]);
+        await SaveDividendsAsync(owner, second.Id, [(shared.Id, "0.85", "0.15", "2016-03-01T12:00:00Z")]);
+        await SaveTaxRatesAsync(owner, 2016, "18", "5", "9");
+
+        var report = (await TaxReportAsync(owner, "from=2016-01-01&to=2016-12-31")).Report!;
+        var year = Assert.Single(report.AssetDividends);
+        Assert.Equal(
+        [
+            // 0.33 × 25.1115
+            new(other.Symbol, "Invented company", new("0.33", "8.286795", "0")),
+            // Both portfolios: 2 × 1 × 26.3333 + 0.2 × 25.1115
+            new(shared.Symbol, "Invented fund", new("2.2", "57.6889", "0.33")),
+            new(null, null, new("1", "26.3333", "0")),
+        ], year.Assets);
+        // Nothing is rounded, so the total is exactly the income that is taxed.
+        Assert.Equal(new PeriodDividends("3.53", "92.308995", "0.33"), year.Total);
+        Assert.Equal((year.Total, year.Total.BeforeTaxUah), (report.Dividends, Assert.Single(report.Years).Dividends.IncomeUah));
+        Assert.Empty(report.AssetSales);
+
+        var alone = (await TaxReportAsync(owner, $"from=2016-01-01&to=2016-12-31&portfolioId={second.Id}")).Report!;
+        Assert.Equal([new(shared.Symbol, "Invented fund", new("1", "26.3333", "0.15"))], Assert.Single(alone.AssetDividends).Assets);
     }
 
     [Fact]
@@ -332,12 +376,15 @@ public sealed partial class PortfolioTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task SaveDividendsAsync(Actor owner, Guid portfolioId, Guid? assetId,
-        params (string Received, string Withheld, string At)[] dividends)
+    private static Task SaveDividendsAsync(Actor owner, Guid portfolioId, Guid? assetId,
+        params (string Received, string Withheld, string At)[] dividends) =>
+        SaveDividendsAsync(owner, portfolioId, dividends.Select(item => (assetId, item.Received, item.Withheld, item.At)).ToArray());
+
+    private static async Task SaveDividendsAsync(Actor owner, Guid portfolioId, (Guid? AssetId, string Received, string Withheld, string At)[] dividends)
     {
         using var saved = await owner.SendAsync(HttpMethod.Put, $"/api/portfolios/{portfolioId}/performance/cash",
             new CashStatementInput(0, "2016-01-01T00:00:00Z", "0", null, "2020-06-01T00:00:00Z",
-                dividends.Select(item => new CashMovementInput(CashMovementKind.NetDividend, item.Received, item.At, assetId, item.Withheld)).ToList()));
+                dividends.Select(item => new CashMovementInput(CashMovementKind.NetDividend, item.Received, item.At, item.AssetId, item.Withheld)).ToList()));
         Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
     }
 

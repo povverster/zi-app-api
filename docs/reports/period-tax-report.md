@@ -52,6 +52,14 @@ portfolios in the report. Appendix Ф1 of the tax return needs exactly these lin
 The form rounds every line to hundredths and adds the rounded lines, so `assetSales` does the same. Its total can differ from `incomeUah` by
 some hundredths. The tax in `years` uses the exact amounts.
 
+### Dividends by asset
+
+`assetDividends` has a list for every year with dividends. Each asset has one line with `beforeTaxUsd`, `beforeTaxUah` and `withheldUsd`, added
+up over all portfolios in the report. Dividends without an asset are the last line, with a null `symbol` and `name`.
+
+These amounts are exact, so `total.beforeTaxUah` is always the `incomeUah` of the dividends in `years`. The tax is calculated from the total,
+not for each asset, because separately rounded taxes could add up to a different amount.
+
 ### Losses of earlier years
 
 A negative result of a year reduces the results of the following years until it is used up
