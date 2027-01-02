@@ -37,6 +37,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- The API has a [version](docs/ci-cd.md#version), now 1.1.0. `GET /api/admin/version` returns it to administrators.
+
 - Everyone can change their [preferred language](docs/security/authentication.md#change-your-own-account), and administrators can change it for other accounts. `preferredLanguage` is optional in `PUT /api/account` and `PUT /api/admin/accounts/{id}`. No migration is needed.
 
 - Every account has [personal settings](docs/security/authentication.md#personal-settings), now light or dark and a color theme. `PUT /api/account/personalization` saves them, and `GET /api/auth/me` returns them. Migration `20270101225510_AddPersonalization` adds one JSON column.

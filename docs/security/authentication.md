@@ -66,6 +66,10 @@ sign-ins: the fifth one locks the account for 15 minutes.
 - All settings are one JSON document in `user_accounts.personalization`. The column is empty until the first change. A new setting needs a
   property in `Personalization` and no migration. Migration `20270101225510_AddPersonalization` adds the column and changes no account.
 
+## API version
+
+`GET /api/admin/version` returns the [version of the API](../ci-cd.md#version), for example `{"version":"1.2.3"}`. Only an administrator can read it.
+
 ## Manage other accounts
 
 Only an administrator can use these endpoints. They return the ID, email, name,

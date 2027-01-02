@@ -68,6 +68,10 @@ Keep all four checkouts separate.
   Minor formatting edits do not need separate entries.
 - Keep future work in this guide's development checklist, not in the changelog.
   For changes spanning repositories, update each affected repository's changelog.
+- **Raise the [API version](docs/ci-cd.md#version) in every task that changes the API**, once for everything
+  merged together. You decide which number: the first for a very big change, the second for something new,
+  the third for a fix. Say which version it became and why. The web app has its own version. When people
+  will notice an API change, raise that one too.
 - Move unreleased entries into a version/date section when an actual release is
   made. Do not invent historical releases or treat a commit as a release.
   A changelog update alone does not authorize tagging, publishing, or deployment.
@@ -338,6 +342,7 @@ Deposit and dividend import verified on 2027-01-01 with a Release build, EF mode
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
+API version for administrators verified on 2027-01-02 with a Release build, 250 unit tests and 278 integration tests on disposable databases, the image check, and the web app's 23 real API browser tests. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 Dividends by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 327 integration tests on disposable databases. No new migration.
 Removal of the saved reports verified on 2027-01-02 with a Release build, EF model check, 250 unit tests and 277 integration tests on disposable databases, and with the web app's 22 real API browser tests. Migration `20270102021442_RemoveSavedTaxReports`.
