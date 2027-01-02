@@ -9,10 +9,12 @@ using Microsoft.OpenApi;
 
 using ZiApp.Api.Accounts;
 using ZiApp.Api.Health;
+using ZiApp.Api.MarketData;
 using ZiApp.Api.Security;
 using ZiApp.Application.BrokerImports;
 using ZiApp.Application.ExchangeRates;
 using ZiApp.Application.Ledger;
+using ZiApp.Application.MarketData;
 using ZiApp.Application.Portfolios;
 using ZiApp.Application.Reports;
 using ZiApp.Application.Security;
@@ -53,7 +55,11 @@ builder.Services.AddScoped<PendingTradeRateService>();
 builder.Services.AddScoped<DividendRateService>();
 builder.Services.AddScoped<SplitService>();
 builder.Services.AddScoped<HoldingsService>();
-builder.Services.AddScoped<PerformanceService>();
+builder.Services.AddScoped<PortfolioValueService>();
+builder.Services.AddScoped<MarketPriceService>();
+builder.Services.AddSingleton<MarketPriceRequests>();
+// Tests use their own prices and never ask the source.
+if (!builder.Environment.IsEnvironment("Testing")) { builder.Services.AddHostedService<MarketPriceWorker>(); }
 builder.Services.AddScoped<PeriodTaxReportService>();
 builder.Services.AddScoped<TaxSettingsService>();
 builder.Services.AddControllers()
@@ -66,7 +72,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(
         AuthorizationPolicies.SuperAdmin,
         policy => policy.RequireRole(nameof(AccountRole.SuperAdmin)));
-    // Super administrators manage accounts and the catalog; portfolios belong to regular users only.
+    // Administrators manage accounts and the catalog; portfolios belong to regular users only.
     options.AddPolicy(
         AuthorizationPolicies.User,
         policy => policy.RequireRole(nameof(AccountRole.User)));

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -360,7 +361,12 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 
         var byDate = await ListAsync("sort=date&descending=true");
         Assert.Equal([late.Id, third.Id, second.Id, first.Id], Ids(byDate));
-        Assert.Equal([2025, 2024], byDate.Years);
+        Assert.Equal(
+        [
+            Days("2025-01-01", "2025-12-31"), Days("2025-10-01", "2025-12-31"), Days("2025-12-01", "2025-12-31"), Days("2025-07-01", "2025-09-30"),
+            Days("2025-07-01", "2025-07-31"), Days("2025-01-01", "2025-03-31"), Days("2025-03-01", "2025-03-31"),
+            Days("2024-01-01", "2024-12-31"), Days("2024-04-01", "2024-06-30"), Days("2024-05-01", "2024-05-31"),
+        ], byDate.Periods);
         Assert.Equal([new(fund.Id, fund.Symbol), new(stock.Id, stock.Symbol)], byDate.Assets);
         // 3 × 100.005 is rounded to whole cents, as the broker settles it.
         Assert.Equal(new Row(second.Id, stock.Symbol, "300.02", "41.5", "LinkedUnverified"), byDate.Items[2]);
@@ -374,8 +380,10 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             ("sort=side&descending=true", [third, late, second, first]), ("sort=quantity&descending=true", [first, third, second, late]),
             ("sort=price", [first, late, third, second]), ("sort=amount&descending=true", [second, first, third, late]),
             ("sort=fee&descending=true", [third, first, second, late]), ("sort=rate", [second, late, third, first]),
-            ("side=Sell", [third]), ($"instrumentId={fund.Id}", [first, third, late]), ("year=2025", [second, third, late]), ("year=2026", []),
-            ($"year=2025&side=Buy&instrumentId={fund.Id}", [late]), ("sort=amount&pageSize=1&page=2", [third]),
+            ("side=Sell", [third]), ($"instrumentId={fund.Id}", [first, third, late]),
+            ("from=2025-01-01&to=2025-12-31", [second, third, late]), ("from=2026-01-01&to=2026-12-31", []), ("from=2025-12-31", [late]),
+            ("to=2024-05-01", [first]), ("from=2025-03-01&to=2025-07-01", [second, third]), ("from=2025-03-02&to=2025-06-30", []),
+            ($"from=2025-01-01&to=2025-12-31&side=Buy&instrumentId={fund.Id}", [late]), ("sort=amount&pageSize=1&page=2", [third]),
         })
         {
             Assert.Equal((query, string.Join(' ', expected.Select(item => item.Id))), (query, string.Join(' ', Ids(await ListAsync(query)))));
@@ -383,12 +391,12 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 
         // Filters keep the choices, and the count covers all pages of the result.
         var page = await ListAsync("side=Buy&pageSize=1");
-        Assert.Equal((1, 3, 2, 2), (page.Items.Count, page.TotalCount, page.Years.Count, page.Assets.Count));
+        Assert.Equal((1, 3, 10, 2), (page.Items.Count, page.TotalCount, page.Periods.Count, page.Assets.Count));
         var all = await ListAsync("includeSuperseded=true");
         Assert.Equal(5, all.TotalCount);
-        Assert.Equal([2025, 2024, 2023], all.Years);
+        Assert.Equal(Days("2023-01-01", "2023-01-31"), all.Periods[^1]);
 
-        foreach (string query in new[] { "sort=99", "sort=color", "side=9", "side=Hold", "year=all", "instrumentId=1" })
+        foreach (string query in new[] { "sort=99", "sort=color", "side=9", "side=Hold", "from=2025", "from=2025-02-01&to=2025-01-31", "instrumentId=1" })
         {
             using var response = await owner.Client.GetAsync(Path(portfolio) + "?" + query);
             Assert.Equal((query, HttpStatusCode.BadRequest), (query, response.StatusCode));
@@ -398,6 +406,8 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         using var foreign = await stranger.Client.GetAsync(Path(portfolio) + "?sort=amount");
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
 
+        static DayPeriod Days(string from, string to) =>
+            new(DateOnly.Parse(from, CultureInfo.InvariantCulture), DateOnly.Parse(to, CultureInfo.InvariantCulture));
         static Instrument Instrument(string name) =>
             new(Guid.CreateVersion7(), name + Guid.CreateVersion7().ToString("N")[..20], "Test " + name, InstrumentType.Stock, "USD");
         InvestmentTransaction Trade(Instrument asset, TradeSide side, string time, decimal quantity, decimal price, decimal fee, Guid? rateId = null) =>
@@ -412,7 +422,7 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     }
 
     private sealed record Row(Guid Id, string Symbol, string AmountUsd, string? RateToUah, string RateStatus);
-    private sealed record History(List<Row> Items, int TotalCount, List<int> Years, List<TradeAsset> Assets);
+    private sealed record History(List<Row> Items, int TotalCount, List<DayPeriod> Periods, List<TradeAsset> Assets);
 
     [Fact]
     public async Task SwaggerDescribesTradingRoutes()

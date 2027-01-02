@@ -97,9 +97,9 @@ Useful endpoints:
 
 ## Authentication
 
-Accounts are created by a super administrator or with the `create-user` command on
+Accounts are created by an administrator or with the `create-user` command on
 the server; there is no public registration endpoint. Everyone can change their own
-name, email and password. Super administrators can also list the other accounts, change
+name, email and password. Administrators can also list the other accounts, change
 their details or role, reset a password, and disable, enable or delete an account. See [the authentication guide](docs/security/authentication.md) for the
 first-admin setup, cookie and CSRF flow, and security defaults.
 
@@ -182,13 +182,11 @@ portfolios and tax rates stay.
 
 For current development state and the exact next stage, read [AGENTS.md](AGENTS.md).
 
-The [portfolio performance methodology](docs/performance/portfolio-performance.md) explains the USD return calculation, synthetic S&P 500 comparison and market-data requirements. Run `python -B docs/performance/verify_example.py` to reproduce the figures offline. The [daily-close store](docs/performance/portfolio-performance.md#daily-close-store) supplies versioned exact-session observations for backend development. Its additive migration is `20261211202733_AddDailyCloses`. The [portfolio cash API and example request](docs/performance/portfolio-performance.md#portfolio-cash-statements) require the following migration, `20261211203520_AddPortfolioCashStatements`. The [deposit and dividend import](docs/imports/cash-import.md) requires `20270101121348_ImportCashOperations`.
+The [portfolio value](docs/performance/portfolio-performance.md) has the daily value, the profit, the same money in the S&P 500 and the share of each asset. The API loads the [closing prices from Freedom24](docs/market-prices/freedom24-prices.md) by itself, without a key. This needs the migration `20270102124428_AddMarketCloses` and outgoing HTTPS to `tradernet.com`. The [cash statement](docs/performance/portfolio-performance.md#portfolio-cash-statements) requires `20261211203520_AddPortfolioCashStatements`, and the [deposit and dividend import](docs/imports/cash-import.md) requires `20270101121348_ImportCashOperations`.
 
 [Balance records](docs/portfolios/balance-records.md) compare an account with the S&P 500 without any market prices. They require the migration `20270101134049_AddPortfolioBalances`.
 
 [Dividends](docs/portfolios/dividends.md) of the cash statement are available in USD and UAH with totals by year and by asset.
-
-The [daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing tables at `GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06`. Synthetic observations drive the worked comparison. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` with Docker to reproduce the example. The [web performance guide](../zi-app-web/docs/performance-ui.md) covers the cash editor, interactive charts, comparison tables and disposable browser example.
 
 The [browser release checks](../zi-app-web/docs/release-checks.md) start this API and exercise the account-to-report journey against a new temporary PostgreSQL database. Run `npm run test:api:real` from the web repository. The tests include gains, losses with zero payable tax, and the Excel file, using synthetic rates. No API configuration or schema change is required.
 

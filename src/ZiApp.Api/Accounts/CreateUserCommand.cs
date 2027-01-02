@@ -55,8 +55,10 @@ public static class CreateUserCommand
                 return 1;
             }
 
+            // People know the SuperAdmin role as Administrator.
+            string roleName = result.Account.Role == AccountRole.SuperAdmin ? "Administrator" : "User";
             await output.WriteLineAsync(
-                $"Created {result.Account.Email} ({result.Account.Role}, {result.Account.PreferredLanguage}). They can sign in now.");
+                $"Created {result.Account.Email} ({roleName}, {result.Account.PreferredLanguage}). They can sign in now.");
             return 0;
         }
         catch (Exception exception)

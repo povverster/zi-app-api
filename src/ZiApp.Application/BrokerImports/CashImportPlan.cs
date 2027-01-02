@@ -72,16 +72,20 @@ public sealed class CashImportPlan
         }
 
         var updated = Updated.Select(match => match.Current).ToHashSet();
-        var through = file.LastOperationAtUtc;
+        var through = KnownThroughUtc = Through(file, opening);
         Merged = Statement(opening, current?.OpeningUsd ?? 0m, Later(current?.FlowsConfirmedThroughUtc, through),
             Later(current?.DividendsConfirmedThroughUtc, through), (current?.Movements ?? []).Where(item => !updated.Contains(item))
                 .Concat(Updated.Select(match => match.File)).Concat(Added));
-        Replacement = Statement(start, 0m, through, through, rows);
+        var all = Through(file, start);
+        Replacement = Statement(start, 0m, all, all, rows);
         CanImport = current is null || Added.Count + Updated.Count > 0
             || Merged.FlowsConfirmedThroughUtc != current.FlowsConfirmedThroughUtc
             || Merged.DividendsConfirmedThroughUtc != current.DividendsConfirmedThroughUtc;
         CanReplace = NotInFile.Count + BeforeOpening > 0 || current is { OpeningUsd: not 0m };
     }
+
+    /// <summary>The file has every deposit and dividend up to here. Null when it ends before the opening balance.</summary>
+    public DateTimeOffset? KnownThroughUtc { get; }
 
     public List<PortfolioCashMovement> Added { get; } = [];
 
@@ -111,9 +115,9 @@ public sealed class CashImportPlan
         ArgumentNullException.ThrowIfNull(statement);
         decimal cash = statement.OpeningUsd;
         DateOnly? negative = null;
-        var changes = statement.Movements.Select(item => (At: item.EffectiveAtUtc, Usd: PerformanceCash.Of(item)))
+        var changes = statement.Movements.Select(item => (At: item.EffectiveAtUtc, Usd: CashEffect.Of(item)))
             .Concat(trades.Where(trade => trade.ExecutedAtUtc > statement.OpeningAtUtc)
-                .Select(trade => (At: trade.ExecutedAtUtc, Usd: PerformanceCash.Of(trade))));
+                .Select(trade => (At: trade.ExecutedAtUtc, Usd: CashEffect.Of(trade))));
         foreach (var day in changes.GroupBy(item => DateOnly.FromDateTime(item.At.UtcDateTime)).OrderBy(group => group.Key))
         {
             cash += day.Sum(item => item.Usd);
@@ -131,6 +135,20 @@ public sealed class CashImportPlan
 
     private static bool Same(PortfolioCashMovement saved, PortfolioCashMovement row) =>
         CashMovementDetails.From(saved) with { EffectiveAtOriginal = "" } == CashMovementDetails.From(row) with { EffectiveAtOriginal = "" };
+
+    // More can still happen on the day of the export, so only the days before it are complete.
+    // A file that does not say when it was created is complete up to its last operation.
+    private static DateTimeOffset? Through(Freedom24Cash file, DateTimeOffset openingAt)
+    {
+        var last = file.LastOperationAtUtc;
+        if (file.ExportedAtUtc is { } exported && !(exported < last)
+            && new DateTimeOffset(exported.UtcDateTime.Date, TimeSpan.Zero).AddSeconds(-1) is var wholeDays && wholeDays > openingAt)
+        {
+            return wholeDays;
+        }
+
+        return last > openingAt ? last : null;
+    }
 
     private static DateTimeOffset? Later(DateTimeOffset? saved, DateTimeOffset? file) => saved >= file ? saved : file ?? saved;
 

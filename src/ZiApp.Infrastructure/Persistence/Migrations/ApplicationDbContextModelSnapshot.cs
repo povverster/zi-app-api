@@ -17,7 +17,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102021442_RemoveSavedTaxReports";
+    public override string LastMigrationId => "20270102124428_AddMarketCloses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -496,77 +496,27 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
-        modelBuilder.Entity("ZiApp.Domain.MarketData.DailyClose", b =>
+        modelBuilder.Entity("ZiApp.Domain.MarketData.MarketClose", b =>
             {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
+                b.Property<string>("Symbol")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("symbol");
 
-                b.Property<DateTimeOffset>("ClosedAtUtc")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("closed_at_utc");
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
 
-                b.Property<string>("Currency")
-                    .IsRequired()
-                    .HasMaxLength(3)
-                    .HasColumnType("character varying(3)")
-                    .HasColumnName("currency");
-
-                b.Property<Guid?>("InstrumentId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("instrument_id");
-
-                b.Property<decimal>("Level")
+                b.Property<decimal>("CloseUsd")
                     .HasPrecision(28, 12)
                     .HasColumnType("numeric(28,12)")
-                    .HasColumnName("level");
+                    .HasColumnName("close_usd");
 
-                b.Property<int>("Revision")
-                    .HasColumnType("integer")
-                    .HasColumnName("revision");
+                b.HasKey("Symbol", "Day");
 
-                b.Property<string>("Series")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("series");
-
-                b.Property<DateOnly>("SessionDate")
-                    .HasColumnType("date")
-                    .HasColumnName("session_date");
-
-                b.Property<string>("Source")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("source");
-
-                b.Property<string>("SourceSymbol")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("source_symbol");
-
-                b.HasKey("Id");
-
-                b.HasIndex("InstrumentId");
-
-                b.HasIndex("Source", "SourceSymbol", "SessionDate")
-                    .HasDatabaseName("ix_daily_closes_alias");
-
-                var index = b.HasIndex("Series", "InstrumentId", "Source", "SessionDate", "Revision")
-                    .IsUnique()
-                    .HasDatabaseName("ux_daily_closes_revision");
-
-                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
-
-                b.ToTable("daily_closes", t =>
+                b.ToTable("market_closes", t =>
                     {
-                        t.HasCheckConstraint("ck_daily_closes_series", "(series = 'RawSecurity' AND instrument_id IS NOT NULL) OR (series IN ('Sp500GrossTotalReturn', 'Sp500Price') AND instrument_id IS NULL)");
-
-                        t.HasCheckConstraint("ck_daily_closes_session", "(closed_at_utc AT TIME ZONE 'UTC')::date = session_date");
-
-                        t.HasCheckConstraint("ck_daily_closes_value", "currency = 'USD' AND revision > 0 AND level <> 'NaN'::numeric AND (level > 0 OR (series = 'RawSecurity' AND level = 0))");
+                        t.HasCheckConstraint("ck_market_closes_value", "close_usd > 0 AND close_usd <> 'NaN'::numeric");
                     });
             });
 
@@ -1119,14 +1069,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_stock_splits_recorded_by");
 
                 b.Navigation("Instrument");
-            });
-
-        modelBuilder.Entity("ZiApp.Domain.MarketData.DailyClose", b =>
-            {
-                b.HasOne("ZiApp.Domain.Instruments.Instrument", null)
-                    .WithMany()
-                    .HasForeignKey("InstrumentId")
-                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("ZiApp.Domain.Portfolios.Portfolio", b =>

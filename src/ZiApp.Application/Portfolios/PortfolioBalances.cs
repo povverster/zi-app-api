@@ -14,26 +14,63 @@ public sealed record NewBalanceInput(DateOnly Date, string BalanceUsd, string In
 public sealed record BalanceRow(DateOnly Date, string BalanceUsd, string IndexLevel, string DepositsUsd,
     string IndexBalanceUsd, string DifferenceUsd);
 
+/// <param name="From">The day of the first record of the summary.</param>
+/// <param name="To">The day of its last record.</param>
 /// <param name="ContributedUsd">The first balance and the deposits after it. Both percentages are shares of it.</param>
 /// <param name="IndexChangePercent">How much the index itself changed, without any deposits.</param>
-public sealed record BalanceSummary(string StartUsd, string DepositsUsd, string ContributedUsd, string BalanceUsd, string GainUsd,
+public sealed record BalanceSummary(DateOnly From, DateOnly To, string StartUsd, string DepositsUsd, string ContributedUsd, string BalanceUsd, string GainUsd,
     string? GainPercent, string IndexBalanceUsd, string IndexGainUsd, string? IndexGainPercent, string DifferenceUsd, string IndexChangePercent);
 
 /// <param name="DepositsKnownFrom">Deposits up to this day may be missing. Null when the cash statement opens with nothing.</param>
 /// <param name="DepositsKnownThrough">Deposits after this day may be missing. Null when none are confirmed.</param>
 /// <param name="Records">Oldest first.</param>
-/// <param name="Summary">From the first to the last record. Null until there are two.</param>
+/// <param name="Periods">The calendar years, quarters and months that have a summary, newest first.</param>
+/// <param name="Summary">From the first to the last record, or for the requested period. Null without two records.</param>
 public sealed record BalanceComparison(DateOnly? DepositsKnownFrom, DateOnly? DepositsKnownThrough,
-    IReadOnlyList<BalanceRow> Records, BalanceSummary? Summary)
+    IReadOnlyList<BalanceRow> Records, IReadOnlyList<DayPeriod> Periods, BalanceSummary? Summary)
 {
+    // Records are made about once a month, so the nearest one is usually within half a month.
+    private const int DaysAround = 15;
+
     /// <summary>Invests the first balance and every later deposit in the S&amp;P 500 and compares the result.</summary>
     /// <param name="records">Ordered by date.</param>
-    public static BalanceComparison From(IReadOnlyList<PortfolioBalance> records, PortfolioCashStatement? cash)
+    /// <param name="period">Limits the summary to these days. The index then starts with the balance at their beginning.</param>
+    public static BalanceComparison From(IReadOnlyList<PortfolioBalance> records, PortfolioCashStatement? cash,
+        DayPeriod? period = null)
     {
         ArgumentNullException.ThrowIfNull(records);
         // The owner records a day, not a time, so a deposit belongs to the record of its day.
         var flows = (cash?.Movements ?? []).Where(item => item.Kind is CashMovementKind.Deposit or CashMovementKind.Withdrawal)
-            .Select(item => (Date: Day(item.EffectiveAtUtc), Usd: PerformanceCash.Of(item))).ToList();
+            .Select(item => (Date: Day(item.EffectiveAtUtc), Usd: CashEffect.Of(item))).ToList();
+        var (rows, summary) = Follow(records, flows);
+        // A month without a record can still have one shortly before and after it.
+        var days = new List<DateOnly>();
+        if (records.Count > 1)
+        {
+            for (var day = new DateOnly(records[0].Date.Year, records[0].Date.Month, 1); day <= records[^1].Date; day = day.AddMonths(1)) { days.Add(day); }
+        }
+
+        return new(cash is { OpeningUsd: not 0m } ? Day(cash.OpeningAtUtc) : null,
+            cash?.FlowsConfirmedThroughUtc is { } through ? Day(through) : null, rows,
+            DayPeriod.Around(days).Where(item => Within(records, item).Count > 1).ToList(),
+            period is null ? summary : Follow(Within(records, period), flows).Summary);
+    }
+
+    // From the record nearest to the first day to the one nearest to the last day. Both can be a little outside the period,
+    // and of two equally near records the outer one counts, so that one period continues where the previous one ended.
+    private static List<PortfolioBalance> Within(IReadOnlyList<PortfolioBalance> records, DayPeriod period)
+    {
+        int from = period.From.DayNumber, to = period.To.DayNumber;
+        var near = records.Where(item => item.Date.DayNumber >= from - DaysAround && item.Date.DayNumber <= to + DaysAround).ToList();
+        if (near.Count < 2) { return []; }
+        var first = near.MinBy(item => Math.Abs(item.Date.DayNumber - from))!;
+        var last = near.AsEnumerable().Reverse().MinBy(item => Math.Abs(item.Date.DayNumber - to))!;
+        return near.Where(item => item.Date >= first.Date && item.Date <= last.Date).ToList();
+    }
+
+    private static (List<BalanceRow> Rows, BalanceSummary? Summary) Follow(IReadOnlyList<PortfolioBalance> records,
+        List<(DateOnly Date, decimal Usd)> flows)
+    {
         var rows = new List<BalanceRow>();
         decimal index = 0m, deposits = 0m;
         for (int i = 0; i < records.Count; i++)
@@ -60,16 +97,14 @@ public sealed record BalanceComparison(DateOnly? DepositsKnownFrom, DateOnly? De
                 Cents(index), Cents(record.BalanceUsd - Round(index))));
         }
 
-        return new(cash is { OpeningUsd: not 0m } ? Day(cash.OpeningAtUtc) : null,
-            cash?.FlowsConfirmedThroughUtc is { } through ? Day(through) : null,
-            rows, records.Count > 1 ? Summarize(records[0], records[^1], Round(deposits), Round(index)) : null);
+        return (rows, records.Count > 1 ? Summarize(records[0], records[^1], Round(deposits), Round(index)) : null);
     }
 
     private static BalanceSummary Summarize(PortfolioBalance first, PortfolioBalance last, decimal deposits, decimal index)
     {
         decimal contributed = first.BalanceUsd + deposits, gain = last.BalanceUsd - contributed, indexGain = index - contributed;
         string? Share(decimal part) => contributed > 0m ? Cents(part / contributed * 100m) : null;
-        return new(Cents(first.BalanceUsd), Cents(deposits), Cents(contributed), Cents(last.BalanceUsd), Cents(gain), Share(gain),
+        return new(first.Date, last.Date, Cents(first.BalanceUsd), Cents(deposits), Cents(contributed), Cents(last.BalanceUsd), Cents(gain), Share(gain),
             Cents(index), Cents(indexGain), Share(indexGain), Cents(last.BalanceUsd - index),
             Cents(((last.IndexLevel / first.IndexLevel) - 1m) * 100m));
     }
@@ -88,7 +123,8 @@ public sealed record BalanceResult(BalanceComparison? Value, BalanceError? Error
 /// <summary>Every call returns the whole comparison, because one record changes all later ones.</summary>
 public interface IPortfolioBalanceRepository
 {
-    Task<BalanceResult> GetAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken);
+    /// <param name="period">Limits only the summary.</param>
+    Task<BalanceResult> GetAsync(Guid owner, Guid portfolioId, DayPeriod? period, CancellationToken cancellationToken);
     Task<BalanceResult> AddAsync(Guid owner, PortfolioBalance balance, CancellationToken cancellationToken);
     Task<BalanceResult> UpdateAsync(Guid owner, PortfolioBalance balance, CancellationToken cancellationToken);
     Task<BalanceResult> DeleteAsync(Guid owner, Guid portfolioId, DateOnly day, CancellationToken cancellationToken);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -15,7 +16,7 @@ namespace ZiApp.IntegrationTests;
 
 public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
-    private static readonly string[] SharedControllers = ["Account", "AdminAccounts", "Auth", "InstrumentImports", "Instruments", "Splits"];
+    private static readonly string[] SharedControllers = ["Account", "AdminAccounts", "AdminVersion", "Auth", "InstrumentImports", "Instruments", "MarketPrices", "Splits"];
 
     [Fact]
     public void EveryPortfolioEndpointRequiresTheUserRole()
@@ -30,7 +31,7 @@ public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixtu
     }
 
     [Fact]
-    public async Task SuperAdministratorIsForbiddenFromEveryPortfolioEndpoint()
+    public async Task AdministratorIsForbiddenFromEveryPortfolioEndpoint()
     {
         using HttpClient client = fixture.CreateClient();
         string token = await SignInAsync(client);
@@ -58,6 +59,25 @@ public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixtu
 
         using HttpResponseMessage catalog = await client.GetAsync("/api/instruments");
         Assert.Equal(HttpStatusCode.OK, catalog.StatusCode);
+    }
+
+    [Fact]
+    public async Task OnlyAnAdministratorCanReadTheVersion()
+    {
+        using HttpClient client = fixture.CreateClient();
+        using HttpResponseMessage anonymous = await client.GetAsync("/api/admin/version");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.True(HasPolicy(Endpoints().Single(item => Action(item).ControllerName == "AdminVersion"),
+            AuthorizationPolicies.SuperAdmin));
+
+        await SignInAsync(client);
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/api/admin/version"));
+        string version = Assert.IsType<string>(document.RootElement.GetProperty("version").GetString());
+
+        // The build adds the commit after a plus sign.
+        Assert.Equal(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+            .InformationalVersion.Split('+')[0], version);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
     }
 
     private IEnumerable<RouteEndpoint> Endpoints() => fixture.Services.GetRequiredService<EndpointDataSource>()

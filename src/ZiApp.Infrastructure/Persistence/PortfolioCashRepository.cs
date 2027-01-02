@@ -59,14 +59,14 @@ public sealed class PortfolioCashRepository(ApplicationDbContext db) : IPortfoli
         return await NamedAsync(details, cancellationToken);
     }
 
-    public async Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, int? year, CancellationToken cancellationToken)
+    public async Task<DividendOverview?> GetDividendsAsync(Guid owner, Guid portfolioId, DayPeriod? period, CancellationToken cancellationToken)
     {
         if (!await OwnsAsync(owner, portfolioId, cancellationToken)) { return null; }
         var statement = await LatestAsync(portfolioId, cancellationToken);
         Guid[] ids = (statement?.Movements ?? []).Select(x => x.InstrumentId).OfType<Guid>().Distinct().ToArray();
         var names = await db.Instruments.Where(x => ids.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => new DividendAssetName(x.Symbol, x.Name), cancellationToken);
-        return DividendOverview.From(statement, names, await RatesAsync(DividendOverview.RateDays(statement), cancellationToken), year);
+        return DividendOverview.From(statement, names, await RatesAsync(DividendOverview.RateDays(statement), cancellationToken), period);
     }
 
     public async Task<IReadOnlyList<DateOnly>?> GetDividendDaysWithoutRateAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken)

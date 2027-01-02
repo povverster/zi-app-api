@@ -11,10 +11,20 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- The [portfolio value](docs/performance/portfolio-performance.md) replaces the daily performance with test prices. `GET /api/portfolios/{id}/value` and `GET /api/portfolios/value` return the value at each close, the profit, the same money in the S&P 500 and the share of each asset. `GET /api/portfolios/{id}/performance` is gone, and the cash statement keeps its address. Deploy the matching web release right after the API.
+
+- [Dividends](docs/portfolios/dividends.md#endpoint) are limited by `from` and `to` instead of `year`, and `years` has only the years of this period. `periods` lists the years, quarters and months with dividends. Deploy the matching web release right after the API.
+
+- Trade history is filtered by `from` and `to`, two calendar days of the broker, instead of `year`. `periods` replaces `years` and lists the years, quarters and months with trades. Deploy the matching web release right after the API.
+
+- Importing deposits and dividends confirms them [through the day before the export](docs/imports/cash-import.md#how-movements-are-matched), not only through the last operation in the file. The preview has the new field `knownThroughUtc`.
+
+- `create-user` now says **Administrator** instead of `SuperAdmin`, and the guides use the same name. The role value in the API and the database stays `SuperAdmin`.
+
 - The cash of a trade is rounded to whole cents, as the broker settles it. Performance values can change by a fraction of a cent.
 - Catalog symbols, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once. Existing assets still load.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
-- Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash and tax endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
+- Administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash and tax endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by an administrator can no longer be opened. No migration is needed.
 
 ### Security
 
@@ -31,9 +41,19 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - Assets no longer have an exchange code. The symbol identifies an asset, and nothing else used the code. It is gone from the API, the catalog and daily prices. Migration `RemoveExchangeCodes` deletes the stored codes. It stops without changes if two assets share a symbol. A downgrade cannot restore the codes and writes `UNKNOWN`. Deploy the matching web release right after the API.
 
-- Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
+- Removed the `BootstrapAdmin` settings that created the first administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- [Closing prices from Freedom24](docs/market-prices/freedom24-prices.md) for the traded assets and the S&P 500. The API loads them after each trading day, without a key, and repeats refused requests. Only symbols and dates are sent. The server needs outgoing HTTPS to `tradernet.com`. The migration `20270102124428_AddMarketCloses` adds the table `market_closes` and removes the empty table `daily_closes`.
+- `GET /api/market-prices/problems` tells administrators which prices could not be loaded and why.
+- Dividends have `bars`, the received amount by month, quarter or year.
+
+- [`GET /api/tax-report/years`](docs/reports/period-tax-report.md#years-to-choose-from) lists the years from the first record to the current one, so the web app no longer offers every year since 2000.
+
+- The comparison with the S&P 500 can be limited to a period with [`from` and `to`](docs/portfolios/balance-records.md#one-period). It starts again with the balance at the beginning of the period. `periods` lists the years, quarters and months that have a result.
+
+- The API has a [version](docs/ci-cd.md#version), now 1.2.0. `GET /api/admin/version` returns it to administrators.
 
 - Everyone can change their [preferred language](docs/security/authentication.md#change-your-own-account), and administrators can change it for other accounts. `preferredLanguage` is optional in `PUT /api/account` and `PUT /api/admin/accounts/{id}`. No migration is needed.
 
@@ -47,7 +67,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - The [trade list](docs/trading/manual-trade-entry.md#trade-history) can be sorted by any column and filtered by asset, side and year. Each trade also has its symbol, amount and NBU rate, and the response lists the available years and assets. The default order is unchanged. No migration is needed.
 
-- [Dividends](docs/portfolios/dividends.md) also have the amount before tax in dollars and in hryvnia, at the NBU rate of each payment's day. `?year=` limits them to one year. `GET …/dividends/exchange-rates/pending` and `POST …/dividends/exchange-rates/resolve-pending` count and get the missing rates. No migration is needed.
+- [Dividends](docs/portfolios/dividends.md) also have the amount before tax in dollars and in hryvnia, at the NBU rate of each payment's day. `GET …/dividends/exchange-rates/pending` and `POST …/dividends/exchange-rates/resolve-pending` count and get the missing rates. No migration is needed.
 
 - Users can record their [account balance and the S&P 500 level](docs/portfolios/balance-records.md) of a day. `/api/portfolios/{portfolioId}/balances` compares the account with the same money in the S&P 500, using the deposits of the cash statement. Migration `AddPortfolioBalances` adds one table.
 
@@ -55,21 +75,21 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - Users can [get the NBU rates of all pending trades](docs/exchange-rates/nbu-exchange-rates.md#all-pending-trades-at-once) with `POST /api/portfolios/{portfolioId}/trades/exchange-rates/resolve-pending`. `GET .../exchange-rates/pending` counts the trades without a rate. The date rules and the stored proof of each rate are the same as for a single trade. No migration is needed.
 
-- Super administrators can [delete one or several unused assets](docs/imports/asset-import.md#deleting-assets) with `POST /api/instruments/delete`. `GET /api/instruments/usage` lists the catalog and shows which assets are in use. If trades or dividends use any chosen asset, nothing is deleted.
+- Administrators can [delete one or several unused assets](docs/imports/asset-import.md#deleting-assets) with `POST /api/instruments/delete`. `GET /api/instruments/usage` lists the catalog and shows which assets are in use. If trades or dividends use any chosen asset, nothing is deleted.
 
 - Users can [import trades from a Freedom24 file](docs/imports/trade-import.md). A preview shows every change first. The normal import adds new trades and updates changed ones by broker number. A separate replacement also deletes trades that are not in the file and overwrites the owner's corrections. Trades used by a saved tax report stay in the database. The import stops when an asset or earlier purchases are missing. No migration is needed.
 
 - The [asset import](docs/imports/asset-import.md) can also correct names and replace the catalog. A replacement deletes assets that are not in the files, with their splits and stored prices. It is refused as a whole when trades or dividends use any of them. `POST /api/instruments/import` now returns `added`, `renamed` and `deleted`.
 
-- Super administrators can [correct a catalog asset](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections) with `PUT /api/instruments/{id}`. Trades and splits stay linked, and saved tax reports keep the earlier details.
+- Administrators can [correct a catalog asset](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections) with `PUT /api/instruments/{id}`. Trades and splits stay linked, and saved tax reports keep the earlier details.
 
-- Super administrators can [add catalog assets from Freedom24 exports](docs/imports/asset-import.md). The API compares the Trades and cash flow files with the catalog and lists the missing stocks and ETFs. The administrator completes them, and all are added or none. Files, trades and payments are not saved. No migration is needed.
+- Administrators can [add catalog assets from Freedom24 exports](docs/imports/asset-import.md). The API compares the Trades and cash flow files with the catalog and lists the missing stocks and ETFs. The administrator completes them, and all are added or none. Files, trades and payments are not saved. No migration is needed.
 
 - Everyone can [change their own name, email and password](docs/security/authentication.md#change-your-own-account). Changing the email or password needs the current password. An email address that another account uses is refused with `409 EmailTaken`.
 
-- Super administrators can [manage the other accounts](docs/security/authentication.md#manage-other-accounts): list them, change the name, email or role, reset a password, and disable, enable or permanently delete an account. Deleting needs the account name and also removes the person's portfolios, trades, cash records and tax reports. Shared stocks, exchange rates and splits stay. Portfolio data is never included. An administrator cannot disable, demote or delete their own account, so at least one always remains. Apply the `AllowSplitsWithoutRecorder` migration before starting this version. It changes no rows.
+- Administrators can [manage the other accounts](docs/security/authentication.md#manage-other-accounts): list them, change the name, email or role, reset a password, and disable, enable or permanently delete an account. Deleting needs the account name and also removes the person's portfolios, trades, cash records and tax reports. Shared stocks, exchange rates and splits stay. Portfolio data is never included. An administrator cannot disable, demote or delete their own account, so at least one always remains. Apply the `AllowSplitsWithoutRecorder` migration before starting this version. It changes no rows.
 
-- Added a [`create-user` command](docs/security/authentication.md#create-a-user-from-the-command-line) for operators. It creates a regular user or super administrator, asks for the password without showing it and exits without starting the web listener. No migration is needed.
+- Added a [`create-user` command](docs/security/authentication.md#create-a-user-from-the-command-line) for operators. It creates a regular user or administrator, asks for the password without showing it and exits without starting the web listener. No migration is needed.
 
 - Added a pull request template for review steps, test results and related changes across repositories.
 
@@ -102,7 +122,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
   and endpoints support this workflow.
 
 - Updated cross-repository authentication handoff after localized login, session
-  handling and super-admin provisioning were implemented in the web app. Documented
+  handling and administrator provisioning were implemented in the web app. Documented
   five passing real-API browser acceptance cases with a disposable database and
   portfolio UI as the next stage. No API runtime, schema or user-database changes.
 
@@ -153,7 +173,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
   dates, prior-year lot consumption, precision, isolation/CSRF, snapshot retention,
   CSV safety, migration guards and simultaneous ledger corrections.
 
-- Super-admin split creation and audited replacement corrections with retained
+- Administrator split creation and audited replacement corrections with retained
   source/actor/time, immutable originals, stable FIFO ordering and paginated history.
   Shared corporate actions validate affected holdings across all owners, including
   archived portfolios, without granting access to private portfolios.
@@ -179,7 +199,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
   Apply before using the rate workflow; no reset is needed. Downgrade is blocked
   when new provenance/resolution history exists.
 
-- Shared, searchable stock/ETF catalog with super-admin creation and owner-scoped
+- Shared, searchable stock/ETF catalog with administrator creation and owner-scoped
   manual buy/sell endpoints, fees, pagination, exact decimal-string contracts,
   preserved broker timestamp offsets, and explicit pending exchange-rate status.
 - Audited trade corrections that retain original inputs and report snapshots;
@@ -211,7 +231,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
   instruments, trades, exchange-rate records, splits, calculation runs, and
   FIFO match snapshots, including ownership relationships and database constraints.
 - ASP.NET Core Identity linked to domain accounts, cookie-based login/logout,
-  current-account lookup, super-admin account provisioning, and first-admin
+  current-account lookup, administrator account provisioning, and first-admin
   bootstrap. Public registration is unavailable.
 - CSRF protection for login, logout, and account creation; HTTP-only cookies,
   HTTPS-required production cookies, password requirements, failed-login lockout,

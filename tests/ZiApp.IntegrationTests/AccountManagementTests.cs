@@ -388,7 +388,7 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
         // Guards the check below: a new table with personal data must be seeded here too.
         Assert.Equal(
             ["auth_role_claims", "auth_roles", "auth_user_claims", "auth_user_logins", "auth_user_tokens",
-                "daily_closes", "exchange_rates", "instruments"],
+                "exchange_rates", "instruments", "market_closes"],
             before.Keys.Where(table => seeded[table] == before[table]).Order(StringComparer.Ordinal));
 
         using HttpClient admin = await SignInAsync(ApiFixture.AdminEmail, ApiFixture.AdminPassword);

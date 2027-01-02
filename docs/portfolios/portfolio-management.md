@@ -11,7 +11,7 @@ the domain account from the Identity user in the session on each request.
 Request payloads cannot choose the owner, identifier, base currency, archive
 state, or creation time. New portfolios receive a UUIDv7 and base currency USD.
 
-Users see only their own portfolios. Super administrators have none and get `403`
+Users see only their own portfolios. Administrators have none and get `403`
 from every endpoint here. Access to another account's portfolio returns the same
 `404` as a nonexistent identifier.
 Deactivated accounts cannot use existing sessions to access these endpoints.
@@ -116,7 +116,7 @@ HTTP client cookie session throughout; send its fresh CSRF header on mutations.
 6. Repeat a mutation with the CSRF header missing; expect `400` and no change.
 7. Sign in as another regular user. Confirm the first
    account's portfolios are absent from the list, and its IDs return `404` for
-   reads, renames, archive, and restore. As a super administrator expect `403`.
+   reads, renames, archive, and restore. As an administrator expect `403`.
 8. Attempt `DELETE`; expect `405` and preserved data.
 
 ## Verification recorded for this stage

@@ -4,6 +4,16 @@ namespace ZiApp.Application.Reports;
 
 public sealed class PeriodTaxReportService(ICurrentAccount account, IPeriodTaxRepository repository, TimeProvider clock)
 {
+    /// <summary>The years worth choosing, newest first: from the first record to this year, and always the last finished one.</summary>
+    /// <returns>Null without an active account.</returns>
+    public async Task<IReadOnlyList<int>?> YearsAsync(CancellationToken cancellationToken)
+    {
+        if (await account.GetActiveAccountIdAsync(cancellationToken) is not { } owner) { return null; }
+        int now = clock.GetUtcNow().Year;
+        int first = Math.Clamp(await repository.FirstYearAsync(owner, cancellationToken) ?? now, 2000, now - 1);
+        return Enumerable.Range(first, now - first + 1).Reverse().ToList();
+    }
+
     /// <param name="portfolioId">Null for all portfolios, also archived ones.</param>
     /// <param name="from">The first broker calendar date.</param>
     /// <param name="to">The last one. It can be later than today, up to the end of this year.</param>

@@ -19,6 +19,12 @@ the report covers all portfolios, also archived ones, and leaves out those witho
 | 409 | `InvalidLedger` | The trades cannot be calculated, for example more was sold than bought |
 | 409 | `TooLarge` | A portfolio has more trades or splits than a report supports |
 
+### Years to choose from
+
+`GET /api/tax-report/years` returns the years that a list can offer, newest first, for example `[2026, 2025, 2024]`. It goes from
+the first year with a trade, a dividend or saved tax rates in any portfolio to the current year. The current and the previous year are
+always there. Other years work too, they just have nothing to report.
+
 ## When something is missing
 
 The report is never calculated with a guessed rate. `report` is null, and the response says what to add:

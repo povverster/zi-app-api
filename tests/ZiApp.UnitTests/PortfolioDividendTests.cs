@@ -42,17 +42,59 @@ public sealed class PortfolioDividendTests
     }
 
     [Fact]
-    public void OneYearKeepsTheListOfAllYears()
+    public void APeriodLimitsTheAmountsAndKeepsTheListOfPeriods()
     {
-        var result = DividendOverview.From(TwoYears, Names, Rates, 2024);
+        // Both days of the period count.
+        var result = DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 3, 1), new(2024, 12, 31)));
         Assert.Equal(new DividendTotal("24.25", "0.75", "25", "972.5"), result.Total);
-        Assert.Equal([2025, 2024], result.Years.Select(item => item.Year));
+        Assert.Equal(2024, Assert.Single(result.Years).Year);
         Assert.Equal(["STCK", "FUND"], result.Assets.Select(item => item.Symbol));
         Assert.Equal(["212.5", "760"], result.Payments.Select(item => item.BeforeTaxUah));
 
-        var none = DividendOverview.From(TwoYears, Names, Rates, 2023);
-        Assert.Equal((new DividendTotal("0", "0", "0", "0"), 2), (none.Total, none.Years.Count));
+        var overNewYear = DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 12, 31), new(2025, 1, 1)));
+        Assert.Equal(("6", 2, 2), (overNewYear.Total.BeforeTaxUsd, overNewYear.Years.Count, overNewYear.Payments.Count));
+
+        var none = DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 3, 2), new(2024, 12, 30)));
+        Assert.Equal(new DividendTotal("0", "0", "0", "0"), none.Total);
+        Assert.Empty(none.Years);
         Assert.Empty(none.Payments);
+        Assert.Equal(new DateOnly(2025, 7, 1), none.KnownThrough);
+
+        // The years, quarters and months with dividends, the longer ones first.
+        DayPeriod[] periods =
+        [
+            new(new(2025, 1, 1), new(2025, 12, 31)), new(new(2025, 4, 1), new(2025, 6, 30)), new(new(2025, 6, 1), new(2025, 6, 30)),
+            new(new(2025, 1, 1), new(2025, 3, 31)), new(new(2025, 1, 1), new(2025, 1, 31)),
+            new(new(2024, 1, 1), new(2024, 12, 31)), new(new(2024, 10, 1), new(2024, 12, 31)), new(new(2024, 12, 1), new(2024, 12, 31)),
+            new(new(2024, 1, 1), new(2024, 3, 31)), new(new(2024, 3, 1), new(2024, 3, 31)),
+        ];
+        Assert.Equal(periods, result.Periods);
+        Assert.Equal(periods, none.Periods);
+    }
+
+    [Fact]
+    public void TheChartHasABarForEveryMonthQuarterOrYear()
+    {
+        // From March 2024 to June 2025, also the months without dividends.
+        var months = DividendOverview.From(TwoYears, Names, Rates).Bars;
+        Assert.Equal(16, months.Count);
+        Assert.Equal([new(new(2024, 3, 1), new(2024, 3, 31), "20"), new(new(2024, 4, 1), new(2024, 4, 30), "0")], months.Take(2));
+        Assert.Equal(new DividendBar(new(2025, 6, 1), new(2025, 6, 30), "8.5"), months[^1]);
+        Assert.Equal(33.75m, months.Sum(item => decimal.Parse(item.ReceivedUsd, System.Globalization.CultureInfo.InvariantCulture)));
+
+        var year = DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 1, 1), new(2024, 12, 31))).Bars;
+        Assert.Equal((12, "0", "4.25"), (year.Count, year[0].ReceivedUsd, year[^1].ReceivedUsd));
+        // A single bar says nothing.
+        Assert.Empty(DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 3, 1), new(2024, 3, 31))).Bars);
+        Assert.Empty(DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 4, 1), new(2024, 9, 30))).Bars);
+
+        var longer = Cash(0m, (CashMovementKind.NetDividend, 1m, 0m, "2023-02-01T10:00:00Z", Fund),
+            (CashMovementKind.NetDividend, 2m, 0m, "2025-02-01T10:00:00Z", Fund));
+        var quarters = DividendOverview.From(longer, Names, Rates, new(new(2000, 1, 1), new(2025, 12, 31))).Bars;
+        Assert.Equal((9, new DateOnly(2023, 1, 1), new DateOnly(2025, 3, 31)), (quarters.Count, quarters[0].From, quarters[^1].To));
+        longer = Cash(0m, (CashMovementKind.NetDividend, 1m, 0m, "2018-02-01T10:00:00Z", Fund),
+            (CashMovementKind.NetDividend, 2m, 0m, "2025-02-01T10:00:00Z", Fund));
+        Assert.Equal(["1", "0", "0", "0", "0", "0", "0", "2"], DividendOverview.From(longer, Names, Rates).Bars.Select(item => item.ReceivedUsd));
     }
 
     [Fact]
@@ -73,7 +115,7 @@ public sealed class PortfolioDividendTests
         // It is already 2025 in UTC.
         var cash = Cash(0m, (CashMovementKind.NetDividend, 2m, 0m, "2024-12-31T20:00:00-05:00", Fund));
         Assert.Equal([new(2024, 12, 31)], DividendOverview.RateDays(cash));
-        var payment = Assert.Single(DividendOverview.From(cash, Names, Rates, 2024).Payments);
+        var payment = Assert.Single(DividendOverview.From(cash, Names, Rates, new(new(2024, 12, 1), new(2024, 12, 31))).Payments);
         Assert.Equal((new DateOnly(2024, 12, 31), "42.5", "85"), (payment.Date, payment.RateToUah, payment.BeforeTaxUah));
     }
 
@@ -101,6 +143,7 @@ public sealed class PortfolioDividendTests
     {
         var none = DividendOverview.From(null, Names, Rates);
         Assert.Equal((null, null, new DividendTotal("0", "0", "0", "0")), (none.KnownFrom, none.KnownThrough, none.Total));
+        Assert.Empty(none.Periods);
         Assert.Empty(none.Years);
         Assert.Empty(none.Assets);
         Assert.Empty(none.Payments);

@@ -17,9 +17,15 @@ namespace ZiApp.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 public sealed class PortfolioBalancesController(ICurrentAccount account, IPortfolioBalanceRepository repository, TimeProvider clock) : ControllerBase
 {
+    /// <summary>Both days or none. They limit only the summary.</summary>
     [HttpGet]
-    public async Task<ActionResult<BalanceComparison>> List(Guid portfolioId, CancellationToken cancellationToken) =>
-        await RunAsync(owner => repository.GetAsync(owner, portfolioId, cancellationToken), cancellationToken);
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BalanceComparison>> List(Guid portfolioId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken)
+    {
+        if (!DayPeriod.TryRead(from, to, out var period)) { return this.InvalidPeriod(); }
+        return await RunAsync(owner => repository.GetAsync(owner, portfolioId, period, cancellationToken), cancellationToken);
+    }
 
     /// <summary>Adds the record of a day that has none yet.</summary>
     [HttpPost]

@@ -68,6 +68,10 @@ Keep all four checkouts separate.
   Minor formatting edits do not need separate entries.
 - Keep future work in this guide's development checklist, not in the changelog.
   For changes spanning repositories, update each affected repository's changelog.
+- **Raise the [API version](docs/ci-cd.md#version) in every task that changes the API**, once for everything
+  merged together. You decide which number: the first for a very big change, the second for something new,
+  the third for a fix. Say which version it became and why. The web app has its own version. When people
+  will notice an API change, raise that one too.
 - Move unreleased entries into a version/date section when an actual release is
   made. Do not invent historical releases or treat a commit as a release.
   A changelog update alone does not authorize tagging, publishing, or deployment.
@@ -82,10 +86,12 @@ Keep all four checkouts separate.
   PostgreSQL `uuid`. Keep existing IDs, deterministic seed IDs, fixed test
   fixtures, and Identity security/concurrency stamps intact. UUIDv7 generation
   alone needs no schema migration and is not an authorization mechanism.
-- Only a super administrator, or an operator running `create-user` on the server,
+- Only an administrator, or an operator running `create-user` on the server,
   provisions accounts. There is no public signup or first-admin setting.
   Use the existing Identity cookie and CSRF flow; do not replace it casually.
-- Super administrators only administer: accounts, the instrument catalog and splits.
+- Call the `SuperAdmin` role **Administrator** in messages and guides, because there is only one kind. Keep the
+  `SuperAdmin` value in code, the API and the database.
+- Administrators only administer: accounts, the instrument catalog and splits.
   Portfolio, trade, rate, holdings, performance, cash and tax endpoints use
   `[Authorize(Policy = AuthorizationPolicies.User)]` and return 403 to them.
   `RoleAccessTests` fails if a new controller has neither this policy nor a shared-list entry.
@@ -111,6 +117,11 @@ Keep all four checkouts separate.
   the NBU rate by the original broker calendar date without timezone conversion.
   If the original string is absent, use the already stored date unchanged. Never
   reinterpret legacy dates as Kyiv time. UTC remains for chronological ordering.
+- Every outside source of data needs its own guide in the same task: the owner, the link to its documentation, the address, what is
+  sent and kept, limits, a request and an answer with invented data, known faults, what people see when it fails, the terms of use
+  and how to replace it. The examples are the [Freedom24 prices](docs/market-prices/freedom24-prices.md) and the
+  [NBU rates](docs/exchange-rates/nbu-exchange-rates.md). Write open questions down. Never send names, accounts, amounts or the
+  name of this project to such a service, and never pretend to be a browser.
 - NBU rates use exact-date retrieval, immutable source-response provenance, and
   decimal strings. No weekend fallback, cache overwrite, or legacy-link replacement.
   Resolve pending links explicitly under the portfolio lock; Resolved is not tax-ready.
@@ -128,7 +139,7 @@ Keep all four checkouts separate.
 - Splits preserve total acquisition cost, allocated purchase fees, and lot order.
   Preserve immutable trade inputs and reproducible, versioned calculation results.
 - Shared instrument splits are readable by active users and writable only by
-  super admins with CSRF. Corrections append revisions, retaining their FIFO key.
+  administrators with CSRF. Corrections append revisions, retaining their FIFO key.
   Validate all affected owners/archived portfolios without exposing private IDs.
 - Holdings use `fifo-uah-v2-remaining-cost`: track remaining lot cost/fees; split
   quantity is quantity * numerator / denominator, not quantity * rounded factor.
@@ -174,7 +185,7 @@ Official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
+The [portfolio value](docs/performance/portfolio-performance.md) uses real closing prices from [Freedom24](docs/market-prices/freedom24-prices.md).
 
 At this stage the API and EF tool used Identity/EF 10.0.16. See the current handoff for today's SDK and runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database.
 
@@ -188,11 +199,11 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   rates, splits, constraints, and persistence tests.
   Portfolio and manual trade HTTP workflows are now available.
 - [x] Authentication: Identity credentials linked to domain accounts, login/logout,
-  current-account and CSRF endpoints, super-admin account creation, the
+  current-account and CSRF endpoints, administrator account creation, the
   `create-user` operator command, cookie settings, password/lockout policy, and integration tests.
   On 2026-12-28 the command replaced the startup admin settings. Release build, 141 unit
   and 238 integration tests, the staging rehearsal and 14 real-API browser tests passed.
-  The same day super administrators lost access to portfolio features. 141 unit and
+  The same day administrators lost access to portfolio features. 141 unit and
   240 integration tests, the rehearsal and 14 real-API browser tests passed.
   On 2026-12-31 own-account changes and management of other accounts were added, including
   permanent deletion. Migration `AllowSplitsWithoutRecorder` relaxes two split checks and
@@ -245,7 +256,7 @@ together with their tables. Only the yearly tax rates stayed.
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
-logout, protected routes, super-admin account creation and safe error states.
+logout, protected routes, administrator account creation and safe error states.
 See the [web handoff](../zi-app-web/docs/authentication-ui.md) for decisions,
 verification and the exact next portfolio-stage brief. No investment screens yet.
 66 web unit/component tests, 20 browser cases against both dev/preview, and 5 real
@@ -281,7 +292,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    example, typecheck/lint/build/UI/browser tests and CI. No production deployment.
 8. [x] Account, portfolio, trading, holdings and reporting screens in `zi-app-web`:
    - [x] Authentication: localized login/restoration/logout, protected navigation,
-     super-admin provisioning and real cookie/CSRF acceptance on a disposable DB.
+     administrator provisioning and real cookie/CSRF acceptance on a disposable DB.
    - [x] Portfolio UI (web step 3). Owner-scoped
      list/create/detail/rename, pagination and reversible archive/restore,
      with empty/error/conflict states, persisted reload and two-account isolation.
@@ -289,14 +300,12 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] Instruments and manual trades (web step 4), including rate resolution and audited replacement.
    - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
    - [x] Yearly tax rates and the [tax report](../zi-app-web/docs/tax-report-ui.md) for one or all portfolios.
-9. [x] Portfolio statistics and synthetic S&P 500 comparison.
-   - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
-   - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
-   - [x] Owner-only, revisioned USD cash statements with exact opening balance, positive deposits/withdrawals/net dividends and independent inclusive coverage instants. See the [cash API contract](docs/performance/portfolio-performance.md#portfolio-cash-statements).
-   - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
-   - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
+9. [x] [Portfolio value](docs/performance/portfolio-performance.md) and comparison with the S&P 500.
+   - [x] Cash statements with revisions, an opening balance and confirmed days.
+   - [x] Daily value, profit, the same money in the index and the share of each asset, for one or all portfolios.
+   - [x] [Closing prices from Freedom24](docs/market-prices/freedom24-prices.md), with repeats and notices. Ask Freedom24 support whether they may be shown to people outside the family.
 10. [x] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
-    - [x] [Catalog assets from exports](docs/imports/asset-import.md), for super administrators.
+    - [x] [Catalog assets from exports](docs/imports/asset-import.md), for administrators.
     - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
       The danger zone replacement also deletes trades that are not in the file.
     - [x] The same two options for catalog assets. An asset in use can never be deleted, by any route.
@@ -327,6 +336,8 @@ Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131
 Cash stage verified on 2026-12-11. Locked restore, Release build, EF model check, 137 unit tests and 226 integration tests passed on disposable databases.
 
 Daily valuations verified on 2026-12-12 with locked restore, Release build, EF model check, 141 unit tests, 229 integration tests and three offline example checks. No new migration.
+
+Portfolio value and closing prices verified on 2027-01-02 with 294 unit tests, 295 integration tests and 23 real-API browser cases on disposable databases. The tests never ask Freedom24. One update was also run by hand in a temporary database with `AAPL`, the index and an invented symbol: the prices of 72 trading days were stored, and the invented symbol was reported as missing.
 Asset import verified on 2026-12-31 with a Release build, EF model check, 156 unit tests and 268 integration tests on disposable databases. No new migration.
 Asset editing verified on 2026-12-31 with a Release build, EF model check, 197 unit tests and 272 integration tests on disposable databases. No new migration. `Instrument` holds the [catalog rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Every catalog change takes one PostgreSQL advisory lock, so a taken symbol or ISIN is found and named before saving.
 Trade import and asset replacement verified on 2026-12-31 with a Release build, EF model check, 232 unit tests and 286 integration tests on disposable databases. No new migration.
@@ -336,6 +347,11 @@ Deposit and dividend import verified on 2027-01-01 with a Release build, EF mode
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
 Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 311 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
+Import coverage through the day before the export verified on 2027-01-02 with a Release build, 263 unit tests and 279 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
+Periods for dividends verified on 2027-01-02 with a Release build, 274 unit tests and 280 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
+Years to choose from in the tax report verified on 2027-01-02 with a Release build, 274 unit tests and 280 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
+Periods for the S&P 500 comparison and the trade history verified on 2027-01-02 with a Release build, 274 unit tests and 279 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
+API version for administrators verified on 2027-01-02 with a Release build, 250 unit tests and 278 integration tests on disposable databases, the image check, and the web app's 23 real API browser tests. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 Dividends by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 327 integration tests on disposable databases. No new migration.
 Removal of the saved reports verified on 2027-01-02 with a Release build, EF model check, 250 unit tests and 277 integration tests on disposable databases, and with the web app's 22 real API browser tests. Migration `20270102021442_RemoveSavedTaxReports`.
@@ -372,8 +388,8 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`, then `20270102021442_RemoveSavedTaxReports`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
-The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`, then `20270102021442_RemoveSavedTaxReports`, then `20270102124428_AddMarketCloses`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
+`AddMarketCloses` replaces the empty table `daily_closes` and stops if it has rows. Its downgrade drops only public prices.
 The model snapshot is not another migration. These upgrades preserve existing data, except `RemoveSavedTaxReports`: it drops four tables
 with the old saved reports, and its downgrade creates them empty.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade

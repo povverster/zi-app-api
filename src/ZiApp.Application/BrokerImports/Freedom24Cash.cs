@@ -12,7 +12,7 @@ public sealed record BrokerCashMovement(CashMovementKind Kind, string? Symbol, D
     decimal AmountUsd, decimal DeductedUsd, string Numbers);
 
 /// <summary>Deposits, dividends and broker fees of one Freedom24 "cash flow" export. Comments are never kept.</summary>
-/// <param name="LastOperationAtUtc">The export is complete up to here.</param>
+/// <param name="LastOperationAtUtc">The export is complete at least up to here.</param>
 /// <param name="UnconvertedEur">Euros that were deposited but not sold for dollars yet.</param>
 /// <param name="UnsupportedOperations">Kinds of operations this import does not know. Then nothing may be imported.</param>
 /// <param name="InvalidRow">The first worksheet row that cannot be read exactly. Then nothing may be imported.</param>
@@ -24,6 +24,9 @@ public sealed partial record Freedom24Cash(IReadOnlyList<BrokerCashMovement> Mov
     // A dividend has a few operations. The limit keeps any file within the database column.
     private const int MaximumNumbers = 40;
 
+    /// <summary>When the broker created the file, if it says so. It has everything until then, also when nothing happened.</summary>
+    public DateTimeOffset? ExportedAtUtc { get; init; }
+
     /// <summary>Returns null when the file is not a Freedom24 "cash flow" workbook in English.</summary>
     /// <param name="trades">The "Trades" export of the same account. It has the dollars received for euros.</param>
     public static Freedom24Cash? TryRead(Stream workbook, Freedom24Trades trades)
@@ -31,11 +34,11 @@ public sealed partial record Freedom24Cash(IReadOnlyList<BrokerCashMovement> Mov
         ArgumentNullException.ThrowIfNull(trades);
         try
         {
-            foreach (var rows in XlsxReader.Read(workbook))
+            foreach (var rows in XlsxReader.Read(workbook, out var created))
             {
                 if (rows.Count > 0 && Freedom24Export.Columns(rows[0], Freedom24Export.CashColumns) is { } columns)
                 {
-                    return Collect(rows, columns, trades);
+                    return Collect(rows, columns, trades) with { ExportedAtUtc = created };
                 }
             }
 

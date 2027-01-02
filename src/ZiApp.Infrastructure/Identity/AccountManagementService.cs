@@ -15,7 +15,7 @@ public sealed class AccountManagementService(
     UserManager<ApplicationUser> userManager) : IAccountManagementService
 {
     // Account changes run one at a time. An administrator cannot change their own role or status, and
-    // is checked again under this lock, so the one making a change always remains a super administrator.
+    // is checked again under this lock, so the one making a change always remains an administrator.
     private const long WriteLockKey = 0x5A494143434F554E;
 
     public Task<AccountResult<UserAccount>> UpdateOwnAsync(

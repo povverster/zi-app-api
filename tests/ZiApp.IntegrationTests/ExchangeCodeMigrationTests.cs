@@ -37,13 +37,16 @@ public sealed class ExchangeCodeMigrationTests
         Assert.Equal(["ARCA", "NYSE"], await CodesAsync("SELECT exchange_code AS \"Value\" FROM instruments"));
 
         await db.Database.ExecuteSqlAsync($"UPDATE instruments SET symbol = 'OTHER' WHERE id = {second}");
+        // Closes that someone added by hand also stop the newest upgrade.
+        error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync());
+        Assert.Contains("erase daily closes", error.MessageText);
+        Assert.Equal(["fixture", "fixture"], await CodesAsync("SELECT source AS \"Value\" FROM daily_closes"));
+        await db.Database.ExecuteSqlAsync($"DELETE FROM daily_closes");
         await migrator.MigrateAsync();
         Assert.Equal(["DEMO", "OTHER"], await db.Instruments.OrderBy(item => item.Symbol).Select(item => item.Symbol).ToListAsync());
-        Assert.Equal(2, await db.Set<Domain.MarketData.DailyClose>().CountAsync());
 
         await migrator.MigrateAsync(previous);
         Assert.Equal(["UNKNOWN", "UNKNOWN"], await CodesAsync("SELECT exchange_code AS \"Value\" FROM instruments"));
-        Assert.Equal(["UNKNOWN", "US"], await CodesAsync("SELECT venue AS \"Value\" FROM daily_closes"));
         await migrator.MigrateAsync();
 
         async Task<List<string>> CodesAsync(string sql) =>

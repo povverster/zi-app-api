@@ -19,6 +19,11 @@ namespace ZiApp.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status409Conflict)]
 public sealed class PeriodTaxReportController(PeriodTaxReportService service) : ControllerBase
 {
+    /// <summary>The years to choose from, newest first. Never an empty list.</summary>
+    [HttpGet("years")]
+    public async Task<ActionResult<IReadOnlyList<int>>> Years(CancellationToken cancellationToken) =>
+        await service.YearsAsync(cancellationToken) is { } years ? Ok(years) : Unauthorized();
+
     /// <param name="from">The first date, in the broker's calendar.</param>
     /// <param name="to">The last date. It can be later than today, up to the end of this year.</param>
     /// <param name="portfolioId">Leave it out for all portfolios, also archived ones.</param>

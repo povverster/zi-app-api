@@ -47,10 +47,14 @@ public sealed partial class PortfolioTests
         Assert.Equal([new(fund.Symbol, "Invented fund", "12.75", "2.25", "15", null)], result.Assets);
         Assert.Equal([new(2025, 6, 2), new(2024, 12, 20)], result.Payments.Select(item => item.Date));
 
-        var year = (await owner.Client.GetFromJsonAsync<DividendOverview>(path + "?year=2024"))!;
-        Assert.Equal(("4.25", 2, 1), (year.Total.ReceivedUsd, year.Years.Count, year.Payments.Count));
-        using var wrong = await owner.Client.GetAsync(path + "?year=all");
-        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        var december = (await owner.Client.GetFromJsonAsync<DividendOverview>(path + "?from=2024-12-01&to=2024-12-31"))!;
+        Assert.Equal(("4.25", 1, 1, 6), (december.Total.ReceivedUsd, december.Years.Count, december.Payments.Count, december.Periods.Count));
+        Assert.Equal(result.Periods, december.Periods);
+        foreach (string query in new[] { "from=2024-12-01", "to=2024-12-01", "from=2024-12-02&to=2024-12-01" })
+        {
+            using var wrong = await owner.Client.GetAsync(path + "?" + query);
+            await AssertBalanceProblemAsync(wrong, HttpStatusCode.BadRequest, "InvalidPeriod");
+        }
 
         // A removed dividend is gone from the totals.
         using var changed = await owner.SendAsync(HttpMethod.Put, cash, input with { ExpectedRevision = 1, Movements = [.. input.Movements.Take(2)] });

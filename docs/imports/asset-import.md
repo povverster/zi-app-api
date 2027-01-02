@@ -1,6 +1,6 @@
 # Import catalog assets from broker files
 
-Super administrators can compare the catalog with the stocks and ETFs named in Freedom24 exports.
+Administrators can compare the catalog with the stocks and ETFs named in Freedom24 exports.
 This reads assets only. It never saves trades, payments, account details or the files.
 Users [import their own trades](trade-import.md) separately, after these assets exist.
 
@@ -32,7 +32,7 @@ Splits are still [recorded separately](../holdings/splits-and-holdings.md).
 
 ## Endpoints
 
-All require a super administrator, and the `POST` requests also need `X-CSRF-TOKEN`. Follow the
+All require an administrator, and the `POST` requests also need `X-CSRF-TOKEN`. Follow the
 [authentication flow](../security/authentication.md). Responses are `no-store`.
 
 | Method | Path | Result |

@@ -9,12 +9,12 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 - There is no public registration endpoint.
 - Only a user in the `SuperAdmin` role can call `POST /api/admin/accounts`.
 - An operator with access to the server can also run the `create-user` command.
-  This is how the first super administrator is created.
-- A super administrator can create either a regular user or another super
+  This is how the first administrator is created.
+- An administrator can create either a regular user or another
   administrator.
 - Email addresses are unique, across both roles.
 - New accounts are active immediately. No email is sent, so there is no email
-  confirmation or "forgot password" link. A super administrator can
+  confirmation or "forgot password" link. An administrator can
   [set a new password](#manage-other-accounts).
 - Five failed login attempts lock an account for 15 minutes.
 - Passwords require at least 12 characters, uppercase and lowercase letters, a
@@ -66,9 +66,13 @@ sign-ins: the fifth one locks the account for 15 minutes.
 - All settings are one JSON document in `user_accounts.personalization`. The column is empty until the first change. A new setting needs a
   property in `Personalization` and no migration. Migration `20270101225510_AddPersonalization` adds the column and changes no account.
 
+## API version
+
+`GET /api/admin/version` returns the [version of the API](../ci-cd.md#version), for example `{"version":"1.2.3"}`. Only an administrator can read it.
+
 ## Manage other accounts
 
-Only a super administrator can use these endpoints. They return the ID, email, name,
+Only an administrator can use these endpoints. They return the ID, email, name,
 role, language, status and creation date, and never anything about portfolios.
 
 | Request | Effect |
@@ -90,10 +94,10 @@ role, language, status and creation date, and never anything about portfolios.
   spaces do not matter.
 - Stocks, exchange rates and splits are shared by everyone, so deleting an account keeps them.
   Splits that person recorded stay without the recorder's ID.
-- Making a user a super administrator keeps their portfolios, but nobody can open them
+- Making a user an administrator keeps their portfolios, but nobody can open them
   until the account is a regular user again.
 - You cannot manage your own account here (`409 OwnAccount`). Changes run one at a time and
-  check again that you are an active super administrator. Two administrators therefore cannot
+  check again that you are an active administrator. Two administrators therefore cannot
   remove each other at the same moment, and at least one always remains.
 
 ## Error codes
@@ -116,12 +120,12 @@ The API log records account changes with account IDs only.
 
 ## Create a user from the command line
 
-Use this for the first super administrator, or whenever you prefer the terminal to
+Use this for the first administrator, or whenever you prefer the terminal to
 the **Create account** page. Check which database the API points to and apply the
 migrations first. From `zi-app-api` run:
 
 ```powershell
-dotnet run --project src/ZiApp.Api -- create-user admin@example.com "Super Administrator" --admin
+dotnet run --project src/ZiApp.Api -- create-user admin@example.com "Main Administrator" --admin
 ```
 
 The command asks for the password twice without showing it. Never put a password in
@@ -130,8 +134,8 @@ the arguments, `appsettings.json`, source control or logs. The API can keep runn
 | Part | Meaning |
 | --- | --- |
 | `admin@example.com` | The email address used to sign in |
-| `"Super Administrator"` | The display name, in quotation marks if it has spaces |
-| `--admin` | Creates a super administrator. Without it the account is a regular user |
+| `"Main Administrator"` | The display name, in quotation marks if it has spaces |
+| `--admin` | Creates an administrator. Without it the account is a regular user |
 | `--language Ukrainian` | `English` (default), `Ukrainian` or `Russian` |
 
 | Message | Meaning |
@@ -188,7 +192,7 @@ Supported role values are `User` and `SuperAdmin`. Supported language values are
 ### Implemented browser client, 2026-10-16
 
 The [web authentication handoff](../../../zi-app-web/docs/authentication-ui.md)
-records localized login/restoration/logout, route guards and super-admin creation.
+records localized login/restoration/logout, route guards and administrator creation.
 The client fetches fresh CSRF tokens for each write, never automatically retries
 mutations, and preserves a session display if logout cannot be confirmed.
 Protected 401 responses expire private UI; 403 remains a permission error.

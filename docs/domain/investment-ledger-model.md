@@ -9,13 +9,13 @@ A `UserAccount` represents one sign-in. A `User` account owns any number of
 portfolios; a `SuperAdmin` account is only for administration and has none. Authentication credentials are intentionally not part of the domain
 model; ASP.NET Core Identity now maps credentials to this stable account ID.
 
-The roles are `SuperAdmin` and `User`. Only the authenticated super-admin
+The roles are `SuperAdmin` and `User`. Only the authenticated administrator
 provisioning endpoint and the operator's `create-user` command may create accounts.
 See the [authentication guide](../security/authentication.md).
 
 The [portfolio API](../portfolios/portfolio-management.md) resolves the active
 domain account from the current session. Reads and mutations are owner-scoped, and
-super administrators get `403`. New portfolios use USD and UUIDv7 IDs.
+administrators get `403`. New portfolios use USD and UUIDv7 IDs.
 Portfolio names are trimmed and unique per owner with case-sensitive comparison;
 archived names remain reserved. Archive/restore preserves trades. Hard deletion is unavailable; trade creation and correction reject
 archived portfolios until restored.
@@ -126,9 +126,8 @@ holdings replays current revisions, not the data known at that earlier date.
 - broker import of deposits, withdrawals and dividends. [Trades](../imports/trade-import.md) are imported;
 - audited complete trade cancellation/voiding;
 - audited handling of future NBU revisions;
-- gross dividends, withholding taxes, and transfers. Net dividend credits, deposits and withdrawals for performance are held in [portfolio cash statements](../performance/portfolio-performance.md#portfolio-cash-statements);
-- official filing rules/forms, taxes payable, and filing/display rounding;
-- market prices, benchmarks, performance statistics, and S&P 500 comparison.
+- gross dividends, withholding taxes, and transfers. Net dividend credits, deposits and withdrawals are held in [portfolio cash statements](../performance/portfolio-performance.md#portfolio-cash-statements);
+- official filing rules/forms, taxes payable, and filing/display rounding.
 
 ## Manual-entry migration and concurrency
 
