@@ -17,7 +17,6 @@ using ZiApp.Domain.ExchangeRates;
 using ZiApp.Domain.Instruments;
 using ZiApp.Domain.Portfolios;
 using ZiApp.Domain.Tax;
-using ZiApp.Domain.TaxReports;
 using ZiApp.Domain.Transactions;
 using ZiApp.Infrastructure.Persistence;
 
@@ -159,20 +158,11 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
     }
 
     [Fact]
-    public async Task SplitCorrectionsPreserveOriginalInputsOrderingAndSavedReports()
+    public async Task SplitCorrectionsPreserveOriginalInputsAndOrdering()
     {
         using Actor admin = await ActorAsync(AccountRole.SuperAdmin);
         using Actor owner = await ActorAsync();
         var seed = await SeedAsync(owner, buyQuantity: 3m, saleQuantity: 1m);
-        Guid snapshotId = Guid.CreateVersion7();
-        await using (var scope = fixture.Services.CreateAsyncScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var run = new TaxCalculationRun(Guid.CreateVersion7(), seed.PortfolioId, 2025, "fifo-uah-v1", Time.AddMonths(1));
-            db.AddRange(run, new TaxLotMatchSnapshot(snapshotId, run.Id, seed.BuyId, seed.SaleId!.Value,
-                new RealizedTaxLotMatch(seed.BuyId.ToString(), seed.SaleId.ToString()!, 1, 100, 4000, 120, 4920, 1, 40, 1, 41)));
-            await db.SaveChangesAsync();
-        }
         using var created = await admin.PostAsync(Splits(seed), Input());
         var original = await ReadAsync<SplitDetails>(created, HttpStatusCode.Created);
         using var projected = await owner.Client.GetAsync(Holdings(seed));
@@ -201,7 +191,6 @@ public sealed class HoldingsAndSplitTests(ApiFixture fixture) : IClassFixture<Ap
         Assert.Equal(HttpStatusCode.Conflict, retry.StatusCode);
         await using var verify = fixture.Services.CreateAsyncScope();
         var context = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(839m, (await context.TaxLotMatchSnapshots.SingleAsync(m => m.Id == snapshotId)).ProfitUah);
         Assert.Equal(3m, (await context.InvestmentTransactions.SingleAsync(t => t.Id == seed.BuyId)).Quantity);
     }
 

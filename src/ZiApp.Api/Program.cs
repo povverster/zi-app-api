@@ -54,10 +54,8 @@ builder.Services.AddScoped<DividendRateService>();
 builder.Services.AddScoped<SplitService>();
 builder.Services.AddScoped<HoldingsService>();
 builder.Services.AddScoped<PerformanceService>();
-builder.Services.AddScoped<TaxReportService>();
 builder.Services.AddScoped<PeriodTaxReportService>();
-builder.Services.AddScoped<AnnualSummaryService>();
-builder.Services.AddScoped<ConfiguredTaxService>();
+builder.Services.AddScoped<TaxSettingsService>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {

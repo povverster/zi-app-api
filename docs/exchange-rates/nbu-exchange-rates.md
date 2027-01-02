@@ -148,7 +148,7 @@ Existing legacy links are preserved and return `LegacyRateLocked`; use the
 [correction workflow](../trading/manual-trade-entry.md#audited-corrections) if
 an intentional change is required. Corrections retain the resolved original
 and create a new pending replacement. No source quantities, timestamps, fees,
-FIFO keys, or saved report snapshots are rewritten by resolution.
+or FIFO keys are rewritten by resolution.
 
 ## Failures and bounded network access
 
@@ -181,7 +181,7 @@ are rejected. A malformed successful response is not retried.
 Apply **`20260920191527_AddNbuExchangeRates`** after `AddManualTradeEntry`,
 following [the migration procedure](../../README.md#apply-pending-migrations).
 It adds nullable provenance/resolution columns and supporting constraints/FK.
-It preserves existing trades, rates, IDs, and snapshots; no reset is needed.
+It preserves existing trades, rates and IDs; no reset is needed.
 Downgrade is blocked once rate-response provenance or resolution history exists.
 Use a forward migration rather than deleting audit history. API startup does not
 apply migrations.

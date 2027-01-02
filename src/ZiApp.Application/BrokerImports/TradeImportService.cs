@@ -101,12 +101,7 @@ public sealed class TradeImportService(ICurrentAccount currentAccount, IBrokerIm
             (outcome, var changes) = decide(ownerId, Describe(export, ledger, missing, plan), plan);
             return changes;
         }, cancellationToken);
-        return saved switch
-        {
-            TradeImportSave.NotFound => new(null, TradeImportError.NotFound),
-            TradeImportSave.Conflict => new(null, TradeImportError.Changed),
-            _ => outcome!,
-        };
+        return saved == TradeImportSave.NotFound ? new(null, TradeImportError.NotFound) : outcome!;
     }
 
     private static TradeImportPreview Describe(Freedom24Trades export, TradeImportLedger ledger, List<string> missing, TradeImportPlan? plan)

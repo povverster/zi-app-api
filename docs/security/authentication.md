@@ -24,7 +24,7 @@ stored in dedicated `auth_*` tables and linked one-to-one with the domain
 
 | Feature | `User` | `SuperAdmin` |
 | --- | --- | --- |
-| Own portfolios, trades, exchange rates, holdings, performance, cash, tax and annual reports | Yes | No, `403` |
+| Own portfolios, trades, exchange rates, holdings, performance, cash and tax reports | Yes | No, `403` |
 | Read the stock/ETF catalog and splits | Yes | Yes |
 | Add stocks and ETFs, record and correct splits | No, `403` | Yes |
 | Change own name, email, password and [personal settings](#personal-settings) | Yes | Yes |
@@ -81,10 +81,10 @@ role, language, status and creation date, and never anything about portfolios.
 | `POST /api/admin/accounts/{id}/enable` | Allows sign-in again with the existing password |
 | `POST /api/admin/accounts/{id}/delete` | Permanently deletes the account and its records. Needs `confirmName`. Returns `204` |
 
-- Disabling keeps the portfolios, trades and reports in the database, and the email address
+- Disabling keeps the portfolios and trades in the database, and the email address
   stays occupied.
-- Deleting removes the account together with its portfolios, trades, cash and balance records, tax
-  settings and tax reports, in one transaction. It cannot be undone; only a database backup made earlier
+- Deleting removes the account together with its portfolios, trades, cash and balance records and
+  tax settings, in one transaction. It cannot be undone; only a database backup made earlier
   still has the records. The email address becomes free.
 - `confirmName` must be the account's current name, with the same upper and lower case. Extra
   spaces do not matter.

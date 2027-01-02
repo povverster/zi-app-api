@@ -1,7 +1,6 @@
 # Tax calculation specification: FIFO UAH realized gains
 
-- Original match calculation: `fifo-uah-v1`
-- Current holdings and saved draft reports: `fifo-uah-v2-remaining-cost`
+- Version: `fifo-uah-v2-remaining-cost`, used by holdings and the [tax report](../reports/period-tax-report.md)
 - Test data comes from [synthetic examples](synthetic-examples.md).
 
 ## Purpose and scope
@@ -61,30 +60,27 @@ cannot satisfy an earlier sale.
 
 ## Split handling
 
-The original v1 calculator uses a split factor `f = numerator / denominator`
-and adjusts each lot as follows:
+A split changes only the quantity of the open lots:
 
 ```text
-adjusted quantity          = quantity × f
-adjusted unit cost USD     = unit cost USD ÷ f
-adjusted buy fee/unit USD  = buy fee/unit USD ÷ f
+remaining quantity = remaining quantity × numerator ÷ denominator
 ```
 
-This is intended to preserve total acquisition cost, allocated purchase fee,
-and FIFO position, but a nonterminating factor can accumulate decimal residuals.
-V2 below tracks remaining totals directly instead. Neither version rewrites
-source trades or already produced match records.
+Remaining cost, remaining fee, purchase-date FX and the FIFO position stay unchanged. Multiplying first avoids turning 3 units in a
+1-for-3 split into 0.999... units. Source trades are never rewritten.
 
-## Original v1 calculation for one FIFO match
+## Calculation for one FIFO match
 
-Let:
+Each lot begins with quantity × unit price as its remaining cost and the whole purchase fee as its remaining fee. Let:
 
 ```text
 q       = matched quantity
-buyUsd  = split-adjusted purchase unit price in USD
+lotQty  = remaining quantity of the lot before this match
+lotCost = remaining cost of the lot in USD
+lotFee  = remaining purchase fee of the lot in USD
+saleQty = remaining quantity of the sale before this match
+saleFee = remaining fee of the sale in USD
 sellUsd = sale unit price in USD
-buyFee  = split-adjusted purchase fee per unit in USD
-sellFee = total sale fee USD / total sale quantity
 buyFx   = USD-to-UAH rate for the purchase date
 sellFx  = USD-to-UAH rate for the sale date
 ```
@@ -92,10 +88,10 @@ sellFx  = USD-to-UAH rate for the sale date
 Calculate:
 
 ```text
-purchase cost USD   = q × buyUsd
+purchase cost USD   = lotCost × q ÷ lotQty
+purchase fee USD    = lotFee × q ÷ lotQty
+sale fee USD        = saleFee × q ÷ saleQty
 sale proceeds USD   = q × sellUsd
-purchase fee USD    = q × buyFee
-sale fee USD        = q × sellFee
 
 purchase cost UAH   = purchase cost USD × buyFx
 sale proceeds UAH   = sale proceeds USD × sellFx
@@ -110,31 +106,12 @@ profit USD           = gross difference USD - expenses USD
 profit UAH           = gross difference UAH - expenses UAH
 ```
 
+The last part of a lot or a sale takes the whole remaining amount, so nothing is lost to division. The allocated amounts are then
+subtracted from the lot and the sale. Open lots expose the remaining quantity, cost and fee with the purchase FX provenance.
+
 UAH profit is not USD profit multiplied by a single exchange rate. Purchase
 amounts and purchase fees use the purchase-date rate; sale amounts and sale fees
 use the sale-date rate.
-
-## V2 holdings: remaining-cost allocation
-
-`CalculateHoldings` identifies itself as `fifo-uah-v2-remaining-cost`.
-It begins each lot with quantity, quantity times unit price as remaining USD
-cost, and total USD fee. A split applies
-`remainingQuantity * numerator / denominator` without changing remaining cost
-or fee. Multiplying first avoids turning 3 units in a 1-for-3 split into
-0.999... units. FIFO lot order and purchase-date FX stay unchanged.
-
-For a partial match, allocate `remainingCost * q / remainingQuantity` and
-`remainingFee * q / remainingQuantity`. For final lot consumption, take the
-entire remaining cost/fee rather than multiplying rounded per-unit values.
-Subtract allocated amounts from that lot. Sale fees use the same remaining-fee
-allocation across matches, with the last match taking the remainder.
-Sale proceeds and independent USD/UAH conversions follow the formulas above.
-Open lots expose remaining quantity/cost/fee and purchase FX provenance.
-
-This is a precision-policy change and therefore has a new version. The original
-`Calculate` entry point preserves v1 match behavior and does not expose valued
-open lots. The synthetic examples are tested under both versions. Saved historical
-reports are not upgraded or rewritten by the holdings endpoint.
 
 The [holdings workflow](../holdings/splits-and-holdings.md) does not pass unresolved
 or unverified FX into this calculator: quantities remain available, but the
@@ -156,47 +133,22 @@ split test checks quantity adjustment and preservation of costs and fees.
 
 All quantities, money, fees, rates, and intermediate results use base-10 decimal
 arithmetic. There is no explicit intermediate rounding, but .NET decimal has
-finite precision and cannot represent every fraction exactly. V2 preserves
+finite precision and cannot represent every fraction exactly. The calculator preserves
 remaining USD cost/fee totals through split events and allocates final remainders.
-Overflow or a positive split quantity rounded down to zero is rejected in v2,
-not silently treated as a zero holding. A later reporting
-specification must define display and filing rounding independently; rounded
-display values must never replace stored source values or calculation results.
+Overflow or a positive split quantity rounded down to zero is rejected,
+not silently treated as a zero holding. Rounded display values must never replace
+stored source values or calculation results.
 
-The [saved draft report contract](../reports/draft-tax-reports.md), implemented
-2026-10-03, stores calculation/year/precision versions, exact input trade/split/rate
-revisions and provenance, replay cutoff, FIFO matches and unrounded results.
-Calculated match columns use unconstrained PostgreSQL numeric, avoiding a second
-rounding to 12 fractional places. Source input precision is unchanged.
+The [tax report](../reports/period-tax-report.md) selects sales by the original broker calendar date. Preceding trades and splits are replayed in
+UTC order to consume earlier FIFO lots. It applies the rates that the user saved for the year and rounds each final tax to two decimals, half
+away from zero. This rounding is a product rule, not a statement about official forms.
 
-The user chose one portfolio per annual report. Sales are selected by the original
-broker calendar year (legacy dates unchanged); preceding trades and splits replay
-in UTC order to consume earlier FIFO lots. Only selected-year sales enter totals.
-Saved JSON is authoritative and immutable through the API; current-input comparison
-is separate from reads/exports. CSV/JSON retain full calculated precision.
-Policy `full-decimal-no-filing-rounding-v1` deliberately does not specify final
-filing rounding, tax rates/payable or legal loss treatment. Reports remain drafts.
-
-## Decisions still required before filing-ready reports
-
-The user's 2026-10-04 clarification separates those future official-filing
-decisions from the implemented [user-configured report](../reports/configured-tax-reports.md).
-That report retains the signed annual net result and a negative loss field,
-uses max(net, 0) only as the percentage-calculation base, applies explicitly
-selected same-year rates, and rounds each final tax to two places half away
-from zero. A loss of -10000 stays visible while taxes are 0.00. The original
-FIFO/full-precision snapshots are unchanged. Dividends and carryforward
-deductions remain deferred; specialist review is not a blocker for configurable
-arithmetic. Its rounding convention is not asserted to be official form policy.
+## Decisions still required before official forms
 
 The [2025 filing-readiness review](../reports/ua-2025-filing-readiness.md) is the
 current record of official-source findings and unresolved review gates.
-The user confirmed 2025, Ukrainian tax-resident personal foreign-broker stock/ETF
-sales and a separate annual summary. These choices do not legally validate the
-current draft calculation, fee deductions or FIFO scope. One-portfolio snapshots
-stay unchanged; external inputs and prior-loss claims belong in the separate workflow.
 
 - broker imports other than [Freedom24 trades](../imports/trade-import.md);
 - the official report-level rounding rules;
-- treatment of non-trading charges, withholding tax, dividends, and transfers;
+- treatment of non-trading charges and transfers;
 - legal review of the calculation and generated Ukrainian tax-report format.

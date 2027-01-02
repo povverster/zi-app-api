@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/povverster/zi-app-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/povverster/zi-app-api/actions/workflows/ci.yml)
 
-Track USD portfolios and reconstruct each realized gain from its FIFO lots, fees and transaction-date exchange rates. The ASP.NET Core API stores versioned trades and reports in PostgreSQL. [Walk through a synthetic example](docs/domain/synthetic-examples.md) or [see the web app](https://github.com/povverster/zi-app-web).
+Track USD portfolios and reconstruct each realized gain from its FIFO lots, fees and transaction-date exchange rates. The ASP.NET Core API stores versioned trades in PostgreSQL and calculates the tax report from them. [Walk through a synthetic example](docs/domain/synthetic-examples.md) or [see the web app](https://github.com/povverster/zi-app-web).
 
 ```mermaid
 flowchart LR
@@ -10,8 +10,8 @@ flowchart LR
   API --> Ledger[Trades and splits]
   NBU[NBU rates] --> Ledger
   Ledger --> FIFO[FIFO matching]
-  FIFO --> Reports[Draft reports]
-  Reports --> DB[(PostgreSQL)]
+  Ledger --> DB[(PostgreSQL)]
+  FIFO --> Report[Tax report]
 ```
 
 **Public repository.** Use synthetic data for examples, tests and screenshots. See [how to keep your data private](https://github.com/povverster/zi-app-deploy/blob/main/docs/08-public-repositories.md) before pushing changes.
@@ -157,55 +157,26 @@ The [split/holdings guide](docs/holdings/splits-and-holdings.md) documents:
 Apply `20261002125349_AddSplitManagement` after `AddNbuExchangeRates`; existing
 data are preserved. Stop older API writers before upgrading because this stage
 introduces shared/exclusive ledger locking for trade/split coordination.
-Split corrections preserve original inputs and saved reports. Historical cutoffs
+Split corrections preserve original inputs. Historical cutoffs
 use current revisions, not the data known at that date. These calculations use
-`fifo-uah-v2-remaining-cost` and are not saved or filing-ready tax reports.
+`fifo-uah-v2-remaining-cost` and are not saved.
 
 ## Tax report for any dates
 
 `GET /api/tax-report?from=2019-01-01&to=2019-12-31` returns every sale and dividend of those dates and the tax on them, for one
-portfolio or all portfolios. The web app uses this report. Nothing is stored. Read the
-[tax report guide](docs/reports/period-tax-report.md) for the calculation and its limits.
+portfolio or all portfolios. Nothing is stored. Save the percentages of each year first:
 
-## Saved draft tax reports
+```text
+POST /api/tax-settings/2019
+{ "investmentIncomePercent": "18", "militaryPercent": "5", "dividendIncomePercent": "9" }
+```
 
-The [report guide](docs/reports/draft-tax-reports.md) describes saved reports for
-one portfolio and broker calendar year, including prior-year FIFO lot consumption,
-full-precision USD/UAH results and the exact source inputs/rates/splits used.
+These are your settings, not legal defaults. Read the [tax report guide](docs/reports/period-tax-report.md) for the calculation and its limits.
+The [2025 review](docs/reports/ua-2025-filing-readiness.md) lists what is still open before ZiApp could create an official form. The
+[worked FIFO example](docs/domain/synthetic-examples.md) shows how to verify both currencies with invented trades.
 
-- `POST /api/portfolios/{portfolioId}/tax-reports` with `{ "taxYear": 2025 }`
-  saves a draft; requires the portfolio owner's active session and CSRF token.
-- GET the same collection for history, or `/{id}` for a saved report.
-- GET `/{id}/current-status` to detect changed inputs without updating the report.
-- GET `/{id}/export?format=csv` or `json` to download saved results.
-
-Resolve all included trade rates first. Corrections never change existing reports;
-generate another draft to capture revised data. All reports have `isTaxReady: false`:
-official forms, taxes payable and final filing rounding are not included.
-
-Apply `20261002140835_AddDraftTaxReports` after `AddSplitManagement`. The migration
-preserves existing data and widens calculated match precision. Stop/drain old API
-writers and back up the confirmed target before applying it. No reset is required.
-CSV financial columns should be imported as text to prevent spreadsheet precision loss.
-
-## Annual preparation drafts and filing-readiness limits
-
-The [2025 review](docs/reports/ua-2025-filing-readiness.md) records official-source
-findings and open legal, FX, fee, loss, rounding and form-version questions.
-The separate [annual preparation API](docs/reports/annual-preparation-drafts.md)
-is implemented for any year up to the current one. POST `/api/annual-summaries` with explicit owned report
-IDs, reviewed coverage/overlap confirmations, external inputs and prior-loss
-claims. GET history, `/{id}`, `/{id}/export` (JSON) and `/{id}/current-status`.
-Existing one-portfolio reports remain unchanged. Both workflows are drafts:
-no official tax payable, accepted loss deduction or filing form is implemented.
-
-Apply `20261003152645_AddAnnualPreparationDrafts` after `AddDraftTaxReports`
-before using these endpoints. It adds a separate snapshot table without changing
-existing data; downgrade protects saved drafts. Years other than 2025 also need
-`20270101200520_AllowAnnualSummariesForAnyYear`. Your local database is not
-automatically migrated by application startup or the automated test suite.
-
-The [worked FIFO example](docs/domain/synthetic-examples.md) shows how to verify both currencies with invented trades. The three-portfolio regression covers both reporting workflows.
+The migration `20270102021442_RemoveSavedTaxReports` deletes the older saved drafts, configured reports and annual summaries. Trades,
+portfolios and tax rates stay.
 
 ## Development handoff
 
@@ -219,30 +190,7 @@ The [portfolio performance methodology](docs/performance/portfolio-performance.m
 
 The [daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) reads the existing tables at `GET /api/portfolios/{portfolioId}/performance?from=2025-02-03&to=2025-02-06`. Synthetic observations drive the worked comparison. Run `dotnet test ZiApp.sln -c Release --filter FullyQualifiedName~Performance` with Docker to reproduce the example. The [web performance guide](../zi-app-web/docs/performance-ui.md) covers the cash editor, interactive charts, comparison tables and disposable browser example.
 
-The [browser release checks](../zi-app-web/docs/release-checks.md) start this API and exercise the account-to-report journey against a new temporary PostgreSQL database. Run `npm run test:api:real` from the web repository. The tests include gains, signed losses with zero payable tax, and saved exports using synthetic rates. No API configuration or schema change is required.
-
-## Configurable yearly tax reports
-
-The [configured-report guide](docs/reports/configured-tax-reports.md) documents
-private yearly rates and saved tax/loss reports based on the existing FIFO drafts.
-For example, enter income 18%, military 5% and dividend 9% for a chosen year.
-These are your settings, not automatic legal defaults; historical years keep
-their own rates. Saved reports cover sales only. The [tax report for any dates](docs/reports/period-tax-report.md)
-also uses the dividend rate.
-
-1. POST `/api/tax-settings/{year}` with the three percentage strings.
-2. Save a portfolio draft for that year using `/api/portfolios/{id}/tax-reports`.
-3. POST `/api/portfolios/{id}/configured-tax-reports` with its `sourceReportId`
-   and the returned `settingsId`; read/export the saved JSON or CSV.
-
-A net loss of -10000 UAH remains visible as `lossUah: "-10000"`, with both
-taxes and total `"0.00"`. On positive net profit, each tax is rounded to two
-places; source FIFO values stay unchanged. Rate edits append revisions and never
-rewrite old reports. Official filing forms are not part of this workflow.
-
-Apply `20261004144649_AddConfiguredTaxReports` after `AddAnnualPreparationDrafts`.
-No existing data reset is needed. This task did not migrate your local database.
-The web app saves the yearly rates here and uses them in the [tax report screens](../zi-app-web/docs/tax-report-ui.md). It no longer uses the saved reports and the [annual summary API](docs/reports/annual-preparation-drafts.md).
+The [browser release checks](../zi-app-web/docs/release-checks.md) start this API and exercise the account-to-report journey against a new temporary PostgreSQL database. Run `npm run test:api:real` from the web repository. The tests include gains, losses with zero payable tax, and the Excel file, using synthetic rates. No API configuration or schema change is required.
 
 Use ASP.NET Core 11.0.1 or a newer 11.0 patch. Identity, EF Core and the repository EF tool are pinned to 11.0.1. Refresh the base images when rebuilding the container. [Microsoft Identity security advisory](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
 

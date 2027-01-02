@@ -14,12 +14,12 @@ internal static class ReportLedgerQuery
         if (portfolio is null) { return null; }
         var trades = await db.InvestmentTransactions.AsNoTracking().Include(t => t.Instrument).Include(t => t.ExchangeRate)
             .Where(t => t.PortfolioId == portfolioId && !t.IsSuperseded && t.ExecutedAtUtc <= through)
-            .OrderBy(t => t.Id).Take(ReportSnapshot.MaxTrades + 1).ToListAsync(cancellationToken);
-        if (trades.Count > ReportSnapshot.MaxTrades) { throw new ReportValidationException(ReportError.TooLarge); }
+            .OrderBy(t => t.Id).Take(PeriodTaxTrades.MaxTrades + 1).ToListAsync(cancellationToken);
+        if (trades.Count > PeriodTaxTrades.MaxTrades) { throw new ReportValidationException(ReportError.TooLarge); }
         var ids = trades.Select(t => t.InstrumentId).Distinct().ToArray();
         var splits = await db.StockSplits.AsNoTracking().Where(s => ids.Contains(s.InstrumentId) && !s.IsSuperseded && s.EffectiveAtUtc <= through)
-            .OrderBy(s => s.Id).Take(ReportSnapshot.MaxSplits + 1).ToListAsync(cancellationToken);
-        if (splits.Count > ReportSnapshot.MaxSplits) { throw new ReportValidationException(ReportError.TooLarge); }
+            .OrderBy(s => s.Id).Take(PeriodTaxTrades.MaxSplits + 1).ToListAsync(cancellationToken);
+        if (splits.Count > PeriodTaxTrades.MaxSplits) { throw new ReportValidationException(ReportError.TooLarge); }
         return new(portfolio, trades, splits);
     }
 }

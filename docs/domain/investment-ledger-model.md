@@ -17,8 +17,7 @@ The [portfolio API](../portfolios/portfolio-management.md) resolves the active
 domain account from the current session. Reads and mutations are owner-scoped, and
 super administrators get `403`. New portfolios use USD and UUIDv7 IDs.
 Portfolio names are trimmed and unique per owner with case-sensitive comparison;
-archived names remain reserved. Archive/restore preserves trades and calculation
-history. Hard deletion is unavailable; trade creation and correction reject
+archived names remain reserved. Archive/restore preserves trades. Hard deletion is unavailable; trade creation and correction reject
 archived portfolios until restored.
 
 ## Main relationships
@@ -30,9 +29,7 @@ Instrument  1 ─── * InvestmentTransaction
 Instrument  1 ─── * StockSplit
 ExchangeRate 1 ── * InvestmentTransaction
 InvestmentTransaction 1 ── 0..1 TradeCorrection (original and replacement roles)
-Portfolio   1 ─── * TaxCalculationRun
-TaxCalculationRun 1 ── * TaxLotMatchSnapshot
-InvestmentTransaction 1 ── * TaxLotMatchSnapshot (purchase and sale roles)
+UserAccount 1 ─── * TaxSettingsRevision
 ```
 
 Instruments are shared catalog records rather than being duplicated per user.
@@ -54,9 +51,9 @@ The [trade workflow](../trading/manual-trade-entry.md) never edits source values
 A correction marks the original superseded, appends a replacement, and records
 the actor, reason, timestamp, and old/new IDs in `trade_corrections`. Replacements
 keep the original `FifoOrderId` and start with unresolved FX. Current results must
-exclude superseded rows; audit/report snapshots still reference original records.
+exclude superseded rows. The audit history still references the originals.
 A single trade cannot be deleted or voided. Only the owner's confirmed
-[replacement from a broker file](../imports/trade-import.md#replacement) deletes trades, and it keeps those used by a saved report.
+[replacement from a broker file](../imports/trade-import.md#replacement) deletes trades.
 
 An exchange-rate record stores currency, effective date, UAH rate, source, and
 retrieval timestamp. New NBU records additionally preserve calculation date,
@@ -85,42 +82,23 @@ superseded splits; original revisions remain readable. See the
 source quantity/split ratios  numeric(28, 12)
 source USD prices/fees        numeric(28, 12)
 USD-to-UAH rate               numeric(20, 10)
-calculated match values      numeric (unconstrained)
 ```
 
 The HTTP trade contract uses decimal strings and rejects values that exceed the
 storage precision rather than allowing database rounding. The domain continues
 calculating with .NET `decimal` and performs no explicit intermediate rounding;
 its representable precision still limits nonterminating divisions. The database
-scale is a source storage boundary, not a reporting rounding rule. V2 holdings
-return decimal strings and do not persist matches. Saved draft reports preserve
-all calculated .NET decimal digits in unconstrained numeric match columns and
-JSON decimal strings, with no additional database or filing rounding.
+scale is a source storage boundary, not a reporting rounding rule. Holdings and the
+tax report return decimal strings. Their results are never stored.
 
 ## FIFO reproducibility
 
-Every `TaxCalculationRun` identifies its portfolio, tax year, calculation version,
-and creation time. Its `TaxLotMatchSnapshot` records the purchase, sale, matched
-quantity, source amounts, allocated fees, differences, expenses, and final USD/UAH
-profit. This permits a historical result to be audited after calculation rules
-change. Corrections do not refresh old runs; the report current-status endpoint
-detects changed inputs, and an explicit POST creates a new run. The FIFO adapter must pass each active
-trade's `FifoOrderId` while using its actual ID for match provenance.
-The current holdings adapter also passes each active split's stable key and
-uses `fifo-uah-v2-remaining-cost`, preserving remaining lot cost/fees across
-splits and partial sales. Its historical cutoff replays current revisions, not
-the data known at that earlier date. It is not a persisted report or tax-year filter.
+Only trades, splits, rates and tax rates are stored. Holdings and the [tax report](../reports/period-tax-report.md) are calculated from them on
+every request, so a correction changes the next result.
 
-The [report API](../reports/draft-tax-reports.md) adds a self-contained JSON snapshot,
-schema version, input digest and snapshot digest to each new run. It records exact
-trade/split revisions, rate provenance, policy versions, selected broker year and
-results under a Repeatable Read transaction. Old runs without this metadata remain
-untouched and return `LegacySnapshotUnavailable` for details/exports.
-All new reports cover one portfolio/year and remain non-filing-ready drafts.
-
-The database prevents source trades used by a saved match from being deleted.
-The schema cascades a deleted run only to its derived matches, but the report API
-has no delete or update operation. Source snapshots are never refreshed in place.
+The FIFO adapter must pass each active trade's `FifoOrderId` while using its actual ID for match provenance. It also passes each active
+split's stable key. `fifo-uah-v2-remaining-cost` preserves remaining lot cost/fees across splits and partial sales. The historical cutoff of
+holdings replays current revisions, not the data known at that earlier date.
 
 ## Database invariants
 
@@ -141,10 +119,7 @@ has no delete or update operation. Source snapshots are never refreshed in place
   previous revision/reason/actor, with restricted previous-split and actor FKs;
 - at most one replacement references a split; at most one active split per
   instrument/FIFO ordering key. The API rejects duplicate active effective instants
-  under its write lock; old duplicate instants are not removed by migration;
-- a tax match is unique for one run, purchase, and sale combination;
-- report snapshot metadata is all-null (legacy) or complete, with uppercase
-  64-character SHA-256 fields; the application checks snapshot integrity on reads.
+  under its write lock; old duplicate instants are not removed by migration.
 
 ## Deferred to later stages
 
@@ -170,10 +145,9 @@ or resolution history. Prefer forward migrations; no table reset is required.
 backfills split FIFO keys from legacy IDs, and preserves original ratios/times.
 Rollback refuses to erase new provenance or correction history.
 
-`AddDraftTaxReports` adds nullable snapshot metadata and widens calculated match
-columns without rewriting source values or fabricating legacy snapshots.
-Rollback refuses to erase saved drafts or round/overflow values when narrowing
-back to numeric(28,12). Use a backed-up, controlled migration window.
+`RemoveSavedTaxReports` drops the tables of the saved drafts, configured reports and annual
+summaries with their content. Trades, portfolios and tax rates stay. Rollback creates
+the tables again, but they are empty.
 
 Trade writers take a shared transaction-level ledger advisory lock before their
 portfolio row lock. Split writers take its exclusive side, then affected portfolio

@@ -26,7 +26,25 @@ The report is never calculated with a guessed rate. `report` is null, and the re
 - `missingRates` lists the portfolios with trades or dividends that have no NBU rate. The
   [trade](../trading/manual-trade-entry.md) and [dividend](../portfolios/dividends.md#missing-nbu-rates) endpoints get them.
 - `yearsWithoutTaxRates` lists the years with income for which the user has saved no
-  [tax rates](configured-tax-reports.md). It is filled only when no NBU rate is missing.
+  [tax rates](#tax-rates). It is filled only when no NBU rate is missing.
+
+## Tax rates
+
+The user saves three percentages for each year. They belong to the account and apply to all its portfolios. Nothing is filled in
+automatically, and a year without saved rates never uses those of another year.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| POST | `/api/tax-settings/{year}` | 201, the saved rates. Needs `X-CSRF-TOKEN` |
+| GET | `/api/tax-settings/{year}` | The latest rates, or 404 when there are none |
+| GET | `/api/tax-settings/{year}/history` | All saved rates of the year, newest first, with `page` and `pageSize` up to 100 |
+
+```json
+{ "investmentIncomePercent": "18", "militaryPercent": "5", "dividendIncomePercent": "9" }
+```
+
+Each percentage is a decimal string from 0 to 100 with at most four decimals. Years go from 2000 to the current one. Anything else returns
+400 with the code `InvalidInput`. Every POST adds a new entry and the latest one counts, so the history shows what was used before.
 
 ## Calculation
 
@@ -38,7 +56,8 @@ The report is never calculated with a guessed rate. `report` is null, and the re
   rate, and both use the military levy.
 - All portfolios in the report are added before the tax, so a loss in one reduces the profit of another.
 - A loss on sales is taxed as zero and never reduces the tax on dividends.
-- Each tax is rounded to two decimals, half away from zero. All other amounts keep ten decimals.
+- Each tax is rounded once to two decimals, half away from zero, and then the rounded taxes are added. All other amounts keep ten decimals.
+- All portfolios, dividends and rates are read from the same moment, so a change in between cannot mix old and new data.
 
 ### Sales by asset
 

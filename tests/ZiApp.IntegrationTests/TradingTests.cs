@@ -13,8 +13,6 @@ using ZiApp.Application.Trading;
 using ZiApp.Domain.Accounts;
 using ZiApp.Domain.Instruments;
 using ZiApp.Domain.ExchangeRates;
-using ZiApp.Domain.Tax;
-using ZiApp.Domain.TaxReports;
 using ZiApp.Domain.Transactions;
 using ZiApp.Infrastructure.Persistence;
 
@@ -510,30 +508,25 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task CorrectingAReportedTradePreservesSavedSourceRateAndSnapshot()
+    public async Task CorrectingATradePreservesTheOriginalAndItsRate()
     {
         using Actor owner = await ActorAsync();
         Guid portfolioId = await PortfolioAsync(owner);
         Guid instrumentId = await InstrumentAsync();
         Guid buyId = Guid.CreateVersion7();
         Guid rateId = Guid.CreateVersion7();
-        Guid matchId = Guid.CreateVersion7();
-        Guid runId = Guid.CreateVersion7();
         await using (var scope = fixture.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             DateTimeOffset time = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
             var buy = new InvestmentTransaction(buyId, portfolioId, instrumentId, rateId, TradeSide.Buy, time, 1m, 100m, 1m);
             var sell = new InvestmentTransaction(Guid.CreateVersion7(), portfolioId, instrumentId, rateId, TradeSide.Sell, time.AddDays(1), 1m, 110m, 1m);
-            db.AddRange(new ExchangeRate(rateId, "USD", new DateOnly(2025, 1, 1), 40m, $"Test-{rateId}", time), buy, sell,
-                new TaxCalculationRun(runId, portfolioId, 2025, "fifo-uah-v1", time.AddDays(2)),
-                new TaxLotMatchSnapshot(matchId, runId, buy.Id, sell.Id,
-                    new RealizedTaxLotMatch(buy.Id.ToString(), sell.Id.ToString(), 1m, 100m, 4000m, 110m, 4400m, 1m, 40m, 1m, 40m)));
+            db.AddRange(new ExchangeRate(rateId, "USD", new DateOnly(2025, 1, 1), 40m, $"Test-{rateId}", time), buy, sell);
             await db.SaveChangesAsync();
         }
 
         using var corrected = await owner.SendAsync(Path(portfolioId) + $"/{buyId}/corrections",
-            new CorrectTradeInput(Input(instrumentId) with { UnitPriceUsd = "99" }, "Correct reported purchase"));
+            new CorrectTradeInput(Input(instrumentId) with { UnitPriceUsd = "99" }, "Correct purchase"));
         var replacement = await ReadAsync<TradeDetails>(corrected, HttpStatusCode.Created);
         Assert.Null(replacement.ExchangeRateId);
         await using (var scope = fixture.Services.CreateAsyncScope())
@@ -544,10 +537,6 @@ public sealed class TradingTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             Assert.Equal(rateId, original.ExchangeRateId);
             Assert.Equal(100m, original.UnitPriceUsd);
             Assert.Equal(1m, original.FeeUsd);
-            var match = await db.TaxLotMatchSnapshots.SingleAsync(item => item.Id == matchId);
-            Assert.Equal(buyId, match.PurchaseTransactionId);
-            Assert.Equal(320m, match.ProfitUah);
-            Assert.True(await db.TaxCalculationRuns.AnyAsync(item => item.Id == runId));
         }
     }
 

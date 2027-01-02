@@ -58,9 +58,6 @@ Imported trades start without an NBU rate. The owner can then
 A replacement permanently deletes every current trade that is not in the file, together with its correction history.
 This includes trades entered by hand. The preview lists them in `notInFile`.
 
-Trades used by a saved tax report are the exception. They leave all current results but stay
-in the database as superseded trades, so the report still has its sources.
-
 A file without any trade is refused. It can never empty a portfolio.
 
 ## Endpoints

@@ -48,7 +48,7 @@ public sealed class HoldingsService(ICurrentAccount account, IHoldingsRepository
                 t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
             var sales = group.Where(t => t.Side == TradeSide.Sell).Select(t => new SaleTaxTransaction(t.Id.ToString("D"),
                 t.ExecutedAtUtc, t.Quantity, t.UnitPriceUsd, t.FeeUsd, t.ExchangeRate!.RateToUah, t.FifoOrderId.ToString("D")));
-            var result = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales, splits.Select(s =>
+            var result = FifoRealizedGainCalculator.Calculate(purchases, sales, splits.Select(s =>
                 new StockSplitEvent(s.Id.ToString("D"), s.EffectiveAtUtc, s.Numerator, s.Denominator, s.FifoOrderId.ToString("D"))));
             var lots = result.OpenLots.Select(lot => new OpenLotDetails(Guid.Parse(lot.PurchaseLotId),
                 trades[Guid.Parse(lot.PurchaseLotId)].ExchangeRateId!.Value, LedgerDecimal.Format(lot.Quantity),

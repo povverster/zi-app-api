@@ -9,16 +9,7 @@ public static class FifoRealizedGainCalculator
     public static RealizedGainResult Calculate(
         IEnumerable<PurchaseTaxLot> purchases,
         IEnumerable<SaleTaxTransaction> sales,
-        IEnumerable<StockSplitEvent>? stockSplits = null) => CalculateCore(purchases, sales, stockSplits, false);
-
-    // Keep the original v1 entry point for historical calculation reproducibility.
-    public static RealizedGainResult CalculateHoldings(
-        IEnumerable<PurchaseTaxLot> purchases,
-        IEnumerable<SaleTaxTransaction> sales,
-        IEnumerable<StockSplitEvent>? stockSplits = null) => CalculateCore(purchases, sales, stockSplits, true);
-
-    private static RealizedGainResult CalculateCore(IEnumerable<PurchaseTaxLot> purchases,
-        IEnumerable<SaleTaxTransaction> sales, IEnumerable<StockSplitEvent>? stockSplits, bool preserveRemainingCost)
+        IEnumerable<StockSplitEvent>? stockSplits = null)
     {
         ArgumentNullException.ThrowIfNull(purchases);
         ArgumentNullException.ThrowIfNull(sales);
@@ -44,20 +35,20 @@ public static class FifoRealizedGainCalculator
         {
             if (ledgerEvent.Purchase is not null)
             {
-                openLots.Add(OpenLot.FromPurchase(ledgerEvent.Purchase, preserveRemainingCost));
+                openLots.Add(new OpenLot(ledgerEvent.Purchase));
                 continue;
             }
 
             if (ledgerEvent.Split is not null)
             {
-                ApplySplit(openLots, ledgerEvent.Split, preserveRemainingCost);
+                ApplySplit(openLots, ledgerEvent.Split);
                 continue;
             }
 
-            MatchSale(openLots, ledgerEvent.Sale!, matches, preserveRemainingCost);
+            MatchSale(openLots, ledgerEvent.Sale!, matches);
         }
 
-        return new RealizedGainResult(matches.AsReadOnly(), !preserveRemainingCost ? [] : openLots.Where(lot => lot.QuantityRemaining > 0m)
+        return new RealizedGainResult(matches.AsReadOnly(), openLots.Where(lot => lot.QuantityRemaining > 0m)
             .Select(lot => new OpenTaxLot(lot.PurchaseLotId, lot.QuantityRemaining,
                 lot.RemainingCostUsd, lot.RemainingCostUsd * lot.PurchaseUsdToUahRate,
                 lot.RemainingFeeUsd, lot.RemainingFeeUsd * lot.PurchaseUsdToUahRate)).ToList().AsReadOnly());
@@ -66,10 +57,9 @@ public static class FifoRealizedGainCalculator
     private static void MatchSale(
         IEnumerable<OpenLot> openLots,
         SaleTaxTransaction sale,
-        List<RealizedTaxLotMatch> matches, bool preserveRemainingCost)
+        List<RealizedTaxLotMatch> matches)
     {
         var quantityRemaining = sale.Quantity;
-        var saleFeePerUnitUsd = sale.FeeUsd / sale.Quantity;
         decimal remainingSaleFeeUsd = sale.FeeUsd;
 
         foreach (var lot in openLots)
@@ -85,16 +75,10 @@ public static class FifoRealizedGainCalculator
             }
 
             var matchedQuantity = Math.Min(quantityRemaining, lot.QuantityRemaining);
-            var purchaseCostUsd = preserveRemainingCost
-                ? Allocate(lot.RemainingCostUsd, matchedQuantity, lot.QuantityRemaining)
-                : lot.UnitCostUsd * matchedQuantity;
+            var purchaseCostUsd = Allocate(lot.RemainingCostUsd, matchedQuantity, lot.QuantityRemaining);
             var saleProceedsUsd = sale.UnitPriceUsd * matchedQuantity;
-            var purchaseFeeUsd = preserveRemainingCost
-                ? Allocate(lot.RemainingFeeUsd, matchedQuantity, lot.QuantityRemaining)
-                : lot.PurchaseFeePerUnitUsd * matchedQuantity;
-            var saleFeeUsd = preserveRemainingCost
-                ? Allocate(remainingSaleFeeUsd, matchedQuantity, quantityRemaining)
-                : saleFeePerUnitUsd * matchedQuantity;
+            var purchaseFeeUsd = Allocate(lot.RemainingFeeUsd, matchedQuantity, lot.QuantityRemaining);
+            var saleFeeUsd = Allocate(remainingSaleFeeUsd, matchedQuantity, quantityRemaining);
 
             matches.Add(new RealizedTaxLotMatch(
                 lot.PurchaseLotId,
@@ -110,12 +94,9 @@ public static class FifoRealizedGainCalculator
                 saleFeeUsd * sale.UsdToUahRate));
 
             lot.QuantityRemaining -= matchedQuantity;
-            if (preserveRemainingCost)
-            {
-                lot.RemainingCostUsd -= purchaseCostUsd;
-                lot.RemainingFeeUsd -= purchaseFeeUsd;
-                remainingSaleFeeUsd -= saleFeeUsd;
-            }
+            lot.RemainingCostUsd -= purchaseCostUsd;
+            lot.RemainingFeeUsd -= purchaseFeeUsd;
+            remainingSaleFeeUsd -= saleFeeUsd;
             quantityRemaining -= matchedQuantity;
         }
 
@@ -126,21 +107,12 @@ public static class FifoRealizedGainCalculator
         }
     }
 
-    private static void ApplySplit(IEnumerable<OpenLot> openLots, StockSplitEvent split, bool preserveRemainingCost)
+    private static void ApplySplit(IEnumerable<OpenLot> openLots, StockSplitEvent split)
     {
-        var factor = split.Numerator / split.Denominator;
-
         foreach (var lot in openLots)
         {
-            if (preserveRemainingCost)
-            {
-                if (lot.QuantityRemaining == 0m) { continue; }
-                lot.QuantityRemaining = SplitQuantity.Apply(lot.QuantityRemaining, split.Numerator, split.Denominator);
-                continue;
-            }
-            lot.QuantityRemaining *= factor;
-            lot.UnitCostUsd /= factor;
-            lot.PurchaseFeePerUnitUsd /= factor;
+            if (lot.QuantityRemaining == 0m) { continue; }
+            lot.QuantityRemaining = SplitQuantity.Apply(lot.QuantityRemaining, split.Numerator, split.Denominator);
         }
     }
 
@@ -209,47 +181,13 @@ public static class FifoRealizedGainCalculator
         }
     }
 
-    private sealed class OpenLot
+    private sealed class OpenLot(PurchaseTaxLot purchase)
     {
-        private OpenLot(
-            string purchaseLotId,
-            decimal quantityRemaining,
-            decimal unitCostUsd,
-            decimal purchaseFeePerUnitUsd,
-            decimal purchaseUsdToUahRate)
-        {
-            PurchaseLotId = purchaseLotId;
-            QuantityRemaining = quantityRemaining;
-            UnitCostUsd = unitCostUsd;
-            PurchaseFeePerUnitUsd = purchaseFeePerUnitUsd;
-            PurchaseUsdToUahRate = purchaseUsdToUahRate;
-        }
-
-        public string PurchaseLotId { get; }
-
-        public decimal QuantityRemaining { get; set; }
-
-        public decimal UnitCostUsd { get; set; }
-
-        public decimal PurchaseFeePerUnitUsd { get; set; }
-
-        public decimal PurchaseUsdToUahRate { get; }
-        public decimal RemainingCostUsd { get; set; }
-        public decimal RemainingFeeUsd { get; set; }
-
-        public static OpenLot FromPurchase(PurchaseTaxLot purchase, bool preserveRemainingCost)
-        {
-            return new OpenLot(
-                purchase.Id,
-                purchase.Quantity,
-                purchase.UnitPriceUsd,
-                purchase.FeeUsd / purchase.Quantity,
-                purchase.UsdToUahRate)
-            {
-                RemainingCostUsd = preserveRemainingCost ? purchase.Quantity * purchase.UnitPriceUsd : 0m,
-                RemainingFeeUsd = preserveRemainingCost ? purchase.FeeUsd : 0m
-            };
-        }
+        public string PurchaseLotId { get; } = purchase.Id;
+        public decimal PurchaseUsdToUahRate { get; } = purchase.UsdToUahRate;
+        public decimal QuantityRemaining { get; set; } = purchase.Quantity;
+        public decimal RemainingCostUsd { get; set; } = purchase.Quantity * purchase.UnitPriceUsd;
+        public decimal RemainingFeeUsd { get; set; } = purchase.FeeUsd;
     }
 
     private sealed record LedgerEvent(

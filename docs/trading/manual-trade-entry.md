@@ -102,7 +102,6 @@ so simultaneous requests cannot save the same symbol twice.
 To correct an instrument, send all four fields to `PUT /api/instruments/{id}`. The ID and currency stay the same:
 
 - Trades and splits stay linked to the instrument and show its new details.
-- Saved tax reports keep the details they were created with and stay `Current`.
 - Daily prices stay linked to the instrument.
 
 Instruments saved before these rules still load. Correcting one requires every field to follow the rules.
@@ -193,9 +192,7 @@ the actual replacement IDs, not the ordering key.
 The replacement may keep the original broker ID, but cannot take another current
 trade's ID. Retrying a correction on a superseded ID returns `409`; read its
 audit history and use the current replacement. Reads of the original still work.
-Saved tax runs/matches retain their original values and source references;
-they are historical snapshots, not recalculated current results. Future reporting
-must detect changed inputs and create a new versioned run.
+Holdings and the tax report always use the current trades.
 
 Archived portfolios remain readable but cannot receive creates or corrections
 until restored. There is no in-place PUT, DELETE, or cancellation endpoint for a single trade.

@@ -23,10 +23,8 @@ ZiApp will use FIFO (first in, first out) as the mandatory tax-lot matching meth
 - A stock or ETF split adjusts lot quantity and per-unit cost while preserving
   acquisition order and total cost.
 - A transfer between portfolios or brokers preserves the original acquisition data.
-- Generated reports retain their lot matches and calculation-version metadata so
-  historical results remain reproducible.
-- FIFO is not user-selectable. Calculation rules are versioned so a future legal or
-  product change can coexist with reports generated under an older version.
+- Results are calculated from the stored trades on every request and never saved.
+- FIFO is not user-selectable. Calculation rules are versioned.
 
 ## Consequences
 
