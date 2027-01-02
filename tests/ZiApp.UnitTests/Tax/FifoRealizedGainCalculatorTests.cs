@@ -36,9 +36,6 @@ public sealed class FifoRealizedGainCalculatorTests
         AssertClose(251.55625m, result.ExpensesUah);
         AssertClose(-96.6m, result.ProfitUsd);
         AssertClose(-2535.30625m, result.ProfitUah);
-        var holdings = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales);
-        AssertClose(-96.6m, holdings.ProfitUsd);
-        AssertClose(-2535.30625m, holdings.ProfitUah);
     }
 
     [Fact]
@@ -88,9 +85,6 @@ public sealed class FifoRealizedGainCalculatorTests
         AssertClose(11759.375m, result.ProfitUah);
         Assert.True(result.ProfitUsd < 0m);
         Assert.True(result.ProfitUah > 0m);
-        var holdings = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales);
-        AssertClose(-100.5m, holdings.ProfitUsd);
-        AssertClose(11759.375m, holdings.ProfitUah);
     }
 
     [Fact]

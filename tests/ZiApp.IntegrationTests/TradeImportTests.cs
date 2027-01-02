@@ -147,38 +147,6 @@ public sealed class TradeImportTests(ApiFixture fixture) : IClassFixture<ApiFixt
     }
 
     [Fact]
-    public async Task ASavedTaxReportSurvivesTheDeletionOfItsTrades()
-    {
-        using Client owner = await SignInAsync();
-        Guid portfolio = await PortfolioAsync(owner);
-        string symbol = await AssetAsync(), kept = await AssetAsync();
-        await owner.PreviewAndImportAsync(portfolio, TestWorkbook.TradeRows(
-            Row("1", symbol), Row("2", symbol, day: 1, side: "Sell"), Row("3", symbol, day: 2)));
-        await ResolveRatesAsync(owner.Id, portfolio);
-        using var created = await owner.PostAsync($"/api/portfolios/{portfolio}/tax-reports", JsonContent.Create(new CreateReportInput(2025)));
-        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        string path = created.Headers.Location!.ToString(), saved = await owner.Http.GetStringAsync(path);
-
-        // Trade 1 now has two versions, and the report uses the first one.
-        Assert.Equal(new TradeImportResult(0, 1, 0), await owner.PreviewAndImportAsync(portfolio, TestWorkbook.TradeRows(Row("1", symbol, fee: 2m))));
-        Assert.Equal(new TradeImportResult(1, 0, 3),
-            await owner.PreviewAndImportAsync(portfolio, TestWorkbook.TradeRows(Row("9", kept)), replace: true));
-
-        Assert.Equal(["9"], (await owner.TradesAsync(portfolio)).Select(item => item.BrokerTransactionId));
-        // The report used trades 1 and 2. Trade 3 was never matched with a sale, so nothing needs it.
-        Assert.Equal([("1", true), ("1", true), ("2", true), ("9", false)], (await owner.TradesAsync(portfolio, all: true))
-            .Select(item => (item.BrokerTransactionId!, item.IsSuperseded)).Order());
-        Assert.Equal(saved, await owner.Http.GetStringAsync(path));
-        using var holdings = JsonDocument.Parse(await owner.Http.GetStringAsync($"/api/portfolios/{portfolio}/holdings"));
-        Assert.Contains(kept, holdings.RootElement.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain(symbol, holdings.RootElement.ToString(), StringComparison.Ordinal);
-
-        // A later file can bring them back as new trades.
-        Assert.Equal(new TradeImportResult(2, 0, 0), await owner.PreviewAndImportAsync(portfolio,
-            TestWorkbook.TradeRows(Row("1", symbol), Row("2", symbol, day: 1, side: "Sell"))));
-    }
-
-    [Fact]
     public async Task SalesWithoutEnoughPurchasesStopTheImportUntilASplitIsRecorded()
     {
         using Client owner = await SignInAsync();
@@ -308,23 +276,6 @@ public sealed class TradeImportTests(ApiFixture fixture) : IClassFixture<ApiFixt
         using var response = await owner.PostAsync("/api/portfolios", JsonContent.Create(new { name = Symbol(), baseCurrencyCode = "USD" }));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return Assert.IsType<PortfolioDetails>(await response.Content.ReadFromJsonAsync<PortfolioDetails>(JsonOptions)).Id;
-    }
-
-    private async Task ResolveRatesAsync(Guid actor, Guid portfolio)
-    {
-        await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        foreach (var trade in await db.InvestmentTransactions.Where(item => item.PortfolioId == portfolio).ToListAsync())
-        {
-            var date = DateOnly.FromDateTime(trade.ExecutedAtUtc.DateTime);
-            var rate = await db.ExchangeRates.SingleOrDefaultAsync(item => item.EffectiveDate == date)
-                ?? new ExchangeRate(Guid.CreateVersion7(), "USD", date, 41m, NbuRateSource.Key, DateTimeOffset.UtcNow,
-                    date, "https://bank.gov.ua/test-fixture", ReportSnapshot.Hash("[]"), "[]");
-            if (db.Entry(rate).State == EntityState.Detached) { db.ExchangeRates.Add(rate); }
-            trade.ResolveExchangeRate(rate, date, TradeRatePolicy.Version, actor, DateTimeOffset.UtcNow);
-        }
-
-        await db.SaveChangesAsync();
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response)

@@ -9,7 +9,7 @@ namespace ZiApp.Application.BrokerImports;
 public sealed record TradeImportChanges(IReadOnlyList<InvestmentTransaction> Added,
     IReadOnlyList<TradeMutation> Updated, IReadOnlyList<InvestmentTransaction> Deleted);
 
-public enum TradeImportSave { Done, NotFound, Conflict }
+public enum TradeImportSave { Done, NotFound }
 
 /// <param name="Names">New names by asset ID.</param>
 public sealed record AssetImportChanges(IReadOnlyList<Instrument> Added, IReadOnlyDictionary<Guid, string> Names, IReadOnlyList<Guid> Deleted);
@@ -17,7 +17,6 @@ public sealed record AssetImportChanges(IReadOnlyList<Instrument> Added, IReadOn
 public interface IBrokerImportRepository
 {
     // The portfolio stays locked from loading until everything is saved. No changes means only reading.
-    // A deleted trade that a saved tax report uses stays in the database as superseded, for that report only.
     Task<TradeImportSave> ImportTradesAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
         Func<TradeImportLedger, TradeImportChanges?> decide, CancellationToken cancellationToken);
 

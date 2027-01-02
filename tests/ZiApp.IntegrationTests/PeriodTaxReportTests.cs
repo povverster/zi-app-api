@@ -1,8 +1,11 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 using ZiApp.Application.ExchangeRates;
@@ -209,11 +212,6 @@ public sealed partial class PortfolioTests
         Assert.Equal(("487", "165.91"), (report.Sales.ProfitUah, report.TotalTaxUah));
         var alone = (await TaxReportAsync(owner, $"{Year2019}&portfolioId={archived.Id}")).Report!;
         Assert.Equal(("0.00", "-6200"), (alone.TotalTaxUah, Assert.Single(alone.Years).NextYearsLossUah));
-
-        // A report never leaves anything in the database.
-        await using var scope = fixture.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.False(await db.TaxCalculationRuns.AnyAsync(run => run.Portfolio.OwnerAccountId == owner.AccountId));
     }
 
     [Fact]
@@ -274,6 +272,66 @@ public sealed partial class PortfolioTests
     }
 
     [Fact]
+    public async Task TaxReportFollowsSplitsAndEarlierSales()
+    {
+        using var owner = await CreateActorAsync();
+        var portfolio = await CreatePortfolioAsync(owner, "Split");
+        var asset = new Instrument(Guid.CreateVersion7(), "PS" + Guid.CreateVersion7().ToString("N")[..18], "Invented asset", InstrumentType.Stock, "USD");
+        // The last purchase has no rate. It is later than every sale, so the report does not need one.
+        await SeedTradesAsync(owner.AccountId, portfolio.Id, asset,
+            (TradeSide.Buy, "2008-01-10T12:00:00Z", 2m, 300m, 3m, 5m), (TradeSide.Sell, "2008-03-10T12:00:00Z", 2m, 110m, 1m, 5m),
+            (TradeSide.Sell, "2009-04-10T12:00:00Z", 3m, 120m, 0.5m, 8m), (TradeSide.Buy, "2009-05-11T12:00:00Z", 1m, 90m, 0m, null));
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            StockSplit wrong = Split("2008-02-01T12:00:00Z", 10m);
+            wrong.Supersede();
+            db.StockSplits.AddRange(wrong, Split("2008-02-01T12:00:00Z", 3m), Split("2009-06-01T12:00:00Z", 2m));
+            await db.SaveChangesAsync();
+        }
+        await SaveTaxRatesAsync(owner, 2009, "18", "5", "9");
+
+        var report = (await TaxReportAsync(owner, $"from=2009-01-01&to=2009-12-31&portfolioId={portfolio.Id}")).Report!;
+        var row = Assert.Single(report.Portfolios[0].SaleRows);
+        Assert.Equal(("3", new DateOnly(2008, 1, 10)), (row.Quantity, row.BoughtOn));
+        // 2 units became 6, and 2 of them were sold in 2008. 3 of the last 4 units cost 300 USD and 1.5 USD of the purchase fee.
+        // 360 × 8 − 300 × 5 − 1.5 × 5 − 0.5 × 8 = 1368.5
+        Assert.Equal(new PeriodSales("300", "1500", "360", "2880", "2", "11.5", "58", "1368.5"), report.Sales);
+        // 246.33 + 68.425
+        Assert.Equal("314.76", report.TotalTaxUah);
+
+        StockSplit Split(string at, decimal units) =>
+            new(Guid.CreateVersion7(), asset.Id, DateTimeOffset.Parse(at, CultureInfo.InvariantCulture), units, 1m);
+    }
+
+    [Fact]
+    public async Task TaxReportReadsEverythingFromOneMoment()
+    {
+        using var owner = await CreateActorAsync();
+        var portfolio = await CreatePortfolioAsync(owner, "One moment");
+        await SeedMainAsync(owner, portfolio.Id);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        string connection = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.GetConnectionString()!;
+        var pause = new PortfolioReadPause();
+        await using var isolated = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).AddInterceptors(pause).Options);
+        var repository = new PeriodTaxRepository(isolated, new PortfolioCashRepository(isolated));
+        var loading = repository.LoadAsync(owner.AccountId, portfolio.Id, DateTimeOffset.UtcNow, CancellationToken.None);
+        try
+        {
+            await pause.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await SeedTradesAsync(owner.AccountId, portfolio.Id, null, (TradeSide.Buy, "2020-01-02T12:00:00Z", 1m, 10m, 0m, null));
+            await SaveTaxRatesAsync(owner, 2019, "18", "5", "9");
+        }
+        finally { pause.Release.TrySetResult(); }
+
+        var before = (await loading.WaitAsync(TimeSpan.FromSeconds(10)))!;
+        Assert.Equal((4, 0), (Assert.Single(before.Portfolios).Ledger.Trades.Count, before.TaxRates.Count));
+        var after = (await repository.LoadAsync(owner.AccountId, portfolio.Id, DateTimeOffset.UtcNow, CancellationToken.None))!;
+        Assert.Equal((5, 1), (Assert.Single(after.Portfolios).Ledger.Trades.Count, after.TaxRates.Count));
+    }
+
+    [Fact]
     public async Task TaxReportNamesPortfoliosWithoutNbuRates()
     {
         using var owner = await CreateActorAsync();
@@ -318,6 +376,21 @@ public sealed partial class PortfolioTests
         using var current = await owner.Client.GetAsync($"/api/tax-report?from={year}-01-01&to={year}-12-31");
         Assert.Equal(HttpStatusCode.OK, current.StatusCode);
         Assert.True(current.Headers.CacheControl!.NoStore);
+    }
+
+    /// <summary>Holds the first query of a report until the test lets it go on.</summary>
+    private sealed class PortfolioReadPause : DbCommandInterceptor
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM portfolios", StringComparison.Ordinal) && Entered.TrySetResult())
+            { await Release.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken); }
+            return result;
+        }
     }
 
     private async Task<string> SeedMainAsync(Actor owner, Guid portfolioId)
@@ -369,7 +442,7 @@ public sealed partial class PortfolioTests
             if (known is null)
             {
                 db.ExchangeRates.Add(new(Guid.CreateVersion7(), "USD", date, rate, NbuRateSource.Key, DateTimeOffset.UtcNow, date,
-                    "https://bank.gov.ua/test-fixture", ReportSnapshot.Hash("[]"), "[]"));
+                    "https://bank.gov.ua/test-fixture", Convert.ToHexString(SHA256.HashData("[]"u8)), "[]"));
             }
             else { Assert.Equal(rate, known.RateToUah); }
         }

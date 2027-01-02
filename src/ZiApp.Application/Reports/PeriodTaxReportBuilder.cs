@@ -17,7 +17,7 @@ public static class PeriodTaxReportBuilder
         // The losses of all earlier years reduce the tax of a whole year, so their sales are needed too.
         bool hasWholeYear = Enumerable.Range(from.Year, to.Year - from.Year + 1).Any(year => IsWhole(year, from, to));
         var since = hasWholeYear ? DateOnly.MinValue : from;
-        var inputs = sources.Portfolios.Select(source => (Source: source, Prepared: TaxReportBuilder.Prepare(source.Ledger, since, to),
+        var inputs = sources.Portfolios.Select(source => (Source: source, Prepared: PeriodTaxTrades.Prepare(source.Ledger, since, to),
             // The overview lists the newest payment first.
             Payments: source.Dividends.Payments.Where(item => item.Date >= from && item.Date <= to).Reverse().ToList())).ToList();
         var missing = inputs.Select(item => new PeriodMissingRates(item.Source.Ledger.Portfolio.Id, item.Source.Ledger.Portfolio.Name,
@@ -52,11 +52,11 @@ public static class PeriodTaxReportBuilder
     private static decimal EarlierLoss(Dictionary<int, decimal> results, int year) => results.Where(item => item.Key < year)
         .OrderBy(item => item.Key).Aggregate(0m, (loss, item) => Math.Min(loss + item.Value, 0m));
 
-    private static List<Sale> Sales(HoldingsLedger ledger, PreparedReport prepared, DateOnly from, DateOnly to)
+    private static List<Sale> Sales(HoldingsLedger ledger, PreparedTrades prepared, DateOnly from, DateOnly to)
     {
         var trades = prepared.Trades.ToDictionary(trade => trade.Id);
-        var dates = prepared.Inputs.Trades.ToDictionary(trade => trade.Id, trade => trade.BrokerDate);
-        return TaxReportBuilder.Matches(ledger, prepared, from, to).Select(item =>
+        var dates = prepared.BrokerDates;
+        return PeriodTaxTrades.Matches(ledger, prepared, from, to).Select(item =>
             {
                 var sale = trades[Guid.Parse(item.Match.SaleId)];
                 var purchase = trades[Guid.Parse(item.Match.PurchaseLotId)];

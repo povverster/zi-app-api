@@ -81,8 +81,8 @@ validate shared catalog selection carefully.
 
 Every split change replays affected holdings across all accounts, including
 archived portfolios. If a later sale would become invalid, no revision is saved.
-Errors do not expose another owner's portfolio IDs. Source trades, their rate
-assignments, and saved tax-report snapshots are never rewritten by a split.
+Errors do not expose another owner's portfolio IDs. Source trades and their rate
+assignments are never rewritten by a split.
 
 ## Holdings response and cutoffs
 
@@ -127,7 +127,7 @@ Broker rate dates remain unchanged, including older records.
 Historical `asOf` recalculates the current nonsuperseded revisions whose effective
 times are at/before the cutoff. It is NOT a reconstruction of what was recorded
 or known on that date. Later corrections can change a historical projection.
-Saved report snapshots are separate and remain unchanged. Realized totals cover
+Realized totals cover
 all sales through the cutoff, not a selected tax year or account-wide aggregation.
 
 ## Versioned calculation and concurrency
@@ -142,8 +142,7 @@ multiplies by numerator before dividing by denominator: three units in a
 Chronology uses the broker execution/effective UTC instant, then canonical
 D-format `fifoOrderId` with ordinal comparison, then record ID. Corrections retain
 their ordering key. Purchase costs/fees use purchase FX; sale proceeds/fees use
-sale FX. V1 `Calculate` remains available for original match calculations;
-only `CalculateHoldings` exposes open lots. See the
+sale FX. See the
 [calculation specification](../domain/tax-calculation-specification.md).
 
 No explicit intermediate or filing/display rounding is performed. Decimal has
@@ -184,7 +183,7 @@ Apply **`20261002125349_AddSplitManagement`** after `AddNbuExchangeRates`
 using the [migration procedure](../../README.md#apply-pending-migrations).
 It adds split ordering/correction/provenance fields, backfills existing ordering
 keys from their original IDs, and keeps legacy source/actor/time fields null.
-It preserves existing trades, ratios, rates, and saved reports. No reset is needed.
+It preserves existing trades, ratios and rates. No reset is needed.
 Downgrade refuses to discard new split provenance or correction history.
 
 Stop/drain old API writers before deploying this stage: older instances do not
@@ -217,10 +216,6 @@ pending model changes. Changed-file LF, local documentation links and whitespace
 checks passed across all three repositories. No user-database migration/reset,
 frontend implementation, deployment or commit was performed.
 
-Saved versioned draft reports are now available in the
-[report guide](../reports/draft-tax-reports.md): one portfolio/year, captured inputs,
-CSV/JSON exports and full calculated precision. Neither holdings nor those drafts
-are filing-ready; official rules and final rounding require a separate validation
-stage. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. The [daily valuation API](../performance/portfolio-performance.md#daily-valuation-api) shares the FIFO quantity replay for synthetic USD prices and benchmark comparisons. Unrealized gains remain pending.
+The [tax report](../reports/period-tax-report.md) uses the same calculation for the sales of chosen dates. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. The [daily valuation API](../performance/portfolio-performance.md#daily-valuation-api) shares the FIFO quantity replay for synthetic USD prices and benchmark comparisons. Unrealized gains remain pending.
 
 The [performance methodology](../performance/portfolio-performance.md) specifies the additional cash and daily close data needed to turn historical positions into a comparable return series.

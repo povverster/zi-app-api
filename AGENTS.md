@@ -86,7 +86,7 @@ Keep all four checkouts separate.
   provisions accounts. There is no public signup or first-admin setting.
   Use the existing Identity cookie and CSRF flow; do not replace it casually.
 - Super administrators only administer: accounts, the instrument catalog and splits.
-  Portfolio, trade, rate, holdings, performance, cash, tax and annual endpoints use
+  Portfolio, trade, rate, holdings, performance, cash and tax endpoints use
   `[Authorize(Policy = AuthorizationPolicies.User)]` and return 403 to them.
   `RoleAccessTests` fails if a new controller has neither this policy nor a shared-list entry.
 - Account changes go through `AccountManagementService`, one at a time under its advisory lock.
@@ -114,11 +114,10 @@ Keep all four checkouts separate.
 - NBU rates use exact-date retrieval, immutable source-response provenance, and
   decimal strings. No weekend fallback, cache overwrite, or legacy-link replacement.
   Resolve pending links explicitly under the portfolio lock; Resolved is not tax-ready.
-- Corrections append a replacement and audit record, preserving original inputs and
-  saved report snapshots. Use only current (not superseded) trades for current results.
+- Corrections append a replacement and audit record, preserving original inputs. Use only current (not superseded) trades for current results.
   Preserve `FifoOrderId` across corrections and pass it to the FIFO calculator.
   The one exception is the owner's confirmed broker file replacement, which deletes trades
-  that are not in the file. It keeps trades used by a saved report as superseded rows.
+  that are not in the file, together with their corrections.
   Quantity-changing writers must take the shared ledger advisory lock BEFORE a
   portfolio row lock; global split writers take its exclusive side before locking
   affected portfolios in ID order. Future import/transfer/void writers must comply.
@@ -133,61 +132,19 @@ Keep all four checkouts separate.
   Validate all affected owners/archived portfolios without exposing private IDs.
 - Holdings use `fifo-uah-v2-remaining-cost`: track remaining lot cost/fees; split
   quantity is quantity * numerator / denominator, not quantity * rounded factor.
-  Keep the original v1 match entry point intact for historical calculations.
   Pending/unverified rates suppress an instrument's financials and portfolio totals.
   A historical cutoff uses current revisions, not what was recorded at that date.
-  Holdings GET uses a consistent snapshot and never fetches rates or saves reports.
-- Saved reports cover one portfolio and one broker calendar year, including archived
-  owned portfolios. Replay preceding FIFO history, but total only that year's sales.
-  Keep legacy broker dates unchanged. All included replay trades require verified FX.
-- Original FIFO reports are immutable drafts, always `isTaxReady: false`. Preserve the exact input
-  trade/split/rate revisions, provenance, policy versions and full decimal results.
-  GET/export reads the saved snapshot; current-status compares inputs without rewriting it.
-  Creation uses Repeatable Read and atomically saves the snapshot and match rows.
-- Calculated report match values use unconstrained PostgreSQL `numeric`; source
-  precision is unchanged. Never add implicit 12-place rounding to calculated results.
-  CSV protects user text from formula injection; preserve financial strings end to end.
-  These original drafts do not apply rates. Separate user-configured reports now
-  apply explicit year-specific settings, without changing draft precision or data.
-  Official forms/statutory-policy certification remain unimplemented.
-- The first filing research scope is 2025, Ukrainian tax-resident individuals,
-  personal foreign-broker stock/ETF sales only. Research findings are not legal
-  approval. Preserve draft policies and broker dates while legal FX/fee/loss/
-  rounding/form gates remain open; never enable official readiness from sample
-  agreement. The user clarified on 2026-10-04 that these legal gates must not block
-  the user-configured calculation tool. The review-package request was superseded.
-- The user approved a separate taxpayer-year summary including relevant portfolios,
-  external investments and prior-loss claims. Keep one-portfolio drafts unchanged.
-  Annual preparation drafts are implemented separately for any year from 2000
-  through the current UTC year: explicit owned
-  report IDs, compatible policy tuples, signed exact subtotals, external coverage
-  and unverified loss claims. Claims do not reduce subtotals. Require explicit
-  coverage/overlap review; unknown amounts stay null and readiness stays false.
-  Preserve immutable snapshots and keep current-source status separate. Follow
-  the annual contract; legal validation remains a later explicitly confirmed stage.
-- The [tax report for any dates](docs/reports/period-tax-report.md) is what the web app uses. The user decided: one button,
+  Holdings GET uses a consistent snapshot and never fetches rates.
+- The [tax report for any dates](docs/reports/period-tax-report.md) is the only tax report. The user decided: one button,
   one portfolio or all of them, a year, a quarter or own dates, and nothing saved. Dividends are taxed with the saved dividend
   rate and the military levy. Tax withheld abroad never reduces them. A loss reduces the sales of later whole years.
-- The saved workflows below (drafts, configured reports, annual summaries) are kept in the API but the web app no longer uses them.
-- User-configured tax reports select an owned portfolio draft and an owned
-  same-year settings revision. Years 2000 through current UTC year are supported;
-  no implicit current-rate fallback for historical years. Settings are private,
-  append-only, shared across an account's portfolios and explicitly selected.
-- Keep the signed annual net result and a separate negative `lossUah` field.
-  User-confirmed example: `-10000` loss, income/military/total taxes `0.00`.
-  Only the percentage-calculation base is floored at zero, never the reported loss.
-  Apply each configured rate to positive annual net profit, round each final tax
-  to 2 places half away from zero, then add rounded taxes. Preserve full source
-  precision. See `positive-annual-net-configured-rates-v1` and its contract.
-- The user's example percentages are income 18, military 5, dividends 9; they
-  are explicit user inputs, not seeded statutory defaults. Save the dividend
-  rate but do not use it: the user chose sales now, dividend calculations later.
-  New reports are `UserConfigured` / `isTaxReady: false` with dividends
-  `NotIncluded`. No withholding, carryforward deduction or official form is implied.
-- Keep configured-report snapshots/exports immutable through rate/source changes.
-  A new report gets a new UUIDv7 ID. Current-status is a separate observation.
-  Do not sum per-portfolio tax amounts into a taxpayer-wide bill; the separate
-  annual preparation API still only preserves signed subtotals and unverified claims.
+- It selects sales by broker calendar date and replays all earlier trades and splits of the sold assets. Every one of them needs
+  a verified rate. Reads use Repeatable Read, so a change in between cannot mix old and new data.
+- Tax rates are private, append-only and saved for one year. Never use the rates of another year and never fill in legal defaults.
+  A loss stays visible as a negative amount and is taxed as zero. Each final tax is rounded once to 2 places, half away from zero.
+- [Open legal questions](docs/reports/ua-2025-filing-readiness.md) about official forms do not block the tax report (user, 2026-10-04).
+  Never call it an official form.
+- The user had the saved drafts, configured reports and annual summaries removed on 2027-01-02. Do not add saved reports again without a request.
 - Use synthetic examples for fee allocation, prior-year purchases and splits.
   Keep private financial records and derived values out of Git and CI.
 
@@ -206,25 +163,20 @@ Keep all four checkouts separate.
 - [Dividends by year and by asset](docs/portfolios/dividends.md)
 - [NBU rates, broker-date policy, provenance, and migration](docs/exchange-rates/nbu-exchange-rates.md)
 - [Splits, holdings/FIFO results, concurrency, and migration](docs/holdings/splits-and-holdings.md)
-- [Saved draft reports, year scope, provenance, exports, and migration](docs/reports/draft-tax-reports.md)
-- [Annual preparation drafts, coverage, exact sums and migration](docs/reports/annual-preparation-drafts.md)
-- [Tax report for any dates, dividends and earlier losses](docs/reports/period-tax-report.md)
-- [User-configured yearly tax settings, signed losses, reports and continuation](docs/reports/configured-tax-reports.md)
-- [2025 filing research and open review gates](docs/reports/ua-2025-filing-readiness.md)
+- [Tax report for any dates, tax rates, dividends and earlier losses](docs/reports/period-tax-report.md)
+- [2025 filing research and open questions](docs/reports/ua-2025-filing-readiness.md)
 - [Synthetic FIFO examples](docs/domain/synthetic-examples.md)
 - [Local setup](README.md) and [CI commands](.github/workflows/ci.yml)
 
-Authentication, portfolios, manual trades, NBU resolution, splits, holdings, and saved
-draft reports, separate annual preparation drafts and year-specific configured
-tax reports are implemented. Use the dedicated guides/current code for contracts.
-The user's configurable reporting workflow is not blocked on specialist review;
-official statutory policy/forms remain optional later scope.
+Authentication, portfolios, manual trades, NBU resolution, splits, holdings and the tax report
+are implemented. Use the dedicated guides/current code for contracts.
+Official statutory policy/forms remain optional later scope.
 
 ## Development progress
 
-The web app supports annual FIFO drafts, per-portfolio configured taxes and the annual preparation summary. The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
+The [performance contract](docs/performance/portfolio-performance.md) now includes a reproducible USD return example, source assessment and required missing-data behavior. The daily API uses whole-account USD returns and a gross total-return benchmark with synthetic prices.
 
-At this stage the API and EF tool used Identity/EF 10.0.16. See the current handoff for today's SDK and runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database. This stage requires the existing configured-report migration.
+At this stage the API and EF tool used Identity/EF 10.0.16. See the current handoff for today's SDK and runtime. Locked restore, Release build, all 348 tests (126 unit and 222 PostgreSQL), ten real browser cases and the EF pending-model check passed locally. The browser runner used a disposable PostgreSQL database.
 
 - [x] Backend foundation: .NET 10 solution and layer references, Swagger/OpenAPI,
   health endpoints, PostgreSQL/EF Core, local migration tooling, Dockerfile,
@@ -233,7 +185,7 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   separate buy/sell FX conversion, split adjustment, and overselling rejection.
   This is a domain calculator, not a finished tax-report feature.
 - [x] Ledger persistence foundation: accounts, portfolios, instruments, trades,
-  rates, splits, calculation runs, match snapshots, constraints, and persistence tests.
+  rates, splits, constraints, and persistence tests.
   Portfolio and manual trade HTTP workflows are now available.
 - [x] Authentication: Identity credentials linked to domain accounts, login/logout,
   current-account and CSRF endpoints, super-admin account creation, the
@@ -252,7 +204,7 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
 - [x] Instrument catalog and manual trades: searchable catalog with admin-only
   additions; owner-scoped buys/sells, exact decimals, pagination, broker-ID conflicts,
   split-aware chronological validation, concurrent-write protection, and audited
-  corrections. Original records/rates/report snapshots survive correction.
+  corrections. Original records/rates survive correction.
   `AddManualTradeEntry` is required. Release build and all 100 tests passed;
   EF reports no pending model changes. The user's database was not changed.
 - [x] NBU exact-date USD/UAH retrieval/cache, immutable response provenance,
@@ -270,65 +222,26 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
 - [x] Split management and holdings: admin-only global split creation/correction
   with provenance and stable ordering; owner-only positions, open lots and FIFO
   results with historical cutoffs and explicit rate blockers. Archived portfolios
-  participate. Versioned remaining-cost calculation preserves original v1 behavior.
+  participate. The remaining-cost calculation is versioned.
   Requires `AddSplitManagement`; no reset or user-database migration was performed.
   PostgreSQL tests cover migration/audit preservation, account isolation, CSRF,
   concurrent sells/splits and the first-trade locking boundary. See the holdings
-  guide for scope and verification; saved reports follow below and UI remains pending.
+  guide for scope and verification.
   Tooling/locked restore and Release build passed (zero warnings/errors);
   all 206 tests passed (49 unit, 157 integration, none skipped). EF reports no
   pending model changes. Changed-file LF, documentation links and diff checks passed.
 
-- [x] Saved draft report API: one portfolio/year, full-history FIFO with broker-year
-  selection, immutable source/provenance snapshots, versioned matches and full-precision
-  USD/UAH totals, paginated history, current-input comparison, and CSV/JSON downloads.
-  Includes owner/CSRF checks, rate blockers, archived portfolios, integrity checks,
-  legacy-run handling, synthetic FIFO reconciliation and concurrent-correction tests.
-  Requires `AddDraftTaxReports`; computed matches retain .NET decimal precision.
-  Official filing rules, tax payable and final rounding are deliberately deferred.
-  Tooling/locked restore and Release build passed with zero warnings/errors;
-  all 241 tests passed (59 unit, 182 integration, none skipped). EF reports no
-  pending model changes. See the report guide for scope and acceptance checks.
-  The user's DB was not migrated; frontend implementation remains pending.
-
-- [x] Filing research baseline: user-confirmed 2025 scope, separate annual-summary
-  decision, official-source findings, unresolved legal/form/rounding gates and a
-  bounded implementation brief. Review covers splits and prior-year lots.
+- [x] Filing research baseline: user-confirmed 2025 scope, official-source findings and
+  unresolved legal/form/rounding gates. Review covers splits and prior-year lots.
   This is documentation/analysis only, not completed legal validation. No runtime,
   schema, user database or frontend change. Documentation checks are recorded in
   the research guide; the previous 241 tests were not rerun for this stage.
 
-- [x] Owner-only 2025 annual drafts with explicit report selection, hashes/policies,
-  signed exact subtotals, external-coverage inputs, unverified prior-loss claims,
-  overlap checks, immutable JSON export and separate current-source status.
-  Requires `20261003152645_AddAnnualPreparationDrafts`; downgrade protects saved
-  annual snapshots. Existing portfolio reports and user database were not changed.
-  Synthetic losses exercise both report APIs. See the annual guide for limits.
-  Tooling/locked restore and Release build passed with zero warnings/errors;
-  all 294 tests passed (93 unit, 201 integration, none skipped), using disposable DBs.
-  EF reports no pending model changes. Changed-file LF, local documentation links
-  and whitespace checks passed across all three repositories.
-  Frontend code, official taxes/forms, accepted loss deductions and filing readiness
-  remain unimplemented.
-
 ## Development steps
 
-Latest backend stage: year-specific user-configured tax reports. Added private
-append-only settings revisions, explicit source/settings selection, signed losses,
-zero taxes on losses, separate final-rounded taxes, immutable JSON/CSV and
-current-source/settings comparison. Dividends are explicitly deferred; only the
-rate is stored. Existing portfolio/annual drafts remain unchanged.
-Requires `20261004144649_AddConfiguredTaxReports`; no user DB migration was run.
-Tooling/locked restore and Release build passed (zero warnings/errors), all
-348 tests passed (126 unit, 222 PostgreSQL integration, none skipped), and EF
-reports no pending model changes. Tests use disposable databases and include
-year isolation, access/CSRF, losses, rounding, sample regression, snapshot retention
-and protected migration downgrade. All 35 changed source/document files use LF,
-104 checked local documentation link targets exist, and `git diff --check` passes
-in each repository. Only API source/tests/migrations and project documentation
-changed; no frontend scaffolding, service restart, user DB migration or commit.
-
-On 2027-01-01 the web app replaced its screens for saved FIFO drafts, configured tax reports and annual preparation summaries with the [tax report](../zi-app-web/docs/tax-report-ui.md). Integration tests still cover the old endpoints.
+The API first had saved FIFO drafts (2026-10-03), annual preparation summaries and configured tax reports (2026-10-04). The
+[tax report](docs/reports/period-tax-report.md) replaced them in the web app on 2027-01-01, and on 2027-01-02 they were removed from the API
+together with their tables. Only the yearly tax rates stayed.
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
@@ -354,30 +267,15 @@ one stage with relevant tests and a documented acceptance check before moving on
 3. [x] NBU exchange-rate integration: exact-date retrieval including weekends/
    holidays, missing-rate rejection, provenance, retries, and explicit resolution.
    Use broker dates without conversion, even for old records. Preserve source
-   inputs, legacy links, and saved reports. No scheduler is included.
+   inputs and legacy links. No scheduler is included.
 4. [x] Split management and holdings/realized-results workflows: audited global
    splits and corrections, private positions/open lots/FIFO matches, resolved-rate
    checks, current-revision historical cutoffs, and stable ordering. V2 preserves
    remaining acquisition cost/fees through partial sales and splits. Partial/multiple
    lots, concurrency, audit retention and migration preservation are tested.
-5. [x] Saved draft reports: user-approved one-portfolio/year scope, immutable
-   versioned inputs/results, prior-year FIFO consumption, CSV/JSON exports,
-   synthetic FIFO reconciliation, full decimal storage and current-input comparison.
-   No filing rounding or taxes payable; all reports remain explicitly drafts.
-6. [x] Reporting preparation and configurable tax calculations, in bounded stages:
-   - [x] Research baseline and scope decisions for 2025. See the
-     [review and next-stage brief](docs/reports/ua-2025-filing-readiness.md).
-     This does not mean legal validation is complete.
-   - [x] Annual preparation draft API: explicit owned snapshots, external coverage,
-     prior-loss claims, known-overlap protection, exact signed subtotals, immutable
-     JSON exports and separate current-source status. Owner/admin isolation, CSRF,
-     integrity, precision, source corrections and migration preservation are tested.
-     See the [annual contract](docs/reports/annual-preparation-drafts.md).
-   - [x] User-configured tax reports for a chosen year, with settings revisions,
-     preserved negative losses, zero taxes on loss years, final-rounded tax amounts
-     and saved exports. See the [configured-report contract](docs/reports/configured-tax-reports.md).
-     The user's clarification supersedes the specialist-review blocker; do not
-     repeat that review instead of advancing the product.
+5. [x] Yearly tax rates with their history, and the [research for 2025](docs/reports/ua-2025-filing-readiness.md).
+   This does not mean legal validation is complete.
+6. [x] [Tax report for any dates](docs/reports/period-tax-report.md), which replaced the saved reports of the first version.
 7. [x] Frontend foundation in `zi-app-web`: React/TypeScript/Vite, pinned npm,
    routing, Radix/Tailwind primitive, en/uk/ru, API proxy at port 5050, environment
    example, typecheck/lint/build/UI/browser tests and CI. No production deployment.
@@ -390,10 +288,7 @@ one stage with relevant tests and a documented acceptance check before moving on
      Follow the web handoff and portfolio contract; there is no hard delete.
    - [x] Instruments and manual trades (web step 4), including rate resolution and audited replacement.
    - [x] Holdings and shared split management (web step 5), including current and historical FIFO results.
-   - [x] Saved portfolio/year draft reports, history, current-status comparison and CSV/JSON downloads.
-   - [x] Year-specific settings and configured tax report screens, including loss and gain examples and snapshot comparisons.
-   - [x] Separate 2025 annual preparation screen with explicit portfolio draft selection, external coverage, unverified prior losses, history, source comparison and saved JSON. Read the [annual API](docs/reports/annual-preparation-drafts.md).
-   - [x] These three screens were replaced by one [tax report](../zi-app-web/docs/tax-report-ui.md) on 2027-01-01.
+   - [x] Yearly tax rates and the [tax report](../zi-app-web/docs/tax-report-ui.md) for one or all portfolios.
 9. [x] Portfolio statistics and synthetic S&P 500 comparison.
    - [x] Documented the worked methodology, cash and market-data gaps, source rights and exact synthetic acceptance values. Run `python -B docs/performance/verify_example.py`. See the [performance contract](docs/performance/portfolio-performance.md).
    - [x] Added `IDailyCloseStore`, exact-date source-specific reads, immutable revisions through the store, and synthetic PostgreSQL tests for retries, conflicts, corrections and protected downgrade.
@@ -425,7 +320,7 @@ one stage with relevant tests and a documented acceptance check before moving on
     The [web release checks](../zi-app-web/docs/release-checks.md) now exercise real Identity, broker-date rate resolution, FIFO, dividends, the tax report and its Excel file through the browser. Run them with disposable PostgreSQL. Local packaged HTTPS and login passed. Repeat authentication and report acceptance through the actual staging hostname after provisioning the VM.
 12. [ ] Optional official filing support, only when requested: close the documented
     legal/form gates and implement a separately versioned statutory policy/form
-    with reviewed fixtures. Do not relabel user-configured reports as official.
+    with reviewed fixtures. Do not relabel the tax report as official.
 
 Verified on 2026-12-11: locked restore, Release build, EF model consistency, 131 unit tests, 223 disposable PostgreSQL integration tests and the three offline performance fixture checks passed.
 
@@ -435,7 +330,7 @@ Daily valuations verified on 2026-12-12 with locked restore, Release build, EF m
 Asset import verified on 2026-12-31 with a Release build, EF model check, 156 unit tests and 268 integration tests on disposable databases. No new migration.
 Asset editing verified on 2026-12-31 with a Release build, EF model check, 197 unit tests and 272 integration tests on disposable databases. No new migration. `Instrument` holds the [catalog rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Every catalog change takes one PostgreSQL advisory lock, so a taken symbol or ISIN is found and named before saving.
 Trade import and asset replacement verified on 2026-12-31 with a Release build, EF model check, 232 unit tests and 286 integration tests on disposable databases. No new migration.
-Exchange code removal and asset deletion verified on 2026-12-31 with a Release build, EF model check, 227 unit tests and 288 integration tests on disposable databases. `ReportInstrument` keeps an optional `ExchangeCode` only because the checksum of older saved reports covers it.
+Exchange code removal and asset deletion verified on 2026-12-31 with a Release build, EF model check, 227 unit tests and 288 integration tests on disposable databases.
 Bulk NBU rate resolution verified on 2027-01-01 with a Release build, EF model check, 227 unit tests and 296 integration tests on disposable databases. Tests use fixed NBU responses. No new migration.
 Deposit and dividend import verified on 2027-01-01 with a Release build, EF model check, 272 unit tests and 301 integration tests on disposable databases. Migration `20270101121348_ImportCashOperations`.
 Dividend overview verified on 2027-01-01 with a Release build, EF model check, 293 unit tests and 307 integration tests on disposable databases. No new migration.
@@ -443,6 +338,7 @@ Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 20
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 Dividends by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 327 integration tests on disposable databases. No new migration.
+Removal of the saved reports verified on 2027-01-02 with a Release build, EF model check, 250 unit tests and 277 integration tests on disposable databases, and with the web app's 22 real API browser tests. Migration `20270102021442_RemoveSavedTaxReports`.
 Changing the preferred language verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 330 integration tests on disposable databases. No new migration.
 
 Personal settings verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 326 integration tests on disposable databases. Migration `20270101225510_AddPersonalization`. A migration test that needs an account in an older database uses `OlderDatabase.AddOwnerAsync`, because the current model writes the newest columns.
@@ -476,16 +372,13 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`, then `20270102021442_RemoveSavedTaxReports`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
 The daily-close downgrade refuses to erase observations. See the [store contract](docs/performance/portfolio-performance.md#daily-close-store).
-The model snapshot is not another migration. These upgrades preserve existing data.
+The model snapshot is not another migration. These upgrades preserve existing data, except `RemoveSavedTaxReports`: it drops four tables
+with the old saved reports, and its downgrade creates them empty.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade
 blocks loss of response provenance/resolution history; split downgrade blocks loss
-of split provenance/correction history. Draft-report downgrade refuses to erase
-saved snapshots or coerce calculated matches back to numeric(28,12) with data loss.
-Annual-preparation downgrade refuses to erase any saved annual snapshot. The downgrade of `AllowAnnualSummariesForAnyYear`
-refuses to run while a summary of a year other than 2025 is saved.
-Configured-tax downgrade refuses to erase settings revisions or configured reports.
+of split provenance/correction history. The downgrade of `AddConfiguredTaxReports` refuses to erase tax rates.
 Use forward migrations and a controlled schema window, backing up the confirmed target.
 Drain older API
 writers before running the split stage: all quantity writers must use its new lock.

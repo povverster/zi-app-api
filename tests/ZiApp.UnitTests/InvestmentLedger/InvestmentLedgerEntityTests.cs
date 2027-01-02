@@ -88,31 +88,4 @@ public sealed class InvestmentLedgerEntityTests
             100m,
             -0.01m));
     }
-
-    [Fact]
-    public void TaxLotMatchSnapshotCopiesVersionedCalculationResults()
-    {
-        var calculation = new RealizedTaxLotMatch(
-            "buy-1",
-            "sell-1",
-            2m,
-            200m,
-            8000m,
-            220m,
-            9020m,
-            2m,
-            80m,
-            1m,
-            41m);
-
-        var snapshot = new TaxLotMatchSnapshot(
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            Guid.CreateVersion7(),
-            calculation);
-
-        Assert.Equal(17m, snapshot.ProfitUsd);
-        Assert.Equal(899m, snapshot.ProfitUah);
-    }
 }

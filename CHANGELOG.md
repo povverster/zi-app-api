@@ -11,11 +11,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
-- [Annual summaries](docs/reports/annual-preparation-drafts.md) can be saved for any year from 2000 to the current one instead of 2025 only. A prior-year loss must come from a year before the summary. Saved summaries are unchanged. Migration: `20270101200520_AllowAnnualSummariesForAnyYear`.
 - The cash of a trade is rounded to whole cents, as the broker settles it. Performance values can change by a fraction of a cent.
 - Catalog symbols, names and ISINs have [stricter rules](docs/trading/manual-trade-entry.md#instrument-rules-and-corrections). Cyrillic look-alike letters, stray punctuation and ISINs with a wrong check digit are refused. A symbol can be used once. Existing assets still load.
 - The API runs on .NET 11 again after a day on .NET 10. The VM's processor now supports x86-64-v2, which .NET 11 needs. The schema and the API contract are unchanged.
-- Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash, tax and annual-summary endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
+- Super administrators now only administer accounts, the stock/ETF catalog and splits. Portfolio, trade, exchange-rate, holdings, performance, cash and tax endpoints return `403` to them. Use a [separate user account](docs/security/authentication.md#what-each-role-can-do) for your own portfolios. Existing records are kept, but portfolios owned by a super administrator can no longer be opened. No migration is needed.
 
 ### Security
 
@@ -27,7 +26,10 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Removed
 
-- Assets no longer have an exchange code. The symbol identifies an asset, and nothing else used the code. It is gone from the API, the catalog, daily prices and the CSV tax report, which now has 34 columns. Reports saved earlier stay readable and unchanged. Migration `RemoveExchangeCodes` deletes the stored codes. It stops without changes if two assets share a symbol. A downgrade cannot restore the codes and writes `UNKNOWN`. Deploy the matching web release right after the API.
+- The saved FIFO drafts, configured tax reports and annual summaries, which the [tax report](docs/reports/period-tax-report.md) replaced. Their addresses under `/api/portfolios/{id}/tax-reports`, `/api/portfolios/{id}/configured-tax-reports` and `/api/annual-summaries` return `404`. Migration `20270102021442_RemoveSavedTaxReports` deletes their tables and everything saved in them. Trades, portfolios and yearly tax rates stay. A downgrade creates the tables again without the reports.
+- A trade that a replacement from a broker file deletes no longer stays in the database because an old saved report used it. Trades kept that way before this release stay until their account is deleted.
+
+- Assets no longer have an exchange code. The symbol identifies an asset, and nothing else used the code. It is gone from the API, the catalog and daily prices. Migration `RemoveExchangeCodes` deletes the stored codes. It stops without changes if two assets share a symbol. A downgrade cannot restore the codes and writes `UNKNOWN`. Deploy the matching web release right after the API.
 
 - Removed the `BootstrapAdmin` settings that created the first super administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
@@ -37,7 +39,7 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 - Every account has [personal settings](docs/security/authentication.md#personal-settings), now light or dark and a color theme. `PUT /api/account/personalization` saves them, and `GET /api/auth/me` returns them. Migration `20270101225510_AddPersonalization` adds one JSON column.
 
-- `GET /api/tax-report` calculates a [tax report for any dates](docs/reports/period-tax-report.md): every sale, every dividend and the tax on them, for one portfolio or all portfolios. A whole year also counts losses left from earlier years. `assetSales` has one line for each asset and year, as appendix Ф1 of the tax return needs them. `assetDividends` has the same lines for dividends. Nothing is stored and no migration is needed. The saved drafts, tax reports and annual summaries are unchanged.
+- `GET /api/tax-report` calculates a [tax report for any dates](docs/reports/period-tax-report.md): every sale, every dividend and the tax on them, for one portfolio or all portfolios. A whole year also counts losses left from earlier years. `assetSales` has one line for each asset and year, as appendix Ф1 of the tax return needs them. `assetDividends` has the same lines for dividends. Nothing is stored and no migration is needed.
 
 - `GET /api/portfolios/{portfolioId}/dividends` shows the [dividends](docs/portfolios/dividends.md) of a portfolio with the received amounts and the withheld tax, in total, by year, by asset and for each payment. It reads the latest cash statement. No migration is needed.
 

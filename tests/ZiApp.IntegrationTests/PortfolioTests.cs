@@ -11,8 +11,6 @@ using ZiApp.Application.Portfolios;
 using ZiApp.Domain.Accounts;
 using ZiApp.Domain.ExchangeRates;
 using ZiApp.Domain.Instruments;
-using ZiApp.Domain.Tax;
-using ZiApp.Domain.TaxReports;
 using ZiApp.Domain.Transactions;
 using ZiApp.Infrastructure.Persistence;
 
@@ -311,11 +309,11 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
     }
 
     [Fact]
-    public async Task ArchivingAndRestoringPopulatedPortfolioPreservesTradesAndReportSnapshots()
+    public async Task ArchivingAndRestoringPopulatedPortfolioPreservesTrades()
     {
         using Actor owner = await CreateActorAsync();
         PortfolioDetails portfolio = await CreatePortfolioAsync(owner, "History");
-        (Guid tradeId, Guid runId, Guid matchId) = await SeedHistoryAsync(portfolio.Id);
+        Guid tradeId = await SeedHistoryAsync(portfolio.Id);
         string path = $"/api/portfolios/{portfolio.Id}";
 
         for (int attempt = 0; attempt < 2; attempt++)
@@ -347,7 +345,7 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
             Assert.Equal(HttpStatusCode.MethodNotAllowed, deleted.StatusCode);
         }
 
-        await AssertHistoryAsync(portfolio.Id, tradeId, runId, matchId);
+        await AssertHistoryAsync(portfolio.Id, tradeId);
 
         for (int attempt = 0; attempt < 2; attempt++)
         {
@@ -358,7 +356,7 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
 
         using HttpResponseMessage restoredList = await owner.Client.GetAsync("/api/portfolios");
         Assert.Equal(portfolio.Id, Assert.Single((await ReadAsync<PortfolioPage>(restoredList)).Items).Id);
-        await AssertHistoryAsync(portfolio.Id, tradeId, runId, matchId);
+        await AssertHistoryAsync(portfolio.Id, tradeId);
     }
 
     [Fact]
@@ -465,31 +463,26 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
         return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>());
     }
 
-    private async Task<(Guid TradeId, Guid RunId, Guid MatchId)> SeedHistoryAsync(Guid portfolioId)
+    private async Task<Guid> SeedHistoryAsync(Guid portfolioId)
     {
         Guid instrumentId = Guid.CreateVersion7();
         Guid rateId = Guid.CreateVersion7();
         Guid buyId = Guid.CreateVersion7();
         Guid sellId = Guid.CreateVersion7();
-        Guid runId = Guid.CreateVersion7();
-        Guid matchId = Guid.CreateVersion7();
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var instrument = new Instrument(instrumentId, $"T{instrumentId:N}"[..12], "Test ETF", InstrumentType.Etf, "USD");
         var rate = new ExchangeRate(rateId, "USD", DateOnly.FromDateTime(now.UtcDateTime), 40m, $"Test-{rateId:N}", now);
         var buy = new InvestmentTransaction(buyId, portfolioId, instrumentId, rateId, TradeSide.Buy, now.AddDays(-1), 1m, 100m, 1m);
         var sell = new InvestmentTransaction(sellId, portfolioId, instrumentId, rateId, TradeSide.Sell, now, 1m, 110m, 1m);
-        var run = new TaxCalculationRun(runId, portfolioId, now.Year, "fifo-uah-v1", now);
-        var calculation = new RealizedTaxLotMatch(buyId.ToString(), sellId.ToString(), 1m, 100m, 4000m, 110m, 4400m, 1m, 40m, 1m, 40m);
-        var match = new TaxLotMatchSnapshot(matchId, runId, buyId, sellId, calculation);
 
         await using var scope = fixture.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        dbContext.AddRange(instrument, rate, buy, sell, run, match);
+        dbContext.AddRange(instrument, rate, buy, sell);
         await dbContext.SaveChangesAsync();
-        return (buyId, runId, matchId);
+        return buyId;
     }
 
-    private async Task AssertHistoryAsync(Guid portfolioId, Guid tradeId, Guid runId, Guid matchId)
+    private async Task AssertHistoryAsync(Guid portfolioId, Guid tradeId)
     {
         await using var scope = fixture.Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -497,10 +490,6 @@ public sealed partial class PortfolioTests(ApiFixture fixture) : IClassFixture<A
         InvestmentTransaction trade = await dbContext.InvestmentTransactions.SingleAsync(item => item.Id == tradeId);
         Assert.Equal(1m, trade.Quantity);
         Assert.Equal(100m, trade.UnitPriceUsd);
-        Assert.Equal(portfolioId, (await dbContext.TaxCalculationRuns.SingleAsync(item => item.Id == runId)).PortfolioId);
-        TaxLotMatchSnapshot match = await dbContext.TaxLotMatchSnapshots.SingleAsync(item => item.Id == matchId);
-        Assert.Equal(4000m, match.PurchaseCostUah);
-        Assert.Equal(320m, match.ProfitUah);
     }
 
     private sealed class Actor(HttpClient client, Guid accountId, string csrfToken) : IDisposable

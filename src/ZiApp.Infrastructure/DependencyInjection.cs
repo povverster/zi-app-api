@@ -64,10 +64,8 @@ public static class DependencyInjection
         services.AddScoped<ISplitRepository, SplitRepository>();
         services.AddScoped<IHoldingsRepository, HoldingsRepository>();
         services.AddScoped<IPerformanceRepository, PerformanceRepository>();
-        services.AddScoped<ITaxReportRepository, TaxReportRepository>();
         services.AddScoped<IPeriodTaxRepository, PeriodTaxRepository>();
-        services.AddScoped<IAnnualSummaryRepository, AnnualSummaryRepository>();
-        services.AddScoped<IConfiguredTaxRepository, ConfiguredTaxRepository>();
+        services.AddScoped<ITaxSettingsRepository, TaxSettingsRepository>();
         services.AddScoped<IDailyCloseStore, DailyCloseStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();

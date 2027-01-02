@@ -13,7 +13,6 @@ using ZiApp.Domain.Accounts;
 using ZiApp.Domain.ExchangeRates;
 using ZiApp.Domain.Instruments;
 using ZiApp.Domain.Portfolios;
-using ZiApp.Domain.Tax;
 using ZiApp.Domain.TaxReports;
 using ZiApp.Domain.Transactions;
 using ZiApp.Infrastructure.Persistence;
@@ -614,16 +613,9 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
             EffectiveAtUtc = time,
         };
         var balance = new PortfolioBalance { PortfolioId = portfolioId, Date = new(2024, 1, 2), BalanceUsd = 110m, IndexLevel = 100m };
-        var run = new TaxCalculationRun(Guid.CreateVersion7(), portfolioId, 2025, "test", time);
         var settings = new TaxSettingsRevision(Guid.CreateVersion7(), ownerId, 2025, 1m, 2m, 3m, time);
-        string hash = new('A', 64);
-        await SaveAsync(new Portfolio(portfolioId, ownerId, "Portfolio", "USD", time), wrong, buy, sale, statement, movement, balance, run, settings);
-        await SaveAsync(
-            new TradeCorrection(Guid.CreateVersion7(), wrong.Id, buy.Id, ownerId, "Wrong price", time),
-            new TaxLotMatchSnapshot(Guid.CreateVersion7(), run.Id, buy.Id, sale.Id,
-                new RealizedTaxLotMatch(buy.Id.ToString(), sale.Id.ToString(), 1m, 100m, 4000m, 110m, 4400m, 1m, 40m, 1m, 40m)),
-            new ConfiguredTaxReport(Guid.CreateVersion7(), run.Id, settings.Id, 2025, time, "test", "{}", hash),
-            new AnnualPreparationDraft(Guid.CreateVersion7(), ownerId, 2025, time, "test", hash, "{}"));
+        await SaveAsync(new Portfolio(portfolioId, ownerId, "Portfolio", "USD", time), wrong, buy, sale, statement, movement, balance, settings);
+        await SaveAsync(new TradeCorrection(Guid.CreateVersion7(), wrong.Id, buy.Id, ownerId, "Wrong price", time));
 
         InvestmentTransaction Trade(TradeSide side, DateTimeOffset at) =>
             new(Guid.CreateVersion7(), portfolioId, instrumentId, null, side, at, 1m, 100m, 1m);

@@ -9,18 +9,9 @@ public sealed class FifoHoldingsTests
     private static readonly DateTimeOffset Time = new(2025, 1, 1, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void LegacyCalculatorDoesNotComputeNewOpenLotTotals()
-    {
-        // v1 never valued unsold lots, so the v2 projection must not add overflow to it.
-        var result = FifoRealizedGainCalculator.Calculate([new("buy", Time, 2m, decimal.MaxValue, 0m, 40m)], []);
-        Assert.Empty(result.Matches);
-        Assert.Empty(result.OpenLots);
-    }
-
-    [Fact]
     public void ReverseSplitDoesNotLoseAWholeUnitToRoundedFactor()
     {
-        var result = FifoRealizedGainCalculator.CalculateHoldings(
+        var result = FifoRealizedGainCalculator.Calculate(
             [new("buy", Time, 3m, 100m, 1m, 40m)],
             [new("sale", Time.AddDays(2), 1m, 330m, 2m, 41m)],
             [new("split", Time.AddDays(1), 1m, 3m)]);
@@ -38,12 +29,12 @@ public sealed class FifoHoldingsTests
         PurchaseTaxLot[] purchases = [new("buy", Time, 1m, 100m, 1m, 40m)];
         StockSplitEvent[] splits = [new("split", Time.AddDays(1), 3m, 1m), new("reverse", Time.AddDays(3), 1m, 2m)];
         SaleTaxTransaction[] sales = [new("sale1", Time.AddDays(2), 1m, 40m, 1m, 41m)];
-        var partial = FifoRealizedGainCalculator.CalculateHoldings(purchases, sales, splits);
+        var partial = FifoRealizedGainCalculator.Calculate(purchases, sales, splits);
         var open = Assert.Single(partial.OpenLots);
         Assert.Equal(1m, open.Quantity);
         Assert.Equal(100m, partial.Matches.Sum(m => m.PurchaseCostUsd) + open.PurchaseCostUsd);
         Assert.Equal(1m, partial.Matches.Sum(m => m.PurchaseFeeUsd) + open.PurchaseFeeUsd);
-        var closed = FifoRealizedGainCalculator.CalculateHoldings(purchases,
+        var closed = FifoRealizedGainCalculator.Calculate(purchases,
             sales.Append(new("sale2", Time.AddDays(4), 1m, 75m, 0m, 42m)), splits);
         Assert.Empty(closed.OpenLots);
         Assert.Equal(100m, closed.Matches.Sum(m => m.PurchaseCostUsd));
@@ -54,7 +45,7 @@ public sealed class FifoHoldingsTests
     [Fact]
     public void MultipleLotsKeepTheirFifoOrderAndAllocateAllSaleFees()
     {
-        var result = FifoRealizedGainCalculator.CalculateHoldings(
+        var result = FifoRealizedGainCalculator.Calculate(
             [new("buy2", Time, 2m, 20m, 2m, 41m, "b"), new("buy1", Time, 1m, 10m, 1m, 40m, "a")],
             [new("sale", Time.AddDays(1), 3m, 30m, 1m, 42m)]);
         Assert.Equal("buy1", result.Matches[0].PurchaseLotId);
@@ -67,7 +58,7 @@ public sealed class FifoHoldingsTests
     [Fact]
     public void CorrectedSplitRetainsSameTimestampOrderingKey()
     {
-        var result = FifoRealizedGainCalculator.CalculateHoldings(
+        var result = FifoRealizedGainCalculator.Calculate(
             [new("buy", Time, 1m, 100m, 1m, 40m, "a")],
             [new("sale", Time, 2m, 60m, 1m, 41m, "c")],
             [new("new-split-record", Time, 2m, 1m, "b")]);
@@ -100,7 +91,7 @@ public sealed class FifoHoldingsTests
     [Fact]
     public void ClosedLotsAreNotChangedByLaterSplits()
     {
-        var result = FifoRealizedGainCalculator.CalculateHoldings([new("buy", Time, 1m, 100m, 1m, 40m)],
+        var result = FifoRealizedGainCalculator.Calculate([new("buy", Time, 1m, 100m, 1m, 40m)],
             [new("sale", Time.AddDays(1), 1m, 110m, 1m, 41m)], [new("split", Time.AddDays(2), 5m, 1m)]);
         Assert.Equal(1m, Assert.Single(result.Matches).MatchedQuantity);
         Assert.Empty(result.OpenLots);

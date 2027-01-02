@@ -32,38 +32,21 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
             .ToListAsync(cancellationToken);
         if (decide(new(portfolios[0], instruments, trades, splits)) is not { } changes) { return TradeImportSave.Done; }
 
-        try
-        {
-            // Current trades go first. They hold the broker numbers that their replacements need.
-            foreach (var update in changes.Updated) { update.Original!.Supersede(); }
-            var chains = changes.Deleted.Select(item => item.FifoOrderId).ToHashSet();
-            var versions = trades.Where(item => chains.Contains(item.FifoOrderId)).ToList();
-            var versionIds = versions.Select(item => item.Id).ToArray();
-            var reported = (await db.TaxLotMatchSnapshots.Where(item =>
-                    versionIds.Contains(item.PurchaseTransactionId) || versionIds.Contains(item.SaleTransactionId))
-                .Select(item => new { item.PurchaseTransactionId, item.SaleTransactionId }).ToListAsync(cancellationToken))
-                .SelectMany(item => new[] { item.PurchaseTransactionId, item.SaleTransactionId }).ToHashSet();
-            // A saved tax report keeps its source trades. They only leave every current result.
-            var kept = versions.Where(item => reported.Contains(item.Id)).Select(item => item.FifoOrderId).ToHashSet();
-            foreach (var trade in changes.Deleted.Where(item => kept.Contains(item.FifoOrderId))) { trade.Supersede(); }
-            await db.SaveChangesAsync(cancellationToken);
+        // Current trades go first. They hold the broker numbers that their replacements need.
+        foreach (var update in changes.Updated) { update.Original!.Supersede(); }
+        await db.SaveChangesAsync(cancellationToken);
 
-            var deleted = versions.Where(item => !kept.Contains(item.FifoOrderId)).Select(item => item.Id).ToArray();
-            await db.TradeCorrections.Where(item => deleted.Contains(item.OriginalTradeId)).ExecuteDeleteAsync(cancellationToken);
-            await db.InvestmentTransactions.Where(item => deleted.Contains(item.Id)).ExecuteDeleteAsync(cancellationToken);
+        var chains = changes.Deleted.Select(item => item.FifoOrderId).ToHashSet();
+        var deleted = trades.Where(item => chains.Contains(item.FifoOrderId)).Select(item => item.Id).ToArray();
+        await db.TradeCorrections.Where(item => deleted.Contains(item.OriginalTradeId)).ExecuteDeleteAsync(cancellationToken);
+        await db.InvestmentTransactions.Where(item => deleted.Contains(item.Id)).ExecuteDeleteAsync(cancellationToken);
 
-            db.InvestmentTransactions.AddRange(changes.Added);
-            db.InvestmentTransactions.AddRange(changes.Updated.Select(item => item.Replacement));
-            db.TradeCorrections.AddRange(changes.Updated.Select(item => item.Correction!));
-            await db.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return TradeImportSave.Done;
-        }
-        catch (Exception exception) when (IsStillLinked(exception))
-        {
-            // A tax report was saved from these trades at the same moment.
-            return TradeImportSave.Conflict;
-        }
+        db.InvestmentTransactions.AddRange(changes.Added);
+        db.InvestmentTransactions.AddRange(changes.Updated.Select(item => item.Replacement));
+        db.TradeCorrections.AddRange(changes.Updated.Select(item => item.Correction!));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return TradeImportSave.Done;
     }
 
     public async Task<bool> ImportCashAsync(Guid ownerId, Guid portfolioId, IReadOnlyCollection<string> symbols,
@@ -127,7 +110,8 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
                     return new(null, AssetImportError.Changed);
                 }
             }
-            catch (PostgresException exception) when (IsStillLinked(exception))
+            catch (PostgresException exception) when (exception.SqlState
+                is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation)
             {
                 // A dividend for one of them was saved at the same moment.
                 return new(null, AssetImportError.Changed);
@@ -148,8 +132,4 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
         await transaction.CommitAsync(cancellationToken);
         return new(new AssetImportResult(changes.Added.Select(InstrumentDetails.From).ToList(), renamed.Count, changes.Deleted.Count));
     }
-
-    private static bool IsStillLinked(Exception exception) =>
-        (exception as PostgresException ?? exception.InnerException as PostgresException)?.SqlState
-            is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.RestrictViolation;
 }

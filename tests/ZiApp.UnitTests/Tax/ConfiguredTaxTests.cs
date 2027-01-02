@@ -9,19 +9,19 @@ namespace ZiApp.UnitTests.Tax;
 public sealed class ConfiguredTaxTests
 {
     [Theory]
-    [InlineData("10000", "0", "10000", "1800.00", "500.00", "2300.00")]
-    [InlineData("-10000", "-10000", "0", "0.00", "0.00", "0.00")]
-    [InlineData("0", "0", "0", "0.00", "0.00", "0.00")]
-    [InlineData("-275.44538", "-275.44538", "0", "0.00", "0.00", "0.00")]
-    [InlineData("-241.992031", "-241.992031", "0", "0.00", "0.00", "0.00")]
-    [InlineData("-813.14345", "-813.14345", "0", "0.00", "0.00", "0.00")]
-    [InlineData("11759.375", "0", "11759.375", "2116.69", "587.97", "2704.66")]
-    [InlineData("120.123456", "0", "120.123456", "21.62", "6.01", "27.63")]
-    public void SignedResultsAndRoundedTaxComponentsRemainVisible(string profit, string loss, string basis,
+    [InlineData("10000", "10000", "1800.00", "500.00", "2300.00")]
+    [InlineData("-10000", "0", "0.00", "0.00", "0.00")]
+    [InlineData("0", "0", "0.00", "0.00", "0.00")]
+    [InlineData("-275.44538", "0", "0.00", "0.00", "0.00")]
+    [InlineData("-241.992031", "0", "0.00", "0.00", "0.00")]
+    [InlineData("-813.14345", "0", "0.00", "0.00", "0.00")]
+    [InlineData("11759.375", "11759.375", "2116.69", "587.97", "2704.66")]
+    [InlineData("120.123456", "120.123456", "21.62", "6.01", "27.63")]
+    public void SignedResultsAndRoundedTaxComponentsRemainVisible(string profit, string basis,
         string investment, string military, string total)
     {
         var result = ConfiguredTaxCalculator.Calculate(decimal.Parse(profit, CultureInfo.InvariantCulture), 18m, 5m);
-        Assert.Equal(new(profit, loss, basis, investment, military, total), result);
+        Assert.Equal(new(profit, basis, investment, military, total), result);
     }
 
     [Theory]
@@ -55,8 +55,8 @@ public sealed class ConfiguredTaxTests
         Assert.Equal("79228162514264337593543950335.00",
             ConfiguredTaxCalculator.Calculate(decimal.MaxValue, 100m, 0m).TotalTaxUah);
         Assert.Throws<OverflowException>(() => ConfiguredTaxCalculator.Calculate(decimal.MaxValue, 100m, 100m));
-        Assert.Equal("-79228162514264337593543950335",
-            ConfiguredTaxCalculator.Calculate(decimal.MinValue, 18m, 5m).LossUah);
+        Assert.Equal(new("-79228162514264337593543950335", "0", "0.00", "0.00", "0.00"),
+            ConfiguredTaxCalculator.Calculate(decimal.MinValue, 18m, 5m));
     }
 
     [Theory]
@@ -71,7 +71,7 @@ public sealed class ConfiguredTaxTests
     [InlineData("")]
     [InlineData(null)]
     public void InvalidRateStringsAreRejected(string? value) =>
-        Assert.False(ConfiguredTaxSnapshot.ValidSettings(new(value!, "5", "9")));
+        Assert.False(new SaveTaxSettingsInput(value!, "5", "9").IsValid());
 
     [Theory]
     [InlineData("0")]
@@ -80,7 +80,7 @@ public sealed class ConfiguredTaxTests
     [InlineData("0.0001")]
     [InlineData("100.0000")]
     public void ExactPercentagesAreAccepted(string value) =>
-        Assert.True(ConfiguredTaxSnapshot.ValidSettings(new(value, value, value)));
+        Assert.True(new SaveTaxSettingsInput(value, value, value).IsValid());
 
     [Fact]
     public void DomainRejectsInvalidRatesAndCreatesYearSpecificRevision()

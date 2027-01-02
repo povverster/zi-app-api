@@ -2,8 +2,7 @@
 
 Implemented on 2026-09-07. This stage adds account-scoped portfolio management.
 The [instrument/trade API](../trading/manual-trade-entry.md) followed on 2026-09-20;
-[saved draft reports](../reports/draft-tax-reports.md) are available as of 2026-10-03.
-Official filing rules and final rounding remain a separate validation stage.
+the [tax report](../reports/period-tax-report.md) covers one portfolio or all of them.
 
 ## Access and ownership
 
@@ -80,8 +79,7 @@ use archive instead. Both empty and populated portfolios can be archived or
 restored. Renaming an archived portfolio is allowed.
 
 Archiving changes only the portfolio's archive flag. It does not remove or
-rewrite trades, exchange rates, tax calculation runs, or FIFO match snapshots.
-Historical data stays available to future authorized reporting workflows.
+rewrite trades or exchange rates. The tax report still includes an archived portfolio.
 Trade creation and audited corrections reject archived portfolios until the owner
 restores them; authorized trade/audit reads remain available.
 
@@ -130,7 +128,7 @@ On 2026-09-07:
 - All 51 tests passed: 12 unit tests and 39 PostgreSQL integration tests.
   Portfolio coverage includes access isolation, spoofed fields, disabled accounts,
   CSRF, input validation, pagination, duplicate/concurrent names, archive/restore,
-  saved trades/report snapshots, and Swagger.
+  saved trades, and Swagger.
 - EF Core reported no pending model changes.
 - A live HTTP smoke check using the installed .NET host and a disposable PostgreSQL
   database passed login/CSRF, creation/read/rename, duplicate rejection, archive/

@@ -29,15 +29,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
     public DbSet<StockSplit> StockSplits => Set<StockSplit>();
 
-    public DbSet<TaxCalculationRun> TaxCalculationRuns => Set<TaxCalculationRun>();
-
-    public DbSet<AnnualPreparationDraft> AnnualPreparationDrafts => Set<AnnualPreparationDraft>();
-
     public DbSet<TaxSettingsRevision> TaxSettingsRevisions => Set<TaxSettingsRevision>();
-
-    public DbSet<ConfiguredTaxReport> ConfiguredTaxReports => Set<ConfiguredTaxReport>();
-
-    public DbSet<TaxLotMatchSnapshot> TaxLotMatchSnapshots => Set<TaxLotMatchSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

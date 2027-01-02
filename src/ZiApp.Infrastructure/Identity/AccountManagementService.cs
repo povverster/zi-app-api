@@ -198,18 +198,8 @@ public sealed class AccountManagementService(
 
         // Every link to an account or portfolio is restricted. A table missing here makes the
         // database refuse the whole deletion instead of leaving part of it behind.
-        await dbContext.ConfiguredTaxReports
-            .Where(report => report.Settings.OwnerAccountId == accountId
-                || report.SourceReport.Portfolio.OwnerAccountId == accountId)
-            .ExecuteDeleteAsync(cancellationToken);
-        await dbContext.TaxCalculationRuns
-            .Where(run => run.Portfolio.OwnerAccountId == accountId)
-            .ExecuteDeleteAsync(cancellationToken);
         await dbContext.TaxSettingsRevisions
             .Where(settings => settings.OwnerAccountId == accountId)
-            .ExecuteDeleteAsync(cancellationToken);
-        await dbContext.AnnualPreparationDrafts
-            .Where(draft => draft.OwnerAccountId == accountId)
             .ExecuteDeleteAsync(cancellationToken);
 
         IQueryable<Guid> portfolios = dbContext.Portfolios

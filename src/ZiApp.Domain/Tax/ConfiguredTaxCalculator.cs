@@ -3,15 +3,12 @@ using System.Numerics;
 
 namespace ZiApp.Domain.Tax;
 
-public sealed record ConfiguredTaxAmounts(string NetProfitUah, string LossUah, string TaxBaseUah,
+public sealed record ConfiguredTaxAmounts(string NetProfitUah, string TaxBaseUah,
     string InvestmentTaxUah, string MilitaryTaxUah, string TotalTaxUah);
 
 /// <summary>User-configured arithmetic, not a statutory tax-policy implementation.</summary>
 public static class ConfiguredTaxCalculator
 {
-    public const string Version = "positive-annual-net-configured-rates-v1";
-    public const string RoundingPolicy = "each-tax-2dp-half-away-from-zero-v1";
-
     public static ConfiguredTaxAmounts Calculate(decimal netProfitUah, decimal investmentPercent, decimal militaryPercent)
     {
         ValidateRate(investmentPercent);
@@ -19,7 +16,7 @@ public static class ConfiguredTaxCalculator
         decimal basis = Math.Max(netProfitUah, 0m);
         BigInteger investmentCents = TaxCents(basis, investmentPercent);
         BigInteger militaryCents = TaxCents(basis, militaryPercent);
-        return new(Format(netProfitUah), Format(Math.Min(netProfitUah, 0m)), Format(basis), Money(investmentCents), Money(militaryCents),
+        return new(Format(netProfitUah), Format(basis), Money(investmentCents), Money(militaryCents),
             Money(investmentCents + militaryCents));
     }
 
