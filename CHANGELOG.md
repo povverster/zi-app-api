@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- The [portfolio value](docs/performance/portfolio-performance.md) replaces the daily performance with test prices. `GET /api/portfolios/{id}/value` and `GET /api/portfolios/value` return the value at each close, the profit, the same money in the S&P 500 and the share of each asset. `GET /api/portfolios/{id}/performance` is gone, and the cash statement keeps its address. Deploy the matching web release right after the API.
+
 - [Dividends](docs/portfolios/dividends.md#endpoint) are limited by `from` and `to` instead of `year`, and `years` has only the years of this period. `periods` lists the years, quarters and months with dividends. Deploy the matching web release right after the API.
 
 - Trade history is filtered by `from` and `to`, two calendar days of the broker, instead of `year`. `periods` replaces `years` and lists the years, quarters and months with trades. Deploy the matching web release right after the API.
@@ -43,11 +45,15 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- [Closing prices from Freedom24](docs/market-prices/freedom24-prices.md) for the traded assets and the S&P 500. The API loads them after each trading day, without a key, and repeats refused requests. Only symbols and dates are sent. The server needs outgoing HTTPS to `tradernet.com`. The migration `20270102124428_AddMarketCloses` adds the table `market_closes` and removes the empty table `daily_closes`.
+- `GET /api/market-prices/problems` tells administrators which prices could not be loaded and why.
+- Dividends have `bars`, the received amount by month, quarter or year.
+
 - [`GET /api/tax-report/years`](docs/reports/period-tax-report.md#years-to-choose-from) lists the years from the first record to the current one, so the web app no longer offers every year since 2000.
 
 - The comparison with the S&P 500 can be limited to a period with [`from` and `to`](docs/portfolios/balance-records.md#one-period). It starts again with the balance at the beginning of the period. `periods` lists the years, quarters and months that have a result.
 
-- The API has a [version](docs/ci-cd.md#version), now 1.1.0. `GET /api/admin/version` returns it to administrators.
+- The API has a [version](docs/ci-cd.md#version), now 1.2.0. `GET /api/admin/version` returns it to administrators.
 
 - Everyone can change their [preferred language](docs/security/authentication.md#change-your-own-account), and administrators can change it for other accounts. `preferredLanguage` is optional in `PUT /api/account` and `PUT /api/admin/accounts/{id}`. No migration is needed.
 

@@ -4,7 +4,6 @@ using Npgsql;
 
 using ZiApp.Application.BrokerImports;
 using ZiApp.Application.Trading;
-using ZiApp.Domain.MarketData;
 using ZiApp.Domain.Portfolios;
 
 namespace ZiApp.Infrastructure.Persistence;
@@ -103,7 +102,6 @@ public sealed class BrokerImportRepository(ApplicationDbContext db) : IBrokerImp
 
             try
             {
-                await db.Set<DailyClose>().Where(item => changes.Deleted.Contains(item.InstrumentId!.Value)).ExecuteDeleteAsync(cancellationToken);
                 await db.StockSplits.Where(item => changes.Deleted.Contains(item.InstrumentId)).ExecuteDeleteAsync(cancellationToken);
                 if (await existing.ExecuteDeleteAsync(cancellationToken) != changes.Deleted.Count)
                 {

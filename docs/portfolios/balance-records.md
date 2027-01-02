@@ -2,7 +2,7 @@
 
 A user can record what the broker shows from time to time: the value of the whole account and the S&P 500 level.
 The API then calculates what the same money would be worth in the S&P 500. It needs no market prices.
-The [daily performance](../performance/portfolio-performance.md) is separate and still needs a price source.
+The [portfolio value](../performance/portfolio-performance.md) is separate. It uses closing prices and needs no records.
 
 ## Records
 

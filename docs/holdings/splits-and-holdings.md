@@ -216,6 +216,6 @@ pending model changes. Changed-file LF, local documentation links and whitespace
 checks passed across all three repositories. No user-database migration/reset,
 frontend implementation, deployment or commit was performed.
 
-The [tax report](../reports/period-tax-report.md) uses the same calculation for the sales of chosen dates. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. The [daily valuation API](../performance/portfolio-performance.md#daily-valuation-api) shares the FIFO quantity replay for synthetic USD prices and benchmark comparisons. Unrealized gains remain pending.
+The [tax report](../reports/period-tax-report.md) uses the same calculation for the sales of chosen dates. The [web holdings and split screens](../../../zi-app-web/docs/holdings-ui.md) now consume these endpoints. The [portfolio value](../performance/portfolio-performance.md) uses the same quantities.
 
-The [performance methodology](../performance/portfolio-performance.md) specifies the additional cash and daily close data needed to turn historical positions into a comparable return series.
+The [portfolio value](../performance/portfolio-performance.md) adds cash and closing prices to these quantities.

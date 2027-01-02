@@ -31,6 +31,19 @@ still requires report rounding and legal validation before filing-ready reports.
 
 ## Official source and exact-date behavior
 
+| | |
+| --- | --- |
+| Owner | National Bank of Ukraine (NBU) |
+| Documentation | [Open data](https://bank.gov.ua/ua/open-data) and the [instructions for the rate service](https://bank.gov.ua/admin_uploads/article/Instr_API_KURS_VAL_data.pdf) |
+| Address | `GET https://bank.gov.ua/NBU_Exchange/exchange_site` |
+| Account or key | None |
+| Limit | Not known. ZiApp asks for one day per request, only after someone selects a button, and keeps every rate |
+| What ZiApp sends | One date and the currency USD. Never a trade, an amount or an account |
+| What ZiApp keeps | The rate and the whole answer in the table `exchange_rates` |
+| Terms of use | Not checked. The pages with the rates name and link the NBU as their source |
+| When it fails | Short repeats, then a message with the days that are missing. Amounts that need them show "—". Select the button again later |
+| Code | `NbuRateClient` and `ExchangeRateService` |
+
 The source is the National Bank of Ukraine. See its
 [open-data page](https://bank.gov.ua/ua/open-data) and
 [exchange-rate API instructions](https://bank.gov.ua/admin_uploads/article/Instr_API_KURS_VAL_data.pdf).

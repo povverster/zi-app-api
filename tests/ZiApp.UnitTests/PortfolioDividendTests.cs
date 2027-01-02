@@ -73,6 +73,31 @@ public sealed class PortfolioDividendTests
     }
 
     [Fact]
+    public void TheChartHasABarForEveryMonthQuarterOrYear()
+    {
+        // From March 2024 to June 2025, also the months without dividends.
+        var months = DividendOverview.From(TwoYears, Names, Rates).Bars;
+        Assert.Equal(16, months.Count);
+        Assert.Equal([new(new(2024, 3, 1), new(2024, 3, 31), "20"), new(new(2024, 4, 1), new(2024, 4, 30), "0")], months.Take(2));
+        Assert.Equal(new DividendBar(new(2025, 6, 1), new(2025, 6, 30), "8.5"), months[^1]);
+        Assert.Equal(33.75m, months.Sum(item => decimal.Parse(item.ReceivedUsd, System.Globalization.CultureInfo.InvariantCulture)));
+
+        var year = DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 1, 1), new(2024, 12, 31))).Bars;
+        Assert.Equal((12, "0", "4.25"), (year.Count, year[0].ReceivedUsd, year[^1].ReceivedUsd));
+        // A single bar says nothing.
+        Assert.Empty(DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 3, 1), new(2024, 3, 31))).Bars);
+        Assert.Empty(DividendOverview.From(TwoYears, Names, Rates, new(new(2024, 4, 1), new(2024, 9, 30))).Bars);
+
+        var longer = Cash(0m, (CashMovementKind.NetDividend, 1m, 0m, "2023-02-01T10:00:00Z", Fund),
+            (CashMovementKind.NetDividend, 2m, 0m, "2025-02-01T10:00:00Z", Fund));
+        var quarters = DividendOverview.From(longer, Names, Rates, new(new(2000, 1, 1), new(2025, 12, 31))).Bars;
+        Assert.Equal((9, new DateOnly(2023, 1, 1), new DateOnly(2025, 3, 31)), (quarters.Count, quarters[0].From, quarters[^1].To));
+        longer = Cash(0m, (CashMovementKind.NetDividend, 1m, 0m, "2018-02-01T10:00:00Z", Fund),
+            (CashMovementKind.NetDividend, 2m, 0m, "2025-02-01T10:00:00Z", Fund));
+        Assert.Equal(["1", "0", "0", "0", "0", "0", "0", "2"], DividendOverview.From(longer, Names, Rates).Bars.Select(item => item.ReceivedUsd));
+    }
+
+    [Fact]
     public void AMissingRateLeavesTheSumsThatNeedItUnknown()
     {
         var rates = new Dictionary<DateOnly, decimal>(Rates);

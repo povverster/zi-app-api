@@ -13,15 +13,17 @@ public sealed record DayPeriod(DateOnly From, DateOnly To)
         return from.HasValue == to.HasValue && !(from > to);
     }
 
+    /// <summary>The calendar month, quarter or year of a day.</summary>
+    /// <param name="months">1, 3 or 12.</param>
+    public static DayPeriod Of(DateOnly day, int months)
+    {
+        DateOnly from = new(day.Year, ((day.Month - 1) / months * months) + 1, 1);
+        return new(from, from.AddMonths(months).AddDays(-1));
+    }
+
     /// <summary>The calendar years, quarters and months that these days are in, newest first. A longer period comes before its parts.</summary>
     public static IEnumerable<DayPeriod> Around(IEnumerable<DateOnly> days)
     {
-        static DayPeriod Of(DateOnly day, int months)
-        {
-            DateOnly from = new(day.Year, ((day.Month - 1) / months * months) + 1, 1);
-            return new(from, from.AddMonths(months).AddDays(-1));
-        }
-
         return days.SelectMany(day => new[] { Of(day, 12), Of(day, 3), Of(day, 1) }).Distinct()
             .OrderByDescending(period => period.To).ThenBy(period => period.From);
     }

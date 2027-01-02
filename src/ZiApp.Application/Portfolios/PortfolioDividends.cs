@@ -24,15 +24,22 @@ public sealed record DividendAsset(string? Symbol, string? Name, string Received
 public sealed record DividendPayment(DateOnly Date, string? Symbol, string ReceivedUsd, string WithheldUsd, string BeforeTaxUsd,
     string? RateToUah, string? BeforeTaxUah);
 
+/// <summary>What the account received in one month, quarter or year of the chart.</summary>
+public sealed record DividendBar(DateOnly From, DateOnly To, string ReceivedUsd);
+
 /// <param name="KnownFrom">Dividends up to this day may be missing. Null when the cash statement opens with nothing.</param>
 /// <param name="KnownThrough">Dividends after this day may be missing. Null when none are confirmed.</param>
 /// <param name="Periods">Every calendar year, quarter and month with dividends, newest first. The newest year is the first one.</param>
 /// <param name="Years">Newest first.</param>
 /// <param name="Assets">The largest amount before tax first.</param>
 /// <param name="Payments">Newest first.</param>
+/// <param name="Bars">Oldest first, also without dividends. Empty when there would be only one.</param>
 public sealed record DividendOverview(DateOnly? KnownFrom, DateOnly? KnownThrough, IReadOnlyList<DayPeriod> Periods, DividendTotal Total,
-    IReadOnlyList<DividendYear> Years, IReadOnlyList<DividendAsset> Assets, IReadOnlyList<DividendPayment> Payments)
+    IReadOnlyList<DividendYear> Years, IReadOnlyList<DividendAsset> Assets, IReadOnlyList<DividendPayment> Payments,
+    IReadOnlyList<DividendBar> Bars)
 {
+    private const int MaximumBars = 24;
+
     /// <param name="period">Limits all amounts. <see cref="Periods"/> and the known days stay the same.</param>
     public static DividendOverview From(PortfolioCashStatement? cash, IReadOnlyDictionary<Guid, DividendAssetName> names,
         IReadOnlyDictionary<DateOnly, decimal> rates, DayPeriod? period = null)
@@ -56,7 +63,25 @@ public sealed record DividendOverview(DateOnly? KnownFrom, DateOnly? KnownThroug
                 .Select(item => new DividendAsset(item.Asset?.Symbol, item.Asset?.Name, Text(item.Sum.Received), Text(item.Sum.Withheld),
                     Text(item.Sum.BeforeTax), Text(item.Sum.Uah))).ToList(),
             shown.Select(item => new DividendPayment(item.Day, item.Asset?.Symbol, Text(item.Received), Text(item.Withheld), Text(item.BeforeTax),
-                Text(item.Rate), Text(item.Uah))).ToList());
+                Text(item.Rate), Text(item.Uah))).ToList(), Chart(shown, period));
+    }
+
+    private static List<DividendBar> Chart(List<Payment> shown, DayPeriod? period)
+    {
+        static int Months(DateOnly from, DateOnly to) => ((to.Year - from.Year) * 12) + to.Month - from.Month + 1;
+
+        if (shown.Count == 0) { return []; }
+        // A long period can begin years before the first dividend.
+        var (from, to) = period is not null && Months(period.From, period.To) <= MaximumBars ? (period.From, period.To) : (shown[^1].Day, shown[0].Day);
+        int size = Months(from, to) switch { <= MaximumBars => 1, <= MaximumBars * 3 => 3, _ => 12 };
+        var sums = shown.GroupBy(item => DayPeriod.Of(item.Day, size)).ToDictionary(group => group.Key, group => group.Sum(item => item.Received));
+        var bars = new List<DividendBar>();
+        for (var next = DayPeriod.Of(from, size); next.From <= to; next = DayPeriod.Of(next.To.AddDays(1), size))
+        {
+            bars.Add(new(next.From, next.To, Text(sums.GetValueOrDefault(next))));
+        }
+
+        return bars.Count > 1 ? bars : [];
     }
 
     /// <summary>The days whose NBU rates the dividends need.</summary>

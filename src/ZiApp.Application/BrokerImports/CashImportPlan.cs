@@ -115,9 +115,9 @@ public sealed class CashImportPlan
         ArgumentNullException.ThrowIfNull(statement);
         decimal cash = statement.OpeningUsd;
         DateOnly? negative = null;
-        var changes = statement.Movements.Select(item => (At: item.EffectiveAtUtc, Usd: PerformanceCash.Of(item)))
+        var changes = statement.Movements.Select(item => (At: item.EffectiveAtUtc, Usd: CashEffect.Of(item)))
             .Concat(trades.Where(trade => trade.ExecutedAtUtc > statement.OpeningAtUtc)
-                .Select(trade => (At: trade.ExecutedAtUtc, Usd: PerformanceCash.Of(trade))));
+                .Select(trade => (At: trade.ExecutedAtUtc, Usd: CashEffect.Of(trade))));
         foreach (var day in changes.GroupBy(item => DateOnly.FromDateTime(item.At.UtcDateTime)).OrderBy(group => group.Key))
         {
             cash += day.Sum(item => item.Usd);

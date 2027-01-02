@@ -16,7 +16,7 @@ namespace ZiApp.IntegrationTests;
 
 public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
-    private static readonly string[] SharedControllers = ["Account", "AdminAccounts", "AdminVersion", "Auth", "InstrumentImports", "Instruments", "Splits"];
+    private static readonly string[] SharedControllers = ["Account", "AdminAccounts", "AdminVersion", "Auth", "InstrumentImports", "Instruments", "MarketPrices", "Splits"];
 
     [Fact]
     public void EveryPortfolioEndpointRequiresTheUserRole()

@@ -38,6 +38,9 @@ An invented example:
   "payments": [
     { "date": "2025-06-02", "symbol": "DEMO", "receivedUsd": "8.5", "withheldUsd": "1.5", "beforeTaxUsd": "10", "rateToUah": "41.5", "beforeTaxUah": "415" },
     { "date": "2024-12-20", "symbol": "DEMO", "receivedUsd": "4.25", "withheldUsd": "0.75", "beforeTaxUsd": "5", "rateToUah": "42.5", "beforeTaxUah": "212.5" }
+  ],
+  "bars": [
+    { "from": "2024-12-01", "to": "2024-12-31", "receivedUsd": "4.25" }
   ]
 }
 ```
@@ -53,6 +56,8 @@ An invented example:
   positive `receivedUsd` and the same amount as a negative `withheldUsd`. It has nothing before tax, so it is 0 UAH and needs no
   rate. Both count on the day on which they happened.
 - `symbol` and `name` are null for dividends entered by hand without an asset.
+- `bars` is for a chart. It lists `receivedUsd` by month, oldest first, also for months without dividends. More than 24 months become
+  quarters, and more than 72 become years. It is empty when there would be only one bar. The example shows only the first one.
 - Years and payments start with the newest. Assets start with the largest amount before tax.
 - `knownThrough` is the last confirmed day of dividends, or null when none are confirmed. `knownFrom` is the day of the opening
   balance, because earlier dividends are missing. It is null when the statement opens with 0 USD.

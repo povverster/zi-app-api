@@ -41,7 +41,7 @@ public sealed record BalanceComparison(DateOnly? DepositsKnownFrom, DateOnly? De
         ArgumentNullException.ThrowIfNull(records);
         // The owner records a day, not a time, so a deposit belongs to the record of its day.
         var flows = (cash?.Movements ?? []).Where(item => item.Kind is CashMovementKind.Deposit or CashMovementKind.Withdrawal)
-            .Select(item => (Date: Day(item.EffectiveAtUtc), Usd: PerformanceCash.Of(item))).ToList();
+            .Select(item => (Date: Day(item.EffectiveAtUtc), Usd: CashEffect.Of(item))).ToList();
         var (rows, summary) = Follow(records, flows);
         // A month without a record can still have one shortly before and after it.
         var days = new List<DateOnly>();

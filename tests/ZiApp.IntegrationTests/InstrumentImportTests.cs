@@ -131,10 +131,6 @@ public sealed class InstrumentImportTests(ApiFixture fixture) : IClassFixture<Ap
             db.AddRange(original, new StockSplit(Guid.CreateVersion7(), removed.Id, time, 3m, 1m, original.FifoOrderId, "2025-01-02T21:00:00Z",
                 null, time, "https://example.test/split", original.Id, "Wrong ratio"));
             await db.SaveChangesAsync();
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO daily_closes (id, series, instrument_id, currency, source, source_symbol, session_date, closed_at_utc, revision, level)
-                VALUES ({Guid.CreateVersion7()}, 'RawSecurity', {removed.Id}, 'USD', 'test', {removed.Symbol}, {new DateOnly(2025, 1, 2)}, {time}, 1, 10)
-                """);
         }
 
         string added = Symbol();
