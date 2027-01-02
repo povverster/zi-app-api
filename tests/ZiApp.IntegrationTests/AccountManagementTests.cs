@@ -43,6 +43,36 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
     [Theory]
     [InlineData(AccountRole.User)]
     [InlineData(AccountRole.SuperAdmin)]
+    public async Task OwnLanguageChangesWithoutPasswordAndKeepsEverySession(AccountRole role)
+    {
+        TestAccount user = await CreateAccountAsync(role);
+        using HttpClient client = await SignInAsync(user.Email);
+        using HttpClient other = await SignInAsync(user.Email);
+
+        await CheckLanguageAsync(client, "/api/account", user.Email, role);
+
+        Assert.Equal("Ukrainian", Language(await MeAsync(client)));
+        Assert.Equal("Ukrainian", Language(await MeAsync(other)));
+    }
+
+    [Fact]
+    public async Task AdministratorChangesTheLanguageOfAnotherPersonWithoutEndingTheSession()
+    {
+        TestAccount user = await CreateAccountAsync();
+        using HttpClient admin = await SignInAsync(ApiFixture.AdminEmail, ApiFixture.AdminPassword);
+        using HttpClient client = await SignInAsync(user.Email);
+        string path = $"/api/admin/accounts/{user.Id}";
+
+        await CheckLanguageAsync(admin, path, user.Email, AccountRole.User);
+
+        Assert.Equal("Ukrainian", Language(await ExpectAsync(admin, HttpMethod.Get, path, null, HttpStatusCode.OK)));
+        Assert.Equal("Ukrainian", Language(await MeAsync(client)));
+        Assert.Equal("English", Language(await MeAsync(admin)));
+    }
+
+    [Theory]
+    [InlineData(AccountRole.User)]
+    [InlineData(AccountRole.SuperAdmin)]
     public async Task OwnPersonalSettingsAreKeptWithTheAccountAndStayPrivate(AccountRole role)
     {
         TestAccount user = await CreateAccountAsync(role);
@@ -646,6 +676,30 @@ public sealed class AccountManagementTests(ApiFixture fixture) : IClassFixture<A
         using HttpClient client = CreateClient();
         return await StatusAsync(client, HttpMethod.Post, "/api/auth/login", new { email, password });
     }
+
+    /// <summary>Ends with Ukrainian. A request without a language, as older clients send it, changes nothing.</summary>
+    private static async Task CheckLanguageAsync(HttpClient client, string path, string email, AccountRole role)
+    {
+        object Body(object? preferredLanguage) =>
+            new { displayName = "Test Investor", email, role = role.ToString(), preferredLanguage };
+        foreach (string language in new[] { "Russian", "English", "Ukrainian" })
+        {
+            JsonElement saved = await ExpectAsync(client, HttpMethod.Put, path, Body(language), HttpStatusCode.OK);
+            Assert.Equal(language, Language(saved));
+        }
+
+        foreach (object wrong in new object[] { "French", "", 0, 4 })
+        {
+            await ExpectAsync(client, HttpMethod.Put, path, Body(wrong), HttpStatusCode.BadRequest);
+        }
+
+        await ExpectAsync(client, HttpMethod.Put, path, Body(null), HttpStatusCode.OK);
+        JsonElement unchanged = await ExpectAsync(client, HttpMethod.Put, path,
+            new { displayName = "Test Investor", email, role = role.ToString() }, HttpStatusCode.OK);
+        Assert.Equal("Ukrainian", Language(unchanged));
+    }
+
+    private static string? Language(JsonElement account) => account.GetProperty("preferredLanguage").GetString();
 
     private static (string? Mode, string? Theme, int? Hue) Settings(JsonElement account)
     {

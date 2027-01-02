@@ -36,7 +36,8 @@ public sealed class AccountController(
 
         return await FinishAsync(
             await accounts.UpdateOwnAsync(
-                accountId, request.DisplayName, request.Email, request.CurrentPassword, cancellationToken),
+                accountId, request.DisplayName, request.Email, request.PreferredLanguage, request.CurrentPassword,
+                cancellationToken),
             "details changed");
     }
 

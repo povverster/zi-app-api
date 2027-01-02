@@ -81,7 +81,8 @@ public sealed class AdminAccountsController(
         CancellationToken cancellationToken)
     {
         return ChangeAsync(id, $"details saved with role {request.Role}", administratorId => accounts.UpdateOtherAsync(
-            administratorId, id, request.DisplayName, request.Email, request.Role, cancellationToken), cancellationToken);
+            administratorId, id, request.DisplayName, request.Email, request.Role, request.PreferredLanguage, cancellationToken),
+            cancellationToken);
     }
 
     [HttpPost("{id:guid}/password")]

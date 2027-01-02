@@ -443,6 +443,7 @@ Hryvnia amounts, the year filter and bulk NBU rates for dividends verified on 20
 Trade history sorting and filters, and the trades and splits in holdings, verified on 2027-01-01 with a Release build, EF model check, 296 unit tests and 312 integration tests on disposable databases. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
 Dividends by asset in the tax report verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 327 integration tests on disposable databases. No new migration.
+Changing the preferred language verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 330 integration tests on disposable databases. No new migration.
 
 Personal settings verified on 2027-01-02 with a Release build, EF model check, 300 unit tests and 326 integration tests on disposable databases. Migration `20270101225510_AddPersonalization`. A migration test that needs an account in an older database uses `OlderDatabase.AddOwnerAsync`, because the current model writes the newest columns.
 

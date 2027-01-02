@@ -22,6 +22,7 @@ public sealed class AccountManagementService(
         Guid accountId,
         string displayName,
         string email,
+        SupportedLanguage? preferredLanguage,
         string? currentPassword,
         CancellationToken cancellationToken = default)
     {
@@ -39,7 +40,8 @@ public sealed class AccountManagementService(
                 return passwordError;
             }
 
-            return await UpdateDetailsAsync(user, displayName, email, user.Account.Role, cancellationToken);
+            return await UpdateDetailsAsync(
+                user, displayName, email, user.Account.Role, preferredLanguage, cancellationToken);
         }, cancellationToken);
     }
 
@@ -109,11 +111,12 @@ public sealed class AccountManagementService(
         string displayName,
         string email,
         AccountRole role,
+        SupportedLanguage? preferredLanguage,
         CancellationToken cancellationToken = default)
     {
         return ChangeOtherAsync(administratorId, accountId, async user =>
             AreValidDetails(displayName, email) && Enum.IsDefined(role)
-                ? await UpdateDetailsAsync(user, displayName, email, role, cancellationToken)
+                ? await UpdateDetailsAsync(user, displayName, email, role, preferredLanguage, cancellationToken)
                 : AccountError.InvalidDetails,
             cancellationToken);
     }
@@ -353,6 +356,7 @@ public sealed class AccountManagementService(
         string displayName,
         string email,
         AccountRole role,
+        SupportedLanguage? preferredLanguage,
         CancellationToken cancellationToken)
     {
         email = email.Trim();
@@ -385,6 +389,7 @@ public sealed class AccountManagementService(
 
         user.Account.UpdateProfile(displayName, email);
         user.Account.ChangeRole(role);
+        user.Account.ChangeLanguage(preferredLanguage ?? user.Account.PreferredLanguage);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         if (role != previousRole)

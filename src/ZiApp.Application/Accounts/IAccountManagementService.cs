@@ -39,11 +39,12 @@ public sealed record AccountResult<T>(T? Value, AccountError? Error = null)
 /// </summary>
 public interface IAccountManagementService
 {
-    /// <summary>The current password is needed only when the email changes.</summary>
+    /// <summary>The current password is needed only when the email changes. Without a language it stays the same.</summary>
     Task<AccountResult<UserAccount>> UpdateOwnAsync(
         Guid accountId,
         string displayName,
         string email,
+        SupportedLanguage? preferredLanguage,
         string? currentPassword,
         CancellationToken cancellationToken = default);
 
@@ -71,12 +72,14 @@ public interface IAccountManagementService
         Guid accountId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Without a language it stays the same.</summary>
     Task<AccountResult<AccountDetails>> UpdateOtherAsync(
         Guid administratorId,
         Guid accountId,
         string displayName,
         string email,
         AccountRole role,
+        SupportedLanguage? preferredLanguage,
         CancellationToken cancellationToken = default);
 
     Task<AccountResult<AccountDetails>> ResetPasswordAsync(
