@@ -30,7 +30,48 @@ public sealed class PortfolioBalanceTests
             // 1650 grows by 10%. The deposit arrives halfway, at an estimated level of 5775, and buys 0.02 of the index.
             new(new(2025, 3, 3), "1900", "6050", "115.5", "1936", "-36"),
         ], result.Records);
-        Assert.Equal(new("1000", "665.5", "1665.5", "1900", "234.5", "14.08", "1936", "270.5", "16.24", "-36", "21"), result.Summary);
+        Assert.Equal(new(new(2025, 1, 1), new(2025, 3, 3), "1000", "665.5", "1665.5", "1900", "234.5", "14.08", "1936", "270.5", "16.24", "-36", "21"), result.Summary);
+    }
+
+    [Fact]
+    public void APeriodStartsAgainWithItsOwnFirstBalance()
+    {
+        var cash = Cash(0m, (CashMovementKind.Deposit, 550m, "2025-02-01T12:00:00Z"), (CashMovementKind.Deposit, 115.5m, "2025-02-16T12:00:00Z"));
+        var result = BalanceComparison.From(Records, cash, new(new(2025, 2, 1), new(2025, 2, 28)));
+
+        // 1600 grows by 10%, and the later deposit grows from 5775 to 6050. The deposit of the first day is in the balance.
+        Assert.Equal(new(new(2025, 2, 1), new(2025, 3, 3), "1600", "115.5", "1715.5", "1900", "184.5", "10.75", "1881", "165.5", "9.65", "19", "10"), result.Summary);
+        // The list still follows the money from the first record.
+        Assert.Equal(["1000", "1650", "1936"], result.Records.Select(item => item.IndexBalanceUsd));
+        Assert.Equal(
+        [
+            new(new(2025, 1, 1), new(2025, 12, 31)), new(new(2025, 1, 1), new(2025, 3, 31)),
+            new(new(2025, 2, 1), new(2025, 2, 28)), new(new(2025, 1, 1), new(2025, 1, 31)),
+        ], result.Periods);
+    }
+
+    [Theory]
+    // The nearest records, also a little outside the period.
+    [InlineData("2026-01-01", "2026-12-31", "2026-01-01", "2027-01-02")]
+    [InlineData("2026-10-01", "2026-12-31", "2026-10-05", "2027-01-02")]
+    [InlineData("2026-11-01", "2026-11-30", "2026-10-31", "2026-12-02")]
+    // The next period continues from the same record.
+    [InlineData("2026-12-01", "2026-12-31", "2026-12-02", "2027-01-02")]
+    // Two records are equally near, so the period does not become shorter.
+    [InlineData("2026-12-22", "2026-12-31", "2026-12-20", "2027-01-02")]
+    [InlineData("2026-12-01", "2026-12-22", "2026-12-02", "2026-12-24")]
+    // One record is not a result, and a record far from the period is not its balance.
+    [InlineData("2027-01-01", "2027-12-31", null, null)]
+    [InlineData("2026-04-01", "2026-06-30", null, null)]
+    [InlineData("2025-01-01", "2025-12-31", null, null)]
+    [InlineData("2026-12-24", "2026-12-24", null, null)]
+    public void APeriodUsesTheRecordsNearestToItsEnds(string from, string to, string? first, string? last)
+    {
+        static DateOnly Date(string text) => DateOnly.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+        var records = "2026-01-01 2026-10-05 2026-10-31 2026-12-02 2026-12-20 2026-12-24 2027-01-02".Split(' ')
+            .Select(text => new PortfolioBalance { PortfolioId = Portfolio, Date = Date(text), BalanceUsd = 1m, IndexLevel = 5000m }).ToList();
+        var summary = BalanceComparison.From(records, null, new(Date(from), Date(to))).Summary;
+        Assert.Equal((first, last), (summary?.From.ToString("O", null), summary?.To.ToString("O", null)));
     }
 
     [Fact]

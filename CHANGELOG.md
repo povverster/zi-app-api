@@ -11,6 +11,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Changed
 
+- Trade history is filtered by `from` and `to`, two calendar days of the broker, instead of `year`. `periods` replaces `years` and lists the years, quarters and months with trades. Deploy the matching web release right after the API.
+
 - Importing deposits and dividends confirms them [through the day before the export](docs/imports/cash-import.md#how-movements-are-matched), not only through the last operation in the file. The preview has the new field `knownThroughUtc`.
 
 - `create-user` now says **Administrator** instead of `SuperAdmin`, and the guides use the same name. The role value in the API and the database stays `SuperAdmin`.
@@ -38,6 +40,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 - Removed the `BootstrapAdmin` settings that created the first administrator at startup. Use `create-user <email> <display name> --admin` instead. Leftover `BootstrapAdmin__*` variables are ignored and can be deleted. Existing accounts are unchanged.
 
 ### Added
+
+- The comparison with the S&P 500 can be limited to a period with [`from` and `to`](docs/portfolios/balance-records.md#one-period). It starts again with the balance at the beginning of the period. `periods` lists the years, quarters and months that have a result.
 
 - The API has a [version](docs/ci-cd.md#version), now 1.1.0. `GET /api/admin/version` returns it to administrators.
 

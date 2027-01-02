@@ -1,4 +1,5 @@
 using ZiApp.Application.Ledger;
+using ZiApp.Application.Portfolios;
 using ZiApp.Domain.Transactions;
 
 namespace ZiApp.Application.Trading;
@@ -16,11 +17,14 @@ public sealed record TradeQuery
     public Guid? InstrumentId { get; init; }
     public TradeSide? Side { get; init; }
 
-    /// <summary>The year of the broker's calendar date.</summary>
-    public int? Year { get; init; }
+    /// <summary>The first day, as the broker's calendar date.</summary>
+    public DateOnly? From { get; init; }
+
+    /// <summary>The last day, as the broker's calendar date.</summary>
+    public DateOnly? To { get; init; }
 
     public bool IsValid => TradingValidation.IsPageValid(Page, PageSize) && Enum.IsDefined(Sort)
-        && (Side is not { } side || Enum.IsDefined(side));
+        && (Side is not { } side || Enum.IsDefined(side)) && !(From > To);
 }
 
 /// <summary>A trade with everything that a history row shows.</summary>
@@ -50,7 +54,7 @@ public sealed record TradeListItem : TradeDetails
 
 public sealed record TradeAsset(Guid Id, string Symbol);
 
-/// <param name="Years">The years of all trades in the list before it is filtered, newest first.</param>
+/// <param name="Periods">The calendar years, quarters and months of all trades in the list before it is filtered, newest first.</param>
 /// <param name="Assets">The assets of all trades in the list before it is filtered.</param>
 public sealed record TradeHistory(IReadOnlyList<TradeListItem> Items, int Page, int PageSize, int TotalCount,
-    IReadOnlyList<int> Years, IReadOnlyList<TradeAsset> Assets);
+    IReadOnlyList<DayPeriod> Periods, IReadOnlyList<TradeAsset> Assets);

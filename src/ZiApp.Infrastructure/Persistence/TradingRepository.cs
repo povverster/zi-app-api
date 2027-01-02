@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 using Npgsql;
 
+using ZiApp.Application.Portfolios;
 using ZiApp.Application.Trading;
 using ZiApp.Domain.Instruments;
 using ZiApp.Domain.Transactions;
@@ -108,10 +109,12 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
                 Amount = item.Quantity * item.UnitPriceUsd,
                 Rate = item.ExchangeRate == null ? null : item.ExchangeRate.RateToUah,
             });
-        var years = await all.Select(row => new
+        // The broker's calendar date is the start of the recorded text, such as 2025-12-31T23:00:00-05:00.
+        var months = await all.Select(row => new
         {
-            Original = row.Trade.ExecutedAtOriginal == null ? null : row.Trade.ExecutedAtOriginal.Substring(0, 4),
+            Original = row.Trade.ExecutedAtOriginal == null ? null : row.Trade.ExecutedAtOriginal.Substring(0, 7),
             row.Trade.ExecutedAtUtc.Year,
+            row.Trade.ExecutedAtUtc.Month,
         }).Distinct().ToListAsync(cancellationToken);
         var assets = await all.Select(row => new { row.Trade.InstrumentId, row.Symbol }).Distinct()
             .OrderBy(row => row.Symbol).ToListAsync(cancellationToken);
@@ -119,19 +122,29 @@ public sealed class TradingRepository(ApplicationDbContext db) : ITradingReposit
         var rows = all;
         if (query.InstrumentId is { } instrumentId) { rows = rows.Where(row => row.Trade.InstrumentId == instrumentId); }
         if (query.Side is { } side) { rows = rows.Where(row => row.Trade.Side == side); }
-        if (query.Year is { } year)
+        if (query.From is { } from)
         {
-            string original = string.Create(CultureInfo.InvariantCulture, $"{year:0000}-%");
-            rows = rows.Where(row => row.Trade.ExecutedAtOriginal == null ? row.Trade.ExecutedAtUtc.Year == year
-                : EF.Functions.Like(row.Trade.ExecutedAtOriginal, original));
+            string text = from.ToString("O", CultureInfo.InvariantCulture);
+            var utc = new DateTimeOffset(from, TimeOnly.MinValue, TimeSpan.Zero);
+            rows = rows.Where(row => row.Trade.ExecutedAtOriginal == null ? row.Trade.ExecutedAtUtc >= utc
+                : row.Trade.ExecutedAtOriginal.Substring(0, 10).CompareTo(text) >= 0);
+        }
+
+        if (query.To is { } to)
+        {
+            string text = to.ToString("O", CultureInfo.InvariantCulture);
+            // The last moment that PostgreSQL can tell apart from the next day.
+            var utc = new DateTimeOffset(to, TimeOnly.MaxValue, TimeSpan.Zero);
+            rows = rows.Where(row => row.Trade.ExecutedAtOriginal == null ? row.Trade.ExecutedAtUtc <= utc
+                : row.Trade.ExecutedAtOriginal.Substring(0, 10).CompareTo(text) <= 0);
         }
 
         int count = await rows.CountAsync(cancellationToken);
         var items = await Sorted(rows, query).Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(cancellationToken);
         return new(items.Select(row => new TradeListItem(row.Trade, row.Symbol, row.Rate)).ToList(),
             query.Page, query.PageSize, count,
-            years.Select(row => int.TryParse(row.Original, NumberStyles.None, CultureInfo.InvariantCulture, out int year) ? year : row.Year)
-                .Distinct().OrderDescending().ToList(),
+            DayPeriod.Around(months.Select(row => DateOnly.TryParseExact(row.Original + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var day) ? day : new(row.Year, row.Month, 1))).ToList(),
             assets.Select(row => new TradeAsset(row.InstrumentId, row.Symbol)).ToList());
     }
 

@@ -11,12 +11,12 @@ public sealed class PortfolioBalanceRepository(ApplicationDbContext db) : IPortf
 {
     private DbSet<PortfolioBalance> Balances => db.Set<PortfolioBalance>();
 
-    public async Task<BalanceResult> GetAsync(Guid owner, Guid portfolioId, CancellationToken cancellationToken)
+    public async Task<BalanceResult> GetAsync(Guid owner, Guid portfolioId, DayPeriod? period, CancellationToken cancellationToken)
     {
         // Records and deposits must come from the same moment.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         return await db.Portfolios.AnyAsync(x => x.Id == portfolioId && x.OwnerAccountId == owner, cancellationToken)
-            ? await CompareAsync(portfolioId, cancellationToken)
+            ? await CompareAsync(portfolioId, period, cancellationToken)
             : new(null, BalanceError.NotFound);
     }
 
@@ -63,16 +63,16 @@ public sealed class PortfolioBalanceRepository(ApplicationDbContext db) : IPortf
         var saved = await Balances.SingleOrDefaultAsync(x => x.PortfolioId == portfolioId && x.Date == day, cancellationToken);
         if (change(saved) is { } error) { return new(null, error); }
         await db.SaveChangesAsync(cancellationToken);
-        var result = await CompareAsync(portfolioId, cancellationToken);
+        var result = await CompareAsync(portfolioId, null, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
 
-    private async Task<BalanceResult> CompareAsync(Guid portfolioId, CancellationToken cancellationToken)
+    private async Task<BalanceResult> CompareAsync(Guid portfolioId, DayPeriod? period, CancellationToken cancellationToken)
     {
         var records = await Balances.AsNoTracking().Where(x => x.PortfolioId == portfolioId).OrderBy(x => x.Date).ToListAsync(cancellationToken);
         var cash = await db.Set<PortfolioCashStatement>().AsNoTracking().Include(x => x.Movements)
             .Where(x => x.PortfolioId == portfolioId).OrderByDescending(x => x.Revision).FirstOrDefaultAsync(cancellationToken);
-        return new(BalanceComparison.From(records, cash));
+        return new(BalanceComparison.From(records, cash, period));
     }
 }

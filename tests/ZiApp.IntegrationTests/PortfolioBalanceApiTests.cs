@@ -33,6 +33,20 @@ public sealed partial class PortfolioTests
         Assert.Equal(("1550", "50", "3.23", new DateOnly(2025, 2, 1)),
             (compared.Summary!.ContributedUsd, compared.Summary.GainUsd, compared.Summary.GainPercent, compared.DepositsKnownThrough));
 
+        // A period limits only the summary.
+        await ChangeBalanceAsync(owner, path, new NewBalanceInput(new(2025, 3, 1), "1680", "5500"));
+        var february = (await owner.Client.GetFromJsonAsync<BalanceComparison>(path + "?from=2025-02-01&to=2025-02-28"))!;
+        Assert.Equal((3, 4, new DateOnly(2025, 2, 1), new DateOnly(2025, 3, 1), "1600", "80", "1600"), (february.Records.Count, february.Periods.Count,
+            february.Summary!.From, february.Summary.To, february.Summary.StartUsd, february.Summary.GainUsd, february.Summary.IndexBalanceUsd));
+        Assert.Null((await owner.Client.GetFromJsonAsync<BalanceComparison>(path + "?from=2024-01-01&to=2024-12-31"))!.Summary);
+        foreach (string query in new[] { "from=2025-02-01", "to=2025-02-01", "from=2025-02-02&to=2025-02-01" })
+        {
+            using var half = await owner.Client.GetAsync(path + "?" + query);
+            await AssertBalanceProblemAsync(half, HttpStatusCode.BadRequest, "InvalidPeriod");
+        }
+
+        await ChangeBalanceAsync(owner, path + "/2025-03-01/delete", null);
+
         using var taken = await owner.SendAsync(HttpMethod.Post, path, new NewBalanceInput(new(2025, 2, 1), "1", "5500"));
         await AssertBalanceProblemAsync(taken, HttpStatusCode.Conflict, "DateTaken");
         var changed = await ChangeBalanceAsync(owner, path + "/2025-02-01", new BalanceInput("1700.5", "5600"), HttpMethod.Put);

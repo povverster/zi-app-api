@@ -39,6 +39,26 @@ An invented example with a deposit on the day of the second record and one halfw
 | 2025-02-01 | 1600 | 5500 | 550 | 1000 × 1.1 + 550 = 1650 | −50 |
 | 2025-03-03 | 1900 | 6050 | 115.5 | 1650 × 1.1 + 115.5 × 6050 / 5775 = 1936 | −36 |
 
+### One period
+
+`GET …/balances?from=2025-02-01&to=2025-02-28` limits `summary` to these days, both included. `records` stay complete.
+
+- Records are made only from time to time, so the period starts with the record nearest to `from` and ends with the one
+  nearest to `to`. They can be up to 15 days outside the period. Of two equally near records the outer one counts,
+  so one month continues where the previous one ended.
+- The index starts again with the balance at the beginning of the period. Deposits up to that day are part of it.
+- `summary.from` and `summary.to` are the days of the two records.
+- `summary` is null when the period does not have two records.
+
+In the example, February 2025 goes from the second record to the third:
+
+| | Start | Deposits | End | Gain |
+| --- | --- | --- | --- | --- |
+| Portfolio | 1600 | 115.5 | 1900 | 184.5 |
+| S&P 500 | 1600 | 115.5 | 1600 × 1.1 + 115.5 × 6050 / 5775 = 1881 | 165.5 |
+
+`periods` lists the calendar years, quarters and months that have a summary, newest first, with their first and last days.
+
 ### Missing deposits
 
 A deposit that ZiApp does not know looks like a gain. The response therefore says which days are covered:
@@ -55,7 +75,7 @@ Every call returns the whole comparison, because one record changes all later on
 
 | Method | Path | Body |
 | --- | --- | --- |
-| GET | `/api/portfolios/{portfolioId}/balances` | |
+| GET | `/api/portfolios/{portfolioId}/balances`, optionally with `?from=` and `to=` | |
 | POST | `/api/portfolios/{portfolioId}/balances` | `date`, `balanceUsd`, `indexLevel` |
 | PUT | `/api/portfolios/{portfolioId}/balances/{date}` | `balanceUsd`, `indexLevel` |
 | POST | `/api/portfolios/{portfolioId}/balances/{date}/delete` | |
@@ -76,8 +96,13 @@ The first two records of the example return:
       "indexBalanceUsd": "1650", "differenceUsd": "-50"
     }
   ],
+  "periods": [
+    { "from": "2025-01-01", "to": "2025-12-31" },
+    { "from": "2025-01-01", "to": "2025-03-31" },
+    { "from": "2025-01-01", "to": "2025-01-31" }
+  ],
   "summary": {
-    "startUsd": "1000", "depositsUsd": "550", "contributedUsd": "1550", "balanceUsd": "1600",
+    "from": "2025-01-01", "to": "2025-02-01", "startUsd": "1000", "depositsUsd": "550", "contributedUsd": "1550", "balanceUsd": "1600",
     "gainUsd": "50", "gainPercent": "3.23", "indexBalanceUsd": "1650", "indexGainUsd": "100",
     "indexGainPercent": "6.45", "differenceUsd": "-50", "indexChangePercent": "10"
   }
@@ -89,6 +114,7 @@ The first two records of the example return:
 | Status and code | Meaning |
 | --- | --- |
 | 400 `InvalidInput` | A value breaks the rules above |
+| 400 `InvalidPeriod` | Only one of `from` and `to` is there, or `from` is after `to` |
 | 404 | The portfolio or the record does not exist, or belongs to someone else |
 | 409 `DateTaken` | This day already has a record. Change it with `PUT` |
 | 409 `Archived` | Restore the portfolio first. Reading still works |

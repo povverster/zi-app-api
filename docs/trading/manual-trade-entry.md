@@ -56,11 +56,11 @@ The trade list takes these optional parameters. They cover all pages, not only t
 | `descending` | `true` turns the order around. The default is `false`, so the oldest trade comes first |
 | `instrumentId` | Only this asset |
 | `side` | `Buy` or `Sell` |
-| `year` | The year of the calendar date that the broker recorded. Older trades without it use the stored UTC date |
+| `from`, `to` | The first and the last day, such as `2025-12-31`, both included. Each works alone. They compare the calendar date that the broker recorded. Older trades without it use the stored UTC date |
 | `includeSuperseded` | `true` adds replaced and deleted trades |
 
 Dates sort by execution instant, FIFO ordering ID, then record ID. Trades that are equal in another column start with the
-newest. An unknown `sort` or `side` is `400`.
+newest. An unknown `sort` or `side`, or a `from` after `to`, is `400`.
 
 Each item is the trade with three more fields:
 
@@ -68,7 +68,8 @@ Each item is the trade with three more fields:
 - `amountUsd` is quantity times price in whole cents, without the fee. It is null only when the result is too large to calculate.
 - `rateToUah` is the attached NBU rate, or null while the trade has none. Check `rateStatus` before relying on it.
 
-`years` and `assets` (with `id` and `symbol`) list the choices for the filters. The filters do not shorten them.
+`periods` lists the calendar years, quarters and months that have trades, newest first, with their first and last days (`from`, `to`).
+`assets` lists the assets with `id` and `symbol`. The filters do not shorten these lists.
 
 Create an instrument:
 
