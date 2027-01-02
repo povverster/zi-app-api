@@ -27,25 +27,27 @@ public sealed class Freedom24PriceClient(HttpClient httpClient) : IMarketPriceCl
         });
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(Limit);
+        int? status = null;
         try
         {
             using var response = await httpClient.PostAsync(Source, content, timeout.Token);
-            if (!response.IsSuccessStatusCode) { return new(null, MarketPriceError.Unavailable); }
-            if (response.Content.Headers.ContentLength > MaximumBytes) { return new(null, MarketPriceError.InvalidResponse); }
+            status = (int)response.StatusCode;
+            if (!response.IsSuccessStatusCode) { return new(null, MarketPriceError.Unavailable, status); }
+            if (response.Content.Headers.ContentLength > MaximumBytes) { return new(null, MarketPriceError.InvalidResponse, status); }
             await response.Content.LoadIntoBufferAsync(MaximumBytes, timeout.Token);
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(timeout.Token),
                 new JsonDocumentOptions { MaxDepth = 16 }, timeout.Token);
-            return Read(symbol, document.RootElement);
+            return Read(symbol, document.RootElement) with { HttpStatus = status };
         }
         catch (Exception error) when (error is HttpRequestException or IOException
             || (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return new(null, MarketPriceError.Unavailable);
+            return new(null, MarketPriceError.Unavailable, status);
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException or KeyNotFoundException or FormatException
             or ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
-            return new(null, MarketPriceError.InvalidResponse);
+            return new(null, MarketPriceError.InvalidResponse, status);
         }
     }
 

@@ -130,6 +130,66 @@ public sealed partial class PortfolioTests
             (await store.GetAsync([symbol + ".US"], ValueDay, CancellationToken.None)).Select(item => item.CloseUsd).ToList();
     }
 
+    [Fact]
+    public async Task AdministratorsReadHowTheSourceAnswered()
+    {
+        string symbol = "L" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant() + ".US";
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IMarketCloseStore>();
+        // Midnight in Kyiv is 22:00 UTC in winter.
+        var night = new DateTimeOffset(DateTimeOffset.UtcNow.Year, 1, 9, 22, 0, 0, TimeSpan.Zero).AddYears(-1);
+        await AddAsync(night.AddDays(-40), null, 200, 9);
+        await AddAsync(night.AddMinutes(-1), MarketPriceError.Unavailable, 403, 0);
+        await AddAsync(night, MarketPriceError.UnknownSymbol, 200, 0);
+        await AddAsync(night.AddHours(1), null, 200, 7);
+
+        using var owner = await CreateActorAsync();
+        using var admin = await CreateActorAsync(AccountRole.SuperAdmin);
+        foreach (string path in new[] { "state", "answers" })
+        {
+            using var refused = await owner.Client.GetAsync("/api/market-prices/" + path);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        var all = await ReadAsync("");
+        Assert.Equal([7, 0, 0, 9], all.Items.Select(item => item.Days));
+        Assert.Equal(4, all.TotalCount);
+        Assert.Contains(symbol, all.Symbols);
+        Assert.True(all.Since <= night.AddDays(-40));
+        Assert.Equal([403, 200], (await ReadAsync("&outcome=Failed")).Items.Select(item => item.HttpStatus!.Value).Order().Reverse());
+        Assert.Equal(200, Assert.Single((await ReadAsync("&outcome=UnknownSymbol")).Items).HttpStatus);
+        Assert.Equal(403, Assert.Single((await ReadAsync("&outcome=Unavailable")).Items).HttpStatus);
+        Assert.Empty((await ReadAsync("&outcome=InvalidResponse")).Items);
+        Assert.Equal([7, 9], (await ReadAsync("&outcome=Received")).Items.Select(item => item.Days));
+        string day = DateOnly.FromDateTime(night.UtcDateTime).AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal([7, 0], (await ReadAsync($"&from={day}&to={day}")).Items.Select(item => item.Days));
+        var second = await ReadAsync("&page=2&pageSize=3");
+        Assert.Equal((4, 9), (second.TotalCount, Assert.Single(second.Items).Days));
+        foreach (string query in new[] { "page=0", "pageSize=101", "from=2025-02-02&to=2025-02-01", "outcome=Other" })
+        {
+            using var wrong = await admin.Client.GetAsync("/api/market-prices/answers?" + query);
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        var state = await admin.Client.GetFromJsonAsync<MarketPriceState>("/api/market-prices/state", CashJson);
+        Assert.True(state!.Requests >= state.Failed);
+        // Nothing else of the symbol is stored, and an answer alone does not make it an asset.
+        Assert.DoesNotContain(state.Assets, item => item.Symbol == symbol);
+
+        // Answers from before the given time are deleted with the next one.
+        await store.AddAnswerAsync(Answer(night.AddHours(2), null, 200, 5), night, CancellationToken.None);
+        Assert.Equal([5, 7, 0], (await ReadAsync("")).Items.Select(item => item.Days));
+
+        Task AddAsync(DateTimeOffset at, MarketPriceError? error, int status, int days) =>
+            store.AddAnswerAsync(Answer(at, error, status, days), DateTimeOffset.MinValue, CancellationToken.None);
+        MarketPriceAnswer Answer(DateTimeOffset at, MarketPriceError? error, int status, int days) => new()
+        {
+            Id = Guid.CreateVersion7(), Symbol = symbol, AskedAtUtc = at, FromDay = ValueDay, Milliseconds = 120, HttpStatus = status, Error = error, Days = days,
+        };
+        async Task<MarketPriceAnswers> ReadAsync(string query) =>
+            (await admin.Client.GetFromJsonAsync<MarketPriceAnswers>("/api/market-prices/answers?symbol=" + symbol + query, CashJson))!;
+    }
+
     private static List<MarketClose> Closes(string symbol, params decimal[] prices) =>
         prices.Select((price, i) => new MarketClose { Symbol = symbol, Day = ValueDay.AddDays(i), CloseUsd = price }).ToList();
 

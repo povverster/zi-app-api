@@ -11,7 +11,7 @@ ZiApp gets the daily closing prices of stocks and ETFs, and the level of the S&P
 | Account or key | None. Without one the quotes of the current day are 15 minutes late, which does not matter for closing prices |
 | Limit | 100 requests per minute from one address, then status 429 |
 | What ZiApp sends | The symbol of one asset and the first day. Never a name, an account, an amount or a quantity |
-| What ZiApp keeps | One closing price per symbol and day in the table `market_closes` |
+| What ZiApp keeps | One closing price per symbol and day in the table `market_closes`, and [how each request ended](#see-every-answer) for 90 days |
 | Code | `Freedom24PriceClient`, `MarketPriceService` and `MarketPriceWorker` |
 
 **Open question: may the prices be shown to other people?** The documentation has no rule about it. Ask Freedom24 support before
@@ -84,7 +84,8 @@ this symbol again and replaces it.
 3. An unknown symbol or an answer that cannot be read is tried again after three hours.
 
 Meanwhile the stored prices stay in use. People see which prices are old or missing above the sentence about the source, and values
-that need a missing price are not shown. Administrators see the reason on their **Overview**:
+that need a missing price are not shown. Administrators see the reason on their **Overview**, and every request on the page
+**Freedom24 prices**:
 
 | Message | What to do |
 | --- | --- |
@@ -92,8 +93,8 @@ that need a missing price are not shown. Administrators see the reason on their 
 | Freedom24 does not know these symbols | Compare the symbol in the catalog with the one on Freedom24 |
 | ZiApp could not read the answer | The service has probably changed. Compare the documentation with the client |
 
-The reasons are kept in memory, so they are empty for a while after a restart. The log of the API has the same information as
-`No market prices for {Symbol}: {Error}.`
+The reasons on the Overview are kept in memory, so they are empty for a while after a restart. The page **Freedom24 prices** and the log
+of the API keep them. The log says `No market prices for {Symbol}: {Error}.`
 
 `GET /api/market-prices/problems` returns them to administrators:
 
@@ -103,6 +104,33 @@ The reasons are kept in memory, so they are empty for a while after a restart. T
 
 `reason` is `Unavailable`, `UnknownSymbol` or `InvalidResponse`. `pricesThrough` is null without any stored price. Assets that are no
 longer traded are not in this list, because nothing failed.
+
+## See every answer
+
+Administrators open **Freedom24 prices** in the menu. The tab **Assets** shows the newest price of each asset, and **Requests** has
+every request with its answer. Requests can be filtered by asset, result and period.
+
+| Result | What happened |
+| --- | --- |
+| Prices received | The answer had at least one finished trading day |
+| No answer | There was no connection, or nothing came within 20 seconds |
+| Refused | Freedom24 answered with an error status, usually 403 or 429 |
+| Error in the answer | The status was fine, but the answer broke off or had another error than an unknown symbol |
+| Unknown symbol | Freedom24 does not know the symbol |
+| Could not be read | The answer does not look as described above, or has no finished trading day |
+
+Repeated requests have their own rows, so a few **Refused** followed by **Prices received** are normal. Each row has the symbol, the time,
+the first requested day, the number of received trading days, the status and the duration. The answer itself is not stored. Rows older
+than 90 days are deleted when the next one is added.
+
+Two addresses return this to administrators:
+
+- `GET /api/market-prices/state` has the time of the last check since the start of the API, the number of requests and of failed ones
+  in the last 30 days, and every asset with `pricesThrough`, `isOld`, `error` and `askedAtUtc`.
+- `GET /api/market-prices/answers` has one page of requests, the newest first, with all known `symbols` and the oldest time in `since`.
+  The optional filters are `symbol` with the name of the source such as `DEMO.US`, `outcome`, `from` and `to`. `outcome` is `Received`,
+  `Failed` for any error, or one of the three reasons above. `from` and `to` are days in Kyiv. `page` and `pageSize` work as in other
+  lists, with up to 100 rows.
 
 ## If Freedom24 stops this service
 
@@ -120,7 +148,8 @@ These were compared on 2027-01-02:
 ## Storage and tests
 
 The migration `20270102124428_AddMarketCloses` creates `market_closes` with the symbol, the day and the price in dollars. It removes
-the older table `daily_closes`, which was never filled, and stops if someone added rows there.
+the older table `daily_closes`, which was never filled, and stops if someone added rows there. The migration
+`20270102153510_AddMarketPriceAnswers` adds `market_price_answers` with the requests. Its downgrade deletes only them.
 
-`Freedom24PriceClientTests` read invented answers with every special case above. `MarketPriceServiceTests` cover the repeats, the pauses
-and the splits. No test sends a request to Freedom24, and the worker does not run in the `Testing` environment.
+`Freedom24PriceClientTests` read invented answers with every special case above. `MarketPriceServiceTests` cover the repeats, the pauses,
+the splits and the kept answers. No test sends a request to Freedom24, and the worker does not run in the `Testing` environment.

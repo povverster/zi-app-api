@@ -25,6 +25,8 @@ public sealed class MarketPriceService(IMarketCloseStore store, IMarketPriceClie
     private static readonly TimeSpan[] BeforeRepeats = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(18)];
     private static readonly TimeSpan AfterUnavailable = TimeSpan.FromMinutes(14);
     private static readonly TimeSpan AfterNothingNew = TimeSpan.FromHours(3);
+    private static readonly TimeSpan KeepAnswers = TimeSpan.FromDays(90);
+    private static readonly TimeSpan CountAnswers = TimeSpan.FromDays(30);
     private static readonly TimeZoneInfo NewYork = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 
     /// <summary>The last Monday to Friday whose trading has ended, with an hour for the final price. It can be a holiday.</summary>
@@ -55,9 +57,30 @@ public sealed class MarketPriceService(IMarketCloseStore store, IMarketPriceClie
             .Select(need => new MarketPriceProblem(need.Symbol, requests.ErrorOf(need.Symbol)!.Value, need.StoredTo)).ToList();
     }
 
+    /// <summary>Every traded asset with its newest price and how the last update ended, for administrators.</summary>
+    public async Task<MarketPriceState> GetStateAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var needs = await store.FindNeedsAsync(cancellationToken);
+        var answers = await store.SummarizeAnswersAsync(now - CountAnswers, cancellationToken);
+        var assets = needs.Select(need =>
+        {
+            var last = answers.LastAnswers.GetValueOrDefault(need.Symbol);
+            // The source is not asked for every asset when it is not available at all. After a restart only the answers are known.
+            var error = requests.ErrorOf(need.Symbol) ?? last?.Error;
+            return new MarketPriceAsset(need.Symbol, need.StoredTo, need.StoredTo is not { } newest || IsOld(newest, error, now), error, last?.AskedAtUtc);
+        });
+        return new(requests.CheckedAtUtc, answers.Requests, answers.Failed, assets.ToList());
+    }
+
+    /// <returns>Null when the query is not valid.</returns>
+    public async Task<MarketPriceAnswers?> ListAnswersAsync(MarketPriceAnswerQuery query, CancellationToken cancellationToken) =>
+        query.IsValid ? await store.ListAnswersAsync(query, cancellationToken) : null;
+
     /// <returns>One entry for every symbol that the source was asked for.</returns>
     public async Task<IReadOnlyList<MarketPriceUpdate>> UpdateAsync(CancellationToken cancellationToken)
     {
+        requests.Checked();
         var last = LastFinishedDay(clock.GetUtcNow());
         var updates = new List<MarketPriceUpdate>();
         int failures = 0;
@@ -85,17 +108,17 @@ public sealed class MarketPriceService(IMarketCloseStore store, IMarketPriceClie
     {
         var start = need.FirstDay.AddDays(-DaysBefore);
         var from = early ? start : need.StoredTo!.Value.AddDays(-DaysBefore);
-        var (closes, error) = await FetchAsync(need.Symbol, from, last, cancellationToken);
+        var (closes, error, _) = await FetchAsync(need.Symbol, from, last, cancellationToken);
         bool replace = early;
-        if (!early && closes is { Count: > 0 } && WasAdjusted(await store.GetAsync([need.Symbol], from, cancellationToken), closes))
+        if (!early && error is null && closes is not null && WasAdjusted(await store.GetAsync([need.Symbol], from, cancellationToken), closes))
         {
             // The source changed its old prices after a split, so the stored ones are of no use any more.
             await Task.Delay(BetweenRequests, clock, cancellationToken);
-            (closes, error) = await FetchAsync(need.Symbol, start, last, cancellationToken);
+            (closes, error, _) = await FetchAsync(need.Symbol, start, last, cancellationToken);
             replace = true;
         }
 
-        if (closes is not { Count: > 0 })
+        if (closes is null || error is not null)
         {
             error ??= MarketPriceError.InvalidResponse;
             requests.Failed(need.Symbol, error.Value, error == MarketPriceError.Unavailable ? AfterUnavailable : AfterNothingNew);
@@ -111,16 +134,32 @@ public sealed class MarketPriceService(IMarketCloseStore store, IMarketPriceClie
 
     private async Task<MarketPriceResult> FetchAsync(string symbol, DateOnly from, DateOnly last, CancellationToken cancellationToken)
     {
-        var result = await client.FetchAsync(symbol, from, cancellationToken);
+        var result = await AskAsync(symbol, from, last, cancellationToken);
         foreach (var pause in BeforeRepeats)
         {
             if (result.Error != MarketPriceError.Unavailable) { break; }
             await Task.Delay(pause, clock, cancellationToken);
-            result = await client.FetchAsync(symbol, from, cancellationToken);
+            result = await AskAsync(symbol, from, last, cancellationToken);
         }
 
+        return result;
+    }
+
+    private async Task<MarketPriceResult> AskAsync(string symbol, DateOnly from, DateOnly last, CancellationToken cancellationToken)
+    {
+        var askedAt = clock.GetUtcNow();
+        long started = clock.GetTimestamp();
+        var result = await client.FetchAsync(symbol, from, cancellationToken);
+        int milliseconds = (int)clock.GetElapsedTime(started).TotalMilliseconds;
         // The price of a day that is not over yet still changes.
-        return result with { Closes = result.Closes?.Where(item => item.Day >= from && item.Day <= last).ToList() };
+        var closes = result.Closes?.Where(item => item.Day >= from && item.Day <= last).ToList();
+        result = result with { Closes = closes, Error = result.Error ?? (closes is { Count: > 0 } ? null : MarketPriceError.InvalidResponse) };
+        await store.AddAnswerAsync(new()
+        {
+            Id = Guid.CreateVersion7(), Symbol = symbol, AskedAtUtc = askedAt, FromDay = from, Milliseconds = milliseconds,
+            HttpStatus = result.HttpStatus, Error = result.Error, Days = closes?.Count ?? 0,
+        }, askedAt - KeepAnswers, cancellationToken);
+        return result;
     }
 
     private static bool WasAdjusted(IReadOnlyList<MarketClose> stored, IReadOnlyList<MarketClose> closes)

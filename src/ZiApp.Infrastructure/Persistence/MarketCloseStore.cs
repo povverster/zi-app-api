@@ -9,6 +9,7 @@ namespace ZiApp.Infrastructure.Persistence;
 public sealed class MarketCloseStore(ApplicationDbContext db) : IMarketCloseStore
 {
     private DbSet<MarketClose> Closes => db.Set<MarketClose>();
+    private DbSet<MarketPriceAnswer> Answers => db.Set<MarketPriceAnswer>();
 
     public async Task<IReadOnlyList<MarketPriceNeed>> FindNeedsAsync(CancellationToken cancellationToken)
     {
@@ -48,5 +49,45 @@ public sealed class MarketCloseStore(ApplicationDbContext db) : IMarketCloseStor
             ON CONFLICT (symbol, day) DO UPDATE SET close_usd = excluded.close_usd
             """, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task AddAnswerAsync(MarketPriceAnswer answer, DateTimeOffset keepFrom, CancellationToken cancellationToken)
+    {
+        await Answers.Where(x => x.AskedAtUtc < keepFrom).ExecuteDeleteAsync(cancellationToken);
+        Answers.Add(answer);
+        await db.SaveChangesAsync(cancellationToken);
+        db.Entry(answer).State = EntityState.Detached;
+    }
+
+    public async Task<MarketPriceSummary> SummarizeAnswersAsync(DateTimeOffset countFrom, CancellationToken cancellationToken)
+    {
+        var counts = await Answers.Where(x => x.AskedAtUtc >= countFrom).GroupBy(x => x.Error != null)
+            .Select(group => new { Failed = group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
+        var last = await Answers.AsNoTracking().GroupBy(x => x.Symbol)
+            .Select(group => group.OrderByDescending(x => x.AskedAtUtc).ThenByDescending(x => x.Id).First()).ToListAsync(cancellationToken);
+        return new(counts.Sum(x => x.Count), counts.Where(x => x.Failed).Sum(x => x.Count), last.ToDictionary(x => x.Symbol));
+    }
+
+    public async Task<MarketPriceAnswers> ListAnswersAsync(MarketPriceAnswerQuery query, CancellationToken cancellationToken)
+    {
+        var symbols = await Answers.Select(x => x.Symbol).Distinct().OrderBy(x => x).ToListAsync(cancellationToken);
+        var since = await Answers.MinAsync(x => (DateTimeOffset?)x.AskedAtUtc, cancellationToken);
+        var found = Answers.AsNoTracking();
+        if (query.Symbol is { Length: > 0 } symbol) { found = found.Where(x => x.Symbol == symbol); }
+        if (query.Start is { } start) { found = found.Where(x => x.AskedAtUtc >= start); }
+        if (query.End is { } end) { found = found.Where(x => x.AskedAtUtc < end); }
+        found = query.Outcome switch
+        {
+            null => found,
+            MarketPriceOutcome.Received => found.Where(x => x.Error == null),
+            MarketPriceOutcome.Failed => found.Where(x => x.Error != null),
+            MarketPriceOutcome.Unavailable => found.Where(x => x.Error == MarketPriceError.Unavailable),
+            MarketPriceOutcome.UnknownSymbol => found.Where(x => x.Error == MarketPriceError.UnknownSymbol),
+            _ => found.Where(x => x.Error == MarketPriceError.InvalidResponse),
+        };
+        int total = await found.CountAsync(cancellationToken);
+        var items = await found.OrderByDescending(x => x.AskedAtUtc).ThenByDescending(x => x.Id)
+            .Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToListAsync(cancellationToken);
+        return new(items, query.Page, query.PageSize, total, symbols, since);
     }
 }

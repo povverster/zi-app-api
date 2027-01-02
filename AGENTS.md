@@ -303,7 +303,7 @@ one stage with relevant tests and a documented acceptance check before moving on
 9. [x] [Portfolio value](docs/performance/portfolio-performance.md) and comparison with the S&P 500.
    - [x] Cash statements with revisions, an opening balance and confirmed days.
    - [x] Daily value, profit, the same money in the index and the share of each asset, for one or all portfolios.
-   - [x] [Closing prices from Freedom24](docs/market-prices/freedom24-prices.md), with repeats and notices. Ask Freedom24 support whether they may be shown to people outside the family.
+   - [x] [Closing prices from Freedom24](docs/market-prices/freedom24-prices.md), with repeats, notices and a page with every answer. Ask Freedom24 support whether they may be shown to people outside the family.
 10. [x] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
     - [x] [Catalog assets from exports](docs/imports/asset-import.md), for administrators.
     - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
@@ -350,6 +350,7 @@ Trade history sorting and filters, and the trades and splits in holdings, verifi
 Import coverage through the day before the export verified on 2027-01-02 with a Release build, 263 unit tests and 279 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
 Periods for dividends verified on 2027-01-02 with a Release build, 274 unit tests and 280 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
 Years to choose from in the tax report verified on 2027-01-02 with a Release build, 274 unit tests and 280 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
+Answers of Freedom24 for administrators verified on 2027-01-02 with a Release build, EF model check, 296 unit tests and 297 integration tests on disposable databases, and the web app's 23 real API browser tests. Migration `20270102153510_AddMarketPriceAnswers`. The tests never ask Freedom24.
 Periods for the S&P 500 comparison and the trade history verified on 2027-01-02 with a Release build, 274 unit tests and 279 integration tests on disposable databases, and the web app's 23 real API browser tests. No new migration.
 API version for administrators verified on 2027-01-02 with a Release build, 250 unit tests and 278 integration tests on disposable databases, the image check, and the web app's 23 real API browser tests. No new migration.
 Annual summaries for any year verified on 2027-01-01 with a Release build, EF model check, 299 unit tests and 314 integration tests on disposable databases. Migration `20270101200520_AllowAnnualSummariesForAnyYear`.
@@ -388,8 +389,8 @@ The current chain is `InitialFoundation`, `InitialInvestmentLedger`,
 `20261002125349_AddSplitManagement`, then `20261002140835_AddDraftTaxReports`,
 then `20261003152645_AddAnnualPreparationDrafts`, then
 `20261004144649_AddConfiguredTaxReports`, then `20261211202733_AddDailyCloses`, then `20261211203520_AddPortfolioCashStatements`, then `20261231094627_AllowSplitsWithoutRecorder`,
-then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`, then `20270102021442_RemoveSavedTaxReports`, then `20270102124428_AddMarketCloses`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
-`AddMarketCloses` replaces the empty table `daily_closes` and stops if it has rows. Its downgrade drops only public prices.
+then `20261231180051_RemoveExchangeCodes`, then `20270101121348_ImportCashOperations`, then `20270101134049_AddPortfolioBalances`, then `20270101200520_AllowAnnualSummariesForAnyYear`, then `20270101225510_AddPersonalization`, then `20270102021442_RemoveSavedTaxReports`, then `20270102124428_AddMarketCloses`, then `20270102153510_AddMarketPriceAnswers`. The upgrade of `RemoveExchangeCodes` stops if two assets share a symbol, and its downgrade writes `UNKNOWN` instead of the removed codes. Cash statement downgrades refuse to erase any saved revision, imported movement or fee. The balance downgrade refuses to erase records.
+`AddMarketCloses` replaces the empty table `daily_closes` and stops if it has rows. Its downgrade drops only public prices. `AddMarketPriceAnswers` adds the requests for prices, and its downgrade deletes them.
 The model snapshot is not another migration. These upgrades preserve existing data, except `RemoveSavedTaxReports`: it drops four tables
 with the old saved reports, and its downgrade creates them empty.
 Manual-trade downgrade blocks loss of pending rates/correction history; NBU downgrade

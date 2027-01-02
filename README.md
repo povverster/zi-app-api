@@ -182,7 +182,7 @@ portfolios and tax rates stay.
 
 For current development state and the exact next stage, read [AGENTS.md](AGENTS.md).
 
-The [portfolio value](docs/performance/portfolio-performance.md) has the daily value, the profit, the same money in the S&P 500 and the share of each asset. The API loads the [closing prices from Freedom24](docs/market-prices/freedom24-prices.md) by itself, without a key. This needs the migration `20270102124428_AddMarketCloses` and outgoing HTTPS to `tradernet.com`. The [cash statement](docs/performance/portfolio-performance.md#portfolio-cash-statements) requires `20261211203520_AddPortfolioCashStatements`, and the [deposit and dividend import](docs/imports/cash-import.md) requires `20270101121348_ImportCashOperations`.
+The [portfolio value](docs/performance/portfolio-performance.md) has the daily value, the profit, the same money in the S&P 500 and the share of each asset. The API loads the [closing prices from Freedom24](docs/market-prices/freedom24-prices.md) by itself, without a key, and keeps [how each request ended](docs/market-prices/freedom24-prices.md#see-every-answer) for administrators. This needs the migrations `20270102124428_AddMarketCloses` and `20270102153510_AddMarketPriceAnswers`, and outgoing HTTPS to `tradernet.com`. The [cash statement](docs/performance/portfolio-performance.md#portfolio-cash-statements) requires `20261211203520_AddPortfolioCashStatements`, and the [deposit and dividend import](docs/imports/cash-import.md) requires `20270101121348_ImportCashOperations`.
 
 [Balance records](docs/portfolios/balance-records.md) compare an account with the S&P 500 without any market prices. They require the migration `20270101134049_AddPortfolioBalances`.
 

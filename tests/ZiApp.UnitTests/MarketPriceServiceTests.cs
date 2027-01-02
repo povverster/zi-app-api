@@ -106,6 +106,52 @@ public sealed class MarketPriceServiceTests
     }
 
     [Fact]
+    public async Task AdministratorsSeeEveryAnswerAndTheStateOfEachAsset()
+    {
+        var world = new World(new("DONE.US", Monday, Monday, Thursday), new("NEW.US", Monday, null, null), new("GONE.US", Monday, Monday, Wednesday))
+        { Refusals = 1 };
+        world.Source["NEW.US"] = [Close("NEW.US", Monday, 10), Close("NEW.US", Thursday, 11), Close("NEW.US", Thursday.AddDays(1), 12)];
+        world.Errors["GONE.US"] = MarketPriceError.UnknownSymbol;
+        Assert.Null((await world.StateAsync()).CheckedAtUtc);
+        await world.UpdateAsync();
+
+        Assert.Equal([("NEW.US", MarketPriceError.Unavailable, 403, 0), ("NEW.US", null, 200, 2), ("GONE.US", MarketPriceError.UnknownSymbol, (int?)null, 0)],
+            world.Answers.Select(item => (item.Symbol, item.Error, item.HttpStatus, item.Days)));
+        Assert.All(world.Answers, item => Assert.Equal(Evening, item.AskedAtUtc));
+        var state = await world.StateAsync();
+        Assert.Equal((Evening, 3, 2), (state.CheckedAtUtc, state.Requests, state.Failed));
+        Assert.Equal([new("DONE.US", Thursday, false, null, null), new("NEW.US", null, true, null, Evening),
+            new("GONE.US", Wednesday, true, MarketPriceError.UnknownSymbol, Evening)], state.Assets);
+
+        world.Clock.Now += TimeSpan.FromDays(31);
+        state = await world.StateAsync(restarted: true);
+        Assert.Equal((null, 0, 0), (state.CheckedAtUtc, state.Requests, state.Failed));
+        Assert.Equal(MarketPriceError.UnknownSymbol, state.Assets[2].Error);
+        // Older answers are deleted with the next one.
+        world.Clock.Now += TimeSpan.FromDays(60);
+        world.Source["DONE.US"] = [Close("DONE.US", Thursday, 20)];
+        await world.UpdateAsync();
+        Assert.NotEmpty(world.Answers);
+        Assert.All(world.Answers, item => Assert.Equal(world.Clock.Now, item.AskedAtUtc));
+    }
+
+    [Fact]
+    public void ADayOfTheAnswersIsADayInKyiv()
+    {
+        var query = new MarketPriceAnswerQuery { From = new(2025, 3, 30), To = new(2025, 3, 30) };
+        // Summer time begins on this day.
+        Assert.Equal(new(2025, 3, 29, 22, 0, 0, TimeSpan.Zero), query.Start);
+        Assert.Equal(new(2025, 3, 30, 21, 0, 0, TimeSpan.Zero), query.End);
+        Assert.True(query.IsValid);
+        Assert.True(new MarketPriceAnswerQuery().IsValid);
+        Assert.False((query with { To = new(2025, 3, 29) }).IsValid);
+        Assert.False((query with { To = DateOnly.MaxValue }).IsValid);
+        Assert.False((query with { Page = 0 }).IsValid);
+        Assert.False((query with { Outcome = (MarketPriceOutcome)9 }).IsValid);
+        Assert.False((query with { Symbol = new('A', 41) }).IsValid);
+    }
+
+    [Fact]
     public void PricesAreOldAfterAFailureOrAfterALongWeekend()
     {
         Assert.False(MarketPriceService.IsOld(Thursday, MarketPriceError.Unavailable, Evening));
@@ -157,6 +203,13 @@ public sealed class MarketPriceServiceTests
 
         public Task<IReadOnlyList<MarketPriceUpdate>> UpdateAsync() => Service.UpdateAsync(CancellationToken.None);
 
+        /// <summary>The state after a restart, which forgets everything that is not stored.</summary>
+        public Task<MarketPriceState> StateAsync(bool restarted = false)
+        {
+            if (restarted) { _requests = null; }
+            return Service.GetStateAsync(CancellationToken.None);
+        }
+
         public Task<IReadOnlyList<MarketPriceProblem>> ProblemsAsync() => Service.FindProblemsAsync(CancellationToken.None);
 
         public Task<IReadOnlyList<MarketPriceNeed>> FindNeedsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<MarketPriceNeed>>(needs);
@@ -171,16 +224,34 @@ public sealed class MarketPriceServiceTests
             return Task.CompletedTask;
         }
 
+        public List<MarketPriceAnswer> Answers { get; } = [];
+
+        public Task AddAnswerAsync(MarketPriceAnswer answer, DateTimeOffset keepFrom, CancellationToken cancellationToken)
+        {
+            Answers.RemoveAll(item => item.AskedAtUtc < keepFrom);
+            Answers.Add(answer);
+            return Task.CompletedTask;
+        }
+
+        public Task<MarketPriceSummary> SummarizeAnswersAsync(DateTimeOffset countFrom, CancellationToken cancellationToken)
+        {
+            var counted = Answers.Where(item => item.AskedAtUtc >= countFrom).ToList();
+            return Task.FromResult(new MarketPriceSummary(counted.Count, counted.Count(item => item.Error is not null),
+                Answers.GroupBy(item => item.Symbol).ToDictionary(group => group.Key, group => group.Last())));
+        }
+
+        public Task<MarketPriceAnswers> ListAnswersAsync(MarketPriceAnswerQuery query, CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<MarketPriceResult> FetchAsync(string symbol, DateOnly from, CancellationToken cancellationToken)
         {
             Asked.Add((symbol, from));
             if (Refusals > 0)
             {
                 Refusals--;
-                return Task.FromResult(new MarketPriceResult(null, MarketPriceError.Unavailable));
+                return Task.FromResult(new MarketPriceResult(null, MarketPriceError.Unavailable, 403));
             }
 
-            return Task.FromResult(Errors.TryGetValue(symbol, out var error) ? new MarketPriceResult(null, error) : new(Source[symbol]));
+            return Task.FromResult(Errors.TryGetValue(symbol, out var error) ? new MarketPriceResult(null, error) : new(Source[symbol], null, 200));
         }
     }
 

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using ZiApp.Domain.MarketData;
+
 namespace ZiApp.Application.MarketData;
 
 /// <summary>
@@ -12,6 +14,12 @@ public sealed class MarketPriceRequests(TimeProvider clock) : IDisposable
     private readonly ConcurrentDictionary<string, MarketPriceError> _errors = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _signal = new(0, 1);
     private volatile bool _running;
+    private long _checkedAt;
+
+    /// <summary>When the last update began. Null before the first one.</summary>
+    public DateTimeOffset? CheckedAtUtc => Interlocked.Read(ref _checkedAt) is > 0 and var ticks ? new(ticks, TimeSpan.Zero) : null;
+
+    public void Checked() => Interlocked.Exchange(ref _checkedAt, clock.GetUtcNow().UtcTicks);
 
     /// <summary>Starts an update when these symbols have no prices yet.</summary>
     /// <returns>Whether their prices can arrive soon.</returns>
