@@ -41,6 +41,8 @@ Planned work and development instructions are in [AGENTS.md](AGENTS.md).
 
 ### Added
 
+- [`GET /api/tax-report/years`](docs/reports/period-tax-report.md#years-to-choose-from) lists the years from the first record to the current one, so the web app no longer offers every year since 2000.
+
 - The comparison with the S&P 500 can be limited to a period with [`from` and `to`](docs/portfolios/balance-records.md#one-period). It starts again with the balance at the beginning of the period. `periods` lists the years, quarters and months that have a result.
 
 - The API has a [version](docs/ci-cd.md#version), now 1.1.0. `GET /api/admin/version` returns it to administrators.

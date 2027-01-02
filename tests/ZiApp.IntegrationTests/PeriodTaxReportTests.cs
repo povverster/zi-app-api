@@ -354,6 +354,44 @@ public sealed partial class PortfolioTests
     }
 
     [Fact]
+    public async Task TaxReportYearsStartWithTheFirstRecord()
+    {
+        using var owner = await CreateActorAsync();
+        using var other = await CreateActorAsync();
+        int now = DateTime.UtcNow.Year;
+        Task<List<int>?> YearsAsync() => owner.Client.GetFromJsonAsync<List<int>>("/api/tax-report/years");
+        static IEnumerable<int> Since(int first, int now) => Enumerable.Range(first, now - first + 1).Reverse();
+        Assert.Equal([now, now - 1], await YearsAsync());
+
+        var portfolio = await CreatePortfolioAsync(owner, "Years");
+        // It is already 2020 in UTC, but the broker recorded 2019.
+        await SeedTradesAsync(owner.AccountId, portfolio.Id, null, (TradeSide.Buy, "2019-12-31T23:00:00-05:00", 1m, 100m, 0m, null));
+        Assert.Equal(Since(2019, now), await YearsAsync());
+        await SaveDividendsAsync(owner, portfolio.Id, null, ("1", "0", "2018-06-01T12:00:00Z"));
+        Assert.Equal(Since(2018, now), await YearsAsync());
+        await SaveTaxRatesAsync(owner, 2016, "18", "5", "9");
+        Assert.Equal(Since(2016, now), await YearsAsync());
+
+        // An older trade without a recorded date uses its UTC date. A replaced one does not count.
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Guid asset = await db.InvestmentTransactions.Where(item => item.PortfolioId == portfolio.Id).Select(item => item.InstrumentId).SingleAsync();
+            InvestmentTransaction Old(int year) => new(Guid.CreateVersion7(), portfolio.Id, asset, null, TradeSide.Buy,
+                new(year, 5, 1, 12, 0, 0, TimeSpan.Zero), 1m, 100m, 0m);
+            var replaced = Old(2012);
+            replaced.Supersede();
+            db.AddRange(Old(2014), replaced);
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(Since(2014, now), await YearsAsync());
+
+        Assert.Equal([now, now - 1], await other.Client.GetFromJsonAsync<List<int>>("/api/tax-report/years"));
+        using var anonymous = await fixture.Client.GetAsync("/api/tax-report/years");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+    }
+
+    [Fact]
     public async Task TaxReportIsPrivateAndChecksItsDates()
     {
         using var owner = await CreateActorAsync();

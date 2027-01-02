@@ -80,4 +80,7 @@ public interface IPeriodTaxRepository
     /// <param name="portfolioId">Null for all portfolios, also archived ones.</param>
     /// <returns>Null when the portfolio is not the owner's.</returns>
     Task<PeriodSources?> LoadAsync(Guid ownerId, Guid? portfolioId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <returns>The earliest year with a trade, a dividend or saved tax rates. Null when there are none.</returns>
+    Task<int?> FirstYearAsync(Guid ownerId, CancellationToken cancellationToken);
 }

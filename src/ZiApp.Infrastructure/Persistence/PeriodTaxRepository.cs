@@ -1,9 +1,11 @@
 using System.Data;
+using System.Globalization;
 
 using Microsoft.EntityFrameworkCore;
 
 using ZiApp.Application.Portfolios;
 using ZiApp.Application.Reports;
+using ZiApp.Domain.Portfolios;
 
 namespace ZiApp.Infrastructure.Persistence;
 
@@ -30,5 +32,24 @@ public sealed class PeriodTaxRepository(ApplicationDbContext db, IPortfolioCashR
         var rates = await db.TaxSettingsRevisions.AsNoTracking().Where(item => item.OwnerAccountId == ownerId).ToListAsync(cancellationToken);
         return new(portfolios, rates.GroupBy(item => item.TaxYear)
             .ToDictionary(group => group.Key, group => group.OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id).First()));
+    }
+
+    public async Task<int?> FirstYearAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        // The broker's calendar date is the start of the recorded text, such as 2025-12-31T23:00:00-05:00.
+        var trades = db.InvestmentTransactions.Where(item => item.Portfolio.OwnerAccountId == ownerId && !item.IsSuperseded);
+        var statements = db.Set<PortfolioCashStatement>();
+        var dividends = statements.Where(item => db.Portfolios.Any(portfolio => portfolio.Id == item.PortfolioId && portfolio.OwnerAccountId == ownerId)
+                && !statements.Any(later => later.PortfolioId == item.PortfolioId && later.Revision > item.Revision))
+            .SelectMany(item => item.Movements).Where(item => item.Kind == CashMovementKind.NetDividend);
+        string?[] texts =
+        [
+            await trades.MinAsync(item => item.ExecutedAtOriginal, cancellationToken),
+            await dividends.MinAsync(item => item.EffectiveAtOriginal, cancellationToken),
+        ];
+        var years = texts.Select(text => text is null ? null : (int?)int.Parse(text.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture))
+            .Append((await trades.Where(item => item.ExecutedAtOriginal == null).MinAsync(item => (DateTimeOffset?)item.ExecutedAtUtc, cancellationToken))?.Year)
+            .Append(await db.TaxSettingsRevisions.Where(item => item.OwnerAccountId == ownerId).MinAsync(item => (int?)item.TaxYear, cancellationToken));
+        return years.Min();
     }
 }
