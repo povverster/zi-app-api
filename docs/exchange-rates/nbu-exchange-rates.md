@@ -77,7 +77,7 @@ They do not accept a chosen rate, date, or owner for a trade. Only `resolve-pend
 | GET, POST | `/api/portfolios/{portfolioId}/dividends/exchange-rates/…` | The same for [dividends](../portfolios/dividends.md#missing-nbu-rates) |
 
 Successful calls return 200. Dates in URLs use `yyyy-MM-dd`. Official rates are
-shared public data; trade details remain owner-only. Super administrators get 403.
+shared public data; trade details remain owner-only. Administrators get 403.
 All responses are no-store. GET never silently downloads a rate.
 
 Rate responses contain `id`, `currencyCode`, `effectiveDate`, `rateToUah`,

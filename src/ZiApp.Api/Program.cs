@@ -66,7 +66,7 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(
         AuthorizationPolicies.SuperAdmin,
         policy => policy.RequireRole(nameof(AccountRole.SuperAdmin)));
-    // Super administrators manage accounts and the catalog; portfolios belong to regular users only.
+    // Administrators manage accounts and the catalog; portfolios belong to regular users only.
     options.AddPolicy(
         AuthorizationPolicies.User,
         policy => policy.RequireRole(nameof(AccountRole.User)));

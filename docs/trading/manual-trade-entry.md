@@ -10,8 +10,8 @@ Reports and frontend screens remain pending.
 
 All endpoints require a signed-in, active account; mutations require
 `X-CSRF-TOKEN`. Follow the [authentication flow](../security/authentication.md).
-The shared instrument catalog is readable by all active users, but only a
-super administrator can add, correct or delete records. Currency is always USD.
+The shared instrument catalog is readable by all active users, but only an
+administrator can add, correct or delete records. Currency is always USD.
 The [instrument rules](#instrument-rules-and-corrections) list what each field accepts.
 
 Trades and correction history are scoped to the signed-in portfolio owner. Super

@@ -30,7 +30,7 @@ public sealed class RoleAccessTests(ApiFixture fixture) : IClassFixture<ApiFixtu
     }
 
     [Fact]
-    public async Task SuperAdministratorIsForbiddenFromEveryPortfolioEndpoint()
+    public async Task AdministratorIsForbiddenFromEveryPortfolioEndpoint()
     {
         using HttpClient client = fixture.CreateClient();
         string token = await SignInAsync(client);

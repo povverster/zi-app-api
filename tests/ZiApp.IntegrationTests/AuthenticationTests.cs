@@ -170,9 +170,9 @@ public sealed class AuthenticationTests(ApiFixture fixture) : IClassFixture<ApiF
     }
 
     [Theory]
-    [InlineData(false, AccountRole.User)]
-    [InlineData(true, AccountRole.SuperAdmin)]
-    public async Task CreateUserCommandCreatesAccountThatCanSignIn(bool admin, AccountRole expectedRole)
+    [InlineData(false, AccountRole.User, "User")]
+    [InlineData(true, AccountRole.SuperAdmin, "Administrator")]
+    public async Task CreateUserCommandCreatesAccountThatCanSignIn(bool admin, AccountRole expectedRole, string roleName)
     {
         string email = $"operator-{Guid.CreateVersion7():N}@example.test";
         const string password = "Operator!Password123";
@@ -181,7 +181,7 @@ public sealed class AuthenticationTests(ApiFixture fixture) : IClassFixture<ApiF
         (int exitCode, string output, string error) = await RunCreateUserAsync(password, args);
 
         Assert.Equal((0, string.Empty), (exitCode, error));
-        Assert.Contains(email, output, StringComparison.Ordinal);
+        Assert.Equal($"Created {email} ({roleName}, Ukrainian). They can sign in now.", output.Trim());
         Assert.DoesNotContain(password, output, StringComparison.Ordinal);
 
         using HttpClient client = CreateClient();

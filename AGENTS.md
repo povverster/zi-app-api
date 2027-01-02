@@ -82,10 +82,12 @@ Keep all four checkouts separate.
   PostgreSQL `uuid`. Keep existing IDs, deterministic seed IDs, fixed test
   fixtures, and Identity security/concurrency stamps intact. UUIDv7 generation
   alone needs no schema migration and is not an authorization mechanism.
-- Only a super administrator, or an operator running `create-user` on the server,
+- Only an administrator, or an operator running `create-user` on the server,
   provisions accounts. There is no public signup or first-admin setting.
   Use the existing Identity cookie and CSRF flow; do not replace it casually.
-- Super administrators only administer: accounts, the instrument catalog and splits.
+- Call the `SuperAdmin` role **Administrator** in messages and guides, because there is only one kind. Keep the
+  `SuperAdmin` value in code, the API and the database.
+- Administrators only administer: accounts, the instrument catalog and splits.
   Portfolio, trade, rate, holdings, performance, cash and tax endpoints use
   `[Authorize(Policy = AuthorizationPolicies.User)]` and return 403 to them.
   `RoleAccessTests` fails if a new controller has neither this policy nor a shared-list entry.
@@ -128,7 +130,7 @@ Keep all four checkouts separate.
 - Splits preserve total acquisition cost, allocated purchase fees, and lot order.
   Preserve immutable trade inputs and reproducible, versioned calculation results.
 - Shared instrument splits are readable by active users and writable only by
-  super admins with CSRF. Corrections append revisions, retaining their FIFO key.
+  administrators with CSRF. Corrections append revisions, retaining their FIFO key.
   Validate all affected owners/archived portfolios without exposing private IDs.
 - Holdings use `fifo-uah-v2-remaining-cost`: track remaining lot cost/fees; split
   quantity is quantity * numerator / denominator, not quantity * rounded factor.
@@ -188,11 +190,11 @@ At this stage the API and EF tool used Identity/EF 10.0.16. See the current hand
   rates, splits, constraints, and persistence tests.
   Portfolio and manual trade HTTP workflows are now available.
 - [x] Authentication: Identity credentials linked to domain accounts, login/logout,
-  current-account and CSRF endpoints, super-admin account creation, the
+  current-account and CSRF endpoints, administrator account creation, the
   `create-user` operator command, cookie settings, password/lockout policy, and integration tests.
   On 2026-12-28 the command replaced the startup admin settings. Release build, 141 unit
   and 238 integration tests, the staging rehearsal and 14 real-API browser tests passed.
-  The same day super administrators lost access to portfolio features. 141 unit and
+  The same day administrators lost access to portfolio features. 141 unit and
   240 integration tests, the rehearsal and 14 real-API browser tests passed.
   On 2026-12-31 own-account changes and management of other accounts were added, including
   permanent deletion. Migration `AllowSplitsWithoutRecorder` relaxes two split checks and
@@ -245,7 +247,7 @@ together with their tables. Only the yearly tax rates stayed.
 
 Previous shared stage (2026-10-16): frontend authentication in `zi-app-web`,
 following its completed foundation. It provides en/uk/ru login, session restoration,
-logout, protected routes, super-admin account creation and safe error states.
+logout, protected routes, administrator account creation and safe error states.
 See the [web handoff](../zi-app-web/docs/authentication-ui.md) for decisions,
 verification and the exact next portfolio-stage brief. No investment screens yet.
 66 web unit/component tests, 20 browser cases against both dev/preview, and 5 real
@@ -281,7 +283,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    example, typecheck/lint/build/UI/browser tests and CI. No production deployment.
 8. [x] Account, portfolio, trading, holdings and reporting screens in `zi-app-web`:
    - [x] Authentication: localized login/restoration/logout, protected navigation,
-     super-admin provisioning and real cookie/CSRF acceptance on a disposable DB.
+     administrator provisioning and real cookie/CSRF acceptance on a disposable DB.
    - [x] Portfolio UI (web step 3). Owner-scoped
      list/create/detail/rename, pagination and reversible archive/restore,
      with empty/error/conflict states, persisted reload and two-account isolation.
@@ -296,7 +298,7 @@ one stage with relevant tests and a documented acceptance check before moving on
    - [x] [Daily valuation API](docs/performance/portfolio-performance.md#daily-valuation-api) for owned and archived portfolios. Uses current FIFO revisions, confirmed cash, the 2022–28 US session calendar and synthetic `fixture` observations. Preserve independent comparison dates on gaps.
    - [x] [Web cash editor and daily comparison](../zi-app-web/docs/performance-ui.md) in en/uk/ru. The disposable browser suite covers the 11.1% versus 7.1% example, archives and owner isolation. Live prices require source selection and rights.
 10. [x] Freedom24 imports, in stages. Files are never stored. Use invented workbooks in tests.
-    - [x] [Catalog assets from exports](docs/imports/asset-import.md), for super administrators.
+    - [x] [Catalog assets from exports](docs/imports/asset-import.md), for administrators.
     - [x] [A user's trades](docs/imports/trade-import.md). The import adds and updates by broker number.
       The danger zone replacement also deletes trades that are not in the file.
     - [x] The same two options for catalog assets. An asset in use can never be deleted, by any route.

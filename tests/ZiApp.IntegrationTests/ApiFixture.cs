@@ -41,7 +41,7 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         AccountProvisioningResult result = await provisioningService.ProvisionAsync(
             new ProvisionAccountCommand(
                 AdminEmail,
-                "Integration Super Administrator",
+                "Integration Administrator",
                 AdminPassword,
                 AccountRole.SuperAdmin,
                 SupportedLanguage.English));

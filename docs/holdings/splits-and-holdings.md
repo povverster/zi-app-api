@@ -8,8 +8,8 @@ saved tax reports or certify Ukrainian filing readiness.
 
 All endpoints require an active signed-in account and return no-store responses.
 Follow the [cookie/CSRF flow](../security/authentication.md). Split reads are
-shared catalog data. Only a super administrator may create/correct a split, with
-a valid `X-CSRF-TOKEN`. Holdings are owner-only; super administrators get 403.
+shared catalog data. Only an administrator may create/correct a split, with
+a valid `X-CSRF-TOKEN`. Holdings are owner-only; administrators get 403.
 Archived portfolios remain readable and participate in global split validation.
 
 | Method | Path | Result |
@@ -196,7 +196,7 @@ Manual acceptance after applying migrations to the intended database:
 1. Log in, create a portfolio and buy, then read holdings: quantity present,
    PendingRates, null financial results. Resolve the rate explicitly.
 2. Add a later sale, resolve its rate, and inspect remaining lots and FIFO matches.
-3. As super admin add a split between buy/sale; confirm all affected portfolios
+3. As an administrator add a split between buy/sale; confirm all affected portfolios
    recalculate, while original trade quantities and rates remain unchanged.
 4. Correct the split with a reason; compare current/history reads, stable ordering
    key, and old source inputs. Reject a reverse split that invalidates later sales.
